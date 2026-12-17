@@ -7,17 +7,17 @@ use egui::{Color32, FontData, FontDefinitions, FontFamily, FontId};
 // ------------------------------------------------------------------ colours
 
 /// Base surface under the animated background (seen while it fades in).
-const BG: Color32 = Color32::from_rgb(8, 8, 10);
-pub const TEXT: Color32 = Color32::from_rgb(255, 255, 255);
-const TEXT_DIM: Color32 = Color32::from_rgb(155, 155, 165);
-const TEXT_FAINT: Color32 = Color32::from_rgb(112, 112, 124);
+const BG: Color32 = Color32::from_rgb(7, 11, 20);
+pub const TEXT: Color32 = Color32::from_rgb(248, 250, 252);
+const TEXT_DIM: Color32 = Color32::from_rgb(148, 163, 184);
+const TEXT_FAINT: Color32 = Color32::from_rgb(100, 116, 139);
 /// Light mode's counterparts.
 const BG_LIGHT: Color32 = Color32::from_rgb(246, 244, 248);
 const TEXT_LIGHT: Color32 = Color32::from_rgb(22, 20, 26);
 const TEXT_DIM_LIGHT: Color32 = Color32::from_rgb(86, 82, 94);
 const TEXT_FAINT_LIGHT: Color32 = Color32::from_rgb(124, 118, 132);
-/// Default accent until a cover provides one (YouTube Music red, slightly warm).
-pub const RED: Color32 = Color32::from_rgb(255, 48, 72);
+/// Default Veluna Blue accent.
+pub const RED: Color32 = Color32::from_rgb(56, 152, 255);
 
 /// Light or dark, as the app picked it for what's being drawn (see `set_mode`): the
 /// colours below follow it. Now playing always draws dark, over the album art.

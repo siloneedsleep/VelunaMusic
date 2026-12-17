@@ -300,7 +300,7 @@ pub fn background(app: &mut App, ui: &mut Ui, screen: Rect, now: f64) {
     let dim = if light || !app.dim_bright { dim } else { dim * crate::art::readable_dim(app.art_brightness * dim * (1.0 - 0.335)) };
     // Windows' material shows through instead of the theme's colour, tinted with deep obsidian and soft album ambient wash.
     if crate::backdrop::shows() {
-        painter.rect_filled(screen, 0.0, if light { Color32::from_white_alpha(48) } else { Color32::from_rgba_unmultiplied(8, 8, 10, 152) });
+        painter.rect_filled(screen, 0.0, if light { Color32::from_white_alpha(48) } else { Color32::from_rgba_unmultiplied(7, 11, 20, 152) });
         if !light && app.current().is_some() {
             let wash = Rect::from_min_size(screen.min, vec2(screen.width(), (screen.height() * 0.45).max(180.0)));
             smooth_vgradient(&painter, wash, theme::with_alpha(app.accent_color(), 0.14 * dim), Color32::TRANSPARENT);

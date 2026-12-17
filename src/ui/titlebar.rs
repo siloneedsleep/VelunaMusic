@@ -337,7 +337,7 @@ pub fn notch_chip(ui: &mut Ui, label: &str, selected: bool) -> egui::Response {
 
 /// The notches: deep obsidian translucent glass on dark pages; frosted white on light pages.
 fn notch_fill() -> Color32 {
-    if theme::light() { theme::with_alpha(Color32::WHITE, 0.58) } else { Color32::from_rgba_unmultiplied(12, 13, 18, 178) }
+    if theme::light() { theme::with_alpha(Color32::WHITE, 0.58) } else { Color32::from_rgba_unmultiplied(11, 18, 32, 178) }
 }
 
 /// A notch: `body` and the curve where it meets the window's top edge, beside it.

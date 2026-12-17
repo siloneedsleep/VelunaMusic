@@ -108,7 +108,7 @@ pub fn prepare(hwnd: *mut std::ffi::c_void) {
     if !win.0.is_null() {
         let dark = windows::core::BOOL::from(true);
         let round: DWM_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND;
-        let obsidian_caption: u32 = 0x000A_0808;
+        let obsidian_caption: u32 = 0x0014_0B07;
         unsafe {
             let _ = DwmSetWindowAttribute(win, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark as *const _ as *const _, std::mem::size_of_val(&dark) as u32);
             if windows_build().is_some_and(|b| b >= 22000) {

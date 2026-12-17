@@ -2044,7 +2044,7 @@ impl Default for Preset {
             blurb: String::new(),
             source: String::new(),
             background: Background::default(),
-            accent: "#ff0033".into(),
+            accent: "#3898ff".into(),
             lyrics: LyricStyle::default(),
             cover: CoverStyle::default(),
             now_playing: NowPlayingStyle::default(),

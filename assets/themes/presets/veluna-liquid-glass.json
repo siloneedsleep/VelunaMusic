@@ -4,12 +4,12 @@
   "creators": [
     "VelunaMusic"
   ],
-  "blurb": "Giao diện Liquid Glass đồng bộ hoàn hảo với VelunaMusic: nền Obsidian sâu thẳm (#08080A), viền kính Fresnel sắc nét, góc bo G2 squircle, thanh phát nhạc dạng đảo nổi với hiệu ứng Comet phát sáng và lời bài hát karaoke mờ chuyển tầng.",
+  "blurb": "Giao diện Liquid Glass tông xanh dương đặc trưng của VelunaMusic: nền xanh đêm sâu thẳm (#070B14), điểm nhấn xanh sapphire (#3898FF), viền kính Fresnel sắc nét, góc bo squircle và thanh tiến độ Comet xanh ánh sáng.",
   "source": "VelunaMusic",
-  "accent": "cover",
+  "accent": "#3898ff",
   "background": {
     "mode": "kawarp",
-    "solid": "#08080a",
+    "solid": "#070b14",
     "intensity": 0.85,
     "saturation": 1.65,
     "speed": 0.9,
@@ -230,7 +230,7 @@
     "player_bar": "floating",
     "bar_height": 74.0,
     "bar_radius": 26.0,
-    "bar_color": "#0c0d12",
+    "bar_color": "#0b1220",
     "bar_margin": [
       16.0,
       14.0
@@ -253,8 +253,8 @@
     "progress_radius": 99.0,
     "progress_track": 0.14,
     "progress_gradient": [
-      "accent",
-      "#ffffff"
+      "#2563eb",
+      "#38bdf8"
     ],
     "progress_thumb": true,
     "progress_thumb_px": 6.5,
@@ -277,14 +277,14 @@
     "bar_byline_alpha": 0.78,
     "byline_marquee": true,
     "marquee_fade": 14.0,
-    "tip_fill": "#0c0d12",
-    "tip_text": "#ffffff"
+    "tip_fill": "#0b1220",
+    "tip_text": "#f8fafc"
   },
   "app": {
     "font": "inter",
-    "text_color": "#ffffff",
-    "text_dim": "#9b9ba5",
-    "np_solid": "#08080a",
+    "text_color": "#f8fafc",
+    "text_dim": "#94a3b8",
+    "np_solid": "#070b14",
     "page_bg": "static",
     "page_dim": 0.38,
     "page_saturation": 1.35,
@@ -312,20 +312,20 @@
     "panel_radius": 22.0,
     "menu_radius": 18.0,
     "menu_border": 0.12,
-    "menu_color": "#0c0d12",
+    "menu_color": "#0b1220",
     "search_radius": 22.0,
     "search_alpha": 0.08,
     "search_border": 0.12,
     "top_bar": {
       "logo_text": "VelunaMusic",
-      "logo_color": "#ffffff",
-      "logo_color2": "accent",
+      "logo_color": "#f8fafc",
+      "logo_color2": "#38bdf8",
       "logo_in_bar": true,
       "band": [
         0.45,
         76.0
       ],
-      "band_color": "#08080a",
+      "band_color": "#070b14",
       "band_on_scroll": true
     },
     "glass": {
@@ -412,7 +412,7 @@
       "hover": 0.07,
       "border": 0.12,
       "selected_fill": "white",
-      "selected_text": "#08080a",
+      "selected_text": "#070b14",
       "selected_weight": "semibold"
     },
     "card_look": {
@@ -466,7 +466,7 @@
     "search_look": {
       "height": 40.0,
       "max_px": 560.0,
-      "color": "#0c0d12",
+      "color": "#0b1220",
       "focus_color": "#ffffff",
       "focus_ring": 1.0,
       "drop_radius": 18.0,
@@ -476,7 +476,7 @@
       "drop_grow": true
     },
     "toast_look": {
-      "color": "#0c0d12",
+      "color": "#0b1220",
       "alpha": 0.78,
       "border": [
         0.12,
