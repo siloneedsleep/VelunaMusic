@@ -1,0 +1,413 @@
+(() => {
+  const I18N = {
+    vi: {
+      nav_features: "Tính năng",
+      nav_showcase: "Giao diện",
+      nav_updates: "Cập nhật",
+      nav_download: "Tải xuống",
+      hero_badge_sub: "Rust Native · Liquid Glass",
+      hero_title_1: "Âm nhạc Windows 11,",
+      hero_title_2: "chạm chuẩn Liquid Glass.",
+      hero_lead:
+        "Trình phát YouTube Music lõi Rust siêu nhẹ được thiết kế lại theo ngôn ngữ Fluent 2 & kính mờ Windows 11 — đồng bộ tức thì với HaloIsland, hiển thị lời bài hát chuẩn từng nhịp và tự cập nhật ngầm từ GitHub.",
+      cta_download_win: "Tải cho Windows x64",
+      cta_download_mobile: "Tải bản Android",
+      cta_github: "Mã nguồn GitHub",
+      halo_pill_hint: "Đã đồng bộ SMTC & Lời",
+      mock_search: "Tìm bài hát, album, nghệ sĩ...",
+      mock_nav_home: "Trang chủ",
+      mock_nav_explore: "Khám phá",
+      mock_nav_library: "Thư viện",
+      mock_playlists: "DANH SÁCH PHÁT",
+      mood_all: "Tất cả",
+      mood_focus: "Tập trung",
+      mood_chill: "Thư giãn",
+      mood_energy: "Năng lượng",
+      mood_sleep: "Dễ ngủ",
+      mock_quick_picks: "Gợi ý nghe ngay",
+      mock_click_hint: "Bấm bài để thử đồng bộ màu & HaloIsland",
+      features_kicker: "KIẾN TRÚC HIỆU NĂNG & THẨM MỸ",
+      features_title: "Thiết kế riêng cho hệ sinh thái Windows 11",
+      features_sub:
+        "Mọi chi tiết từ lõi phát nhạc Rust, lớp kính DWM cho tới cầu nối HaloIsland đều được tối ưu để nhanh, mượt và tiết kiệm tài nguyên.",
+      f1_title: "Lõi Rust siêu nhẹ, khởi động tức thì",
+      f1_desc:
+        "Biên dịch thẳng ra mã máy x64 bằng Rust và egui thay vì nhúng trình duyệt Chromium. Tiêu thụ RAM cực thấp ngay cả khi phát nhạc hàng giờ liền.",
+      f1_compare: "App Electron thông thường",
+      f2_title: "Liquid Glass & DWM Mica",
+      f2_desc:
+        "Nền kính mờ Windows 11 nguyên bản, viền phản xạ 1px sắc nét, thanh phát nhạc nổi và ánh sáng nền tự hòa theo ảnh bìa.",
+      f3_title: "Đồng bộ sâu với HaloIsland",
+      f3_desc:
+        "Kết nối trực tiếp qua Windows Named Pipe giúp HaloIsland nhận lời bài hát đồng bộ, màu chủ đạo, danh sách chờ Up Next và điều khiển Like / Shuffle / Repeat không độ trễ.",
+      f4_title: "Tự động cập nhật dưới nền",
+      f4_desc:
+        "Kiểm tra trực tiếp GitHub Releases (kênh Ổn định / Thử nghiệm), tự tải ngầm khi có mạng và cập nhật mượt ngay lần khởi động lại tiếp theo.",
+      f5_title: "Lời bài hát đồng bộ & tìm kiếm nhanh",
+      f5_desc:
+        "Hiển thị lời bài hát cuộn mượt theo thời gian thực, hỗ trợ tìm kiếm YouTube Music tức thì và quản lý thư viện cá nhân gọn gàng.",
+      f6_title: "Cá nhân hóa biểu tượng Veluna",
+      f6_desc:
+        "Chọn biểu tượng Veluna bo góc xanh mặc định hoặc tải ảnh cá nhân lên để tự động cắt vuông và đồng bộ làm ảnh đại diện toàn ứng dụng.",
+      f6_upload: "Tải ảnh lên",
+      updates_kicker: "TRUNG TÂM TẢI XUỐNG HỆ SINH THÁI",
+      updates_title: "VelunaMusic & HaloIsland — PC & Android",
+      updates_checking: "Đang đồng bộ thông tin phát hành mới nhất từ github.com/siloneedsleep/VelunaMusic...",
+      hub_android_title: "Android (Hệ sinh thái Mobile)",
+      hub_android_desc:
+        "Hai APK được ký chung một chứng chỉ bảo mật để giao tiếp trực tiếp qua AIDL HALO_IPC mà không tốn pin nền.",
+      android_step_1: "Cài cả 2 file .apk (chung chữ ký cho kết nối HALO_IPC).",
+      android_step_2: "Mở HaloIsland, cấp quyền Vẽ trên ứng dụng khác và Tắt tối ưu pin.",
+      android_step_3: "Mở VelunaMusic phát nhạc để đảo tự động đồng bộ.",
+      hub_pc_title: "Windows PC",
+      release_card_desc:
+        "Gói chạy trực tiếp cho Windows 11 x64 kèm mod Windhawk HaloIsland và mã kiểm tra SHA-256 trên GitHub Releases.",
+      pc_windhawk_note:
+        "Cài HaloIsland PC: Mở Windhawk → Create a new mod → dán nội dung file HaloIsland.wh.cpp → nhấn Compile Mod.",
+      asset_download: "Tải về",
+      asset_sha_desc: "Kiểm tra toàn vẹn tệp tải xuống",
+      commits_title: "Tiến độ mới nhất trên nhánh main",
+      commits_all: "Tất cả ↗",
+      footer_note: "Trình phát nhạc mã nguồn mở độc lập cho Windows 11. Không trực thuộc Google hay YouTube.",
+      footer_privacy: "Quyền riêng tư",
+      footer_terms: "Điều khoản",
+    },
+    en: {
+      nav_features: "Features",
+      nav_showcase: "Interface",
+      nav_updates: "Updates",
+      nav_download: "Download",
+      hero_badge_sub: "Rust Native · Liquid Glass",
+      hero_title_1: "Windows 11 music,",
+      hero_title_2: "crafted in Liquid Glass.",
+      hero_lead:
+        "A lightweight native Rust YouTube Music desktop client redesigned in Windows 11 Fluent 2 & Liquid Glass — synced live with HaloIsland, millisecond lyrics, and silent GitHub auto-updates.",
+      cta_download_win: "Download for Windows x64",
+      cta_download_mobile: "Get Android APKs",
+      cta_github: "GitHub Source",
+      halo_pill_hint: "SMTC & Lyrics Synced",
+      mock_search: "Search songs, albums, artists...",
+      mock_nav_home: "Home",
+      mock_nav_explore: "Explore",
+      mock_nav_library: "Library",
+      mock_playlists: "PLAYLISTS",
+      mood_all: "All",
+      mood_focus: "Focus",
+      mood_chill: "Chill",
+      mood_energy: "Energy",
+      mood_sleep: "Sleep",
+      mock_quick_picks: "Quick Picks",
+      mock_click_hint: "Click a track to preview ambient sync & HaloIsland",
+      features_kicker: "PERFORMANCE & VISUAL CRAFT",
+      features_title: "Built natively for Windows 11",
+      features_sub:
+        "From the native Rust audio engine and DWM glass backdrop to the zero-overhead HaloIsland bridge, every layer is tuned for speed and clarity.",
+      f1_title: "Native Rust core, instant startup",
+      f1_desc:
+        "Compiled straight to x64 native code with Rust and egui instead of bundling Chromium. Keeps memory usage minimal even across long listening sessions.",
+      f1_compare: "Typical Electron app",
+      f2_title: "Liquid Glass & DWM Mica",
+      f2_desc:
+        "Native Windows 11 translucent backdrop, crisp 1px specular rims, floating playback dock, and subtle album-art ambient wash.",
+      f3_title: "Deep HaloIsland Ecosystem Sync",
+      f3_desc:
+        "Streams synced lyrics, accent color, Up Next queue, and instant Like / Shuffle / Repeat controls directly to HaloIsland over a local Windows Named Pipe.",
+      f4_title: "Silent Background Auto-Updates",
+      f4_desc:
+        "Checks GitHub Releases (Stable / Nightly channels) automatically when online, staging updates silently for seamless application on next restart.",
+      f5_title: "Synced Lyrics & Instant Search",
+      f5_desc:
+        "Smooth real-time lyrics synced to playback position, fast YouTube Music search, and a clean personal library workflow.",
+      f6_title: "Custom Veluna Icon & Avatar",
+      f6_desc:
+        "Keep the signature rounded blue Veluna emblem or upload your own image to auto-crop and sync across the sidebar, header, and HaloIsland.",
+      f6_upload: "Upload image",
+      updates_kicker: "UNIFIED ECOSYSTEM DOWNLOAD HUB",
+      updates_title: "VelunaMusic & HaloIsland — PC & Android",
+      updates_checking: "Syncing latest release metadata from github.com/siloneedsleep/VelunaMusic...",
+      hub_android_title: "Android (Mobile Ecosystem)",
+      hub_android_desc:
+        "Both APKs share the exact same signing certificate for zero-polling AIDL HALO_IPC sync.",
+      android_step_1: "Install both .apk files (shared signature enables HALO_IPC).",
+      android_step_2: "Open HaloIsland and grant Display over other apps + Unrestricted battery.",
+      android_step_3: "Play music in VelunaMusic to sync automatically with the island.",
+      hub_pc_title: "Windows PC",
+      release_card_desc:
+        "Standalone Windows 11 x64 binary paired with the HaloIsland Windhawk mod and SHA-256 checksums.",
+      pc_windhawk_note:
+        "Install HaloIsland PC: Open Windhawk → Create a new mod → paste HaloIsland.wh.cpp → click Compile Mod.",
+      asset_download: "Download",
+      asset_sha_desc: "Verify download integrity",
+      commits_title: "Recent commits on main",
+      commits_all: "View all ↗",
+      footer_note: "Independent open-source music client for Windows 11. Not affiliated with Google or YouTube.",
+      footer_privacy: "Privacy",
+      footer_terms: "Terms",
+    },
+  };
+
+  const TRACKS = [
+    {
+      title: "Midnight Horizon",
+      artist: "Veluna Sessions",
+      duration: 216,
+      accent: "#38bdf8",
+      accent2: "#2563eb",
+      lyricsVi: [
+        "Ánh sáng lướt qua lớp kính đêm tĩnh lặng...",
+        "Nhịp bass trầm hòa cùng bầu trời xanh sâu...",
+        "Giữa khung cửa sổ Windows 11 mờ sương...",
+      ],
+      lyricsEn: [
+        "City light glides across the quiet glass...",
+        "Deep cobalt rhythm fades into the night...",
+        "Every note synced cleanly to the beat...",
+      ],
+    },
+    {
+      title: "Glass Resonance",
+      artist: "Silo Acoustic",
+      duration: 194,
+      accent: "#0ea5e9",
+      accent2: "#0369a1",
+      lyricsVi: [
+        "Từng dải sóng trong trẻo vang lên nhẹ nhàng...",
+        "Không gian tập trung không một chút nhiễu động...",
+        "Chạm nhẹ phím phát và để dòng nhạc trôi...",
+      ],
+      lyricsEn: [
+        "Crystal harmonics drift through calm air...",
+        "Focused silence wrapped in frosted light...",
+        "Press play and let the static fade away...",
+      ],
+    },
+    {
+      title: "Nocturne Rain",
+      artist: "Hanoi Lo-Fi",
+      duration: 242,
+      accent: "#2dd4bf",
+      accent2: "#0284c7",
+      lyricsVi: [
+        "Mưa rơi khe khẽ ngoài hiên phố muộn...",
+        "Tách cà phê ấm cùng giai điệu dịu êm...",
+        "Góc bàn làm việc sáng dịu ánh đèn đêm...",
+      ],
+      lyricsEn: [
+        "Soft midnight rain along the quiet street...",
+        "Warm lo-fi chords keep the desk alive...",
+        "Drifting smoothly into the early hours...",
+      ],
+    },
+  ];
+
+  let currentLang = "vi";
+  let trackIdx = 0;
+  let playing = true;
+  let progress = 0.36;
+
+  function formatSec(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${m}:${r < 10 ? "0" : ""}${r}`;
+  }
+
+  function applyLanguage(lang) {
+    currentLang = lang;
+    document.documentElement.lang = lang;
+    const dict = I18N[lang] || I18N.vi;
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      const key = el.getAttribute("data-i18n");
+      if (dict[key]) el.textContent = dict[key];
+    });
+    const toggle = document.getElementById("lang-toggle");
+    if (toggle) {
+      toggle.textContent = lang === "vi" ? "EN" : "VI";
+      toggle.setAttribute("aria-pressed", String(lang === "en"));
+    }
+    syncTrackUi();
+    document.dispatchEvent(new CustomEvent("veluna-language", { detail: { lang } }));
+  }
+
+  function syncTrackUi() {
+    const t = TRACKS[trackIdx];
+    const root = document.documentElement;
+    root.style.setProperty("--track-accent", t.accent);
+    root.style.setProperty("--track-accent-2", t.accent2);
+
+    const dockTitle = document.getElementById("dock-title");
+    const dockArtist = document.getElementById("dock-artist");
+    const haloTitle = document.getElementById("halo-track-title");
+    const haloLyric = document.getElementById("halo-track-lyric");
+    const dockTime = document.getElementById("dock-time");
+    const dockFill = document.getElementById("dock-scrubber-fill");
+    const haloFill = document.getElementById("halo-comet-fill");
+    const scrubber = document.getElementById("dock-scrubber");
+
+    if (dockTitle) dockTitle.textContent = t.title;
+    if (dockArtist) dockArtist.textContent = t.artist;
+    if (haloTitle) haloTitle.textContent = t.title;
+
+    const lines = currentLang === "en" ? t.lyricsEn : t.lyricsVi;
+    const lineIdx = Math.min(lines.length - 1, Math.floor(progress * lines.length));
+    if (haloLyric) haloLyric.textContent = lines[lineIdx];
+
+    const pct = Math.max(0, Math.min(100, progress * 100));
+    if (dockFill) dockFill.style.width = `${pct.toFixed(1)}%`;
+    if (haloFill) haloFill.style.width = `${pct.toFixed(1)}%`;
+    if (scrubber) scrubber.setAttribute("aria-valuenow", String(Math.round(pct)));
+    if (dockTime) dockTime.textContent = `${formatSec(t.duration * progress)} / ${formatSec(t.duration)}`;
+
+    document.querySelectorAll(".track-card").forEach((card) => {
+      const idx = Number(card.getAttribute("data-track-idx"));
+      card.classList.toggle("is-active", idx === trackIdx);
+    });
+  }
+
+  function syncPlayState() {
+    const vinyl = document.getElementById("halo-vinyl");
+    const eq = document.getElementById("halo-eq");
+    const icon = document.getElementById("dock-play-icon");
+    if (vinyl) vinyl.classList.toggle("is-paused", !playing);
+    if (eq) eq.classList.toggle("is-paused", !playing);
+    if (icon) {
+      icon.innerHTML = playing
+        ? '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>'
+        : '<path d="M8 5v14l11-7z"/>';
+    }
+  }
+
+  const langBtn = document.getElementById("lang-toggle");
+  if (langBtn) {
+    langBtn.addEventListener("click", () => {
+      applyLanguage(currentLang === "vi" ? "en" : "vi");
+    });
+  }
+
+  const menuBtn = document.getElementById("nav-menu-btn");
+  const drawer = document.getElementById("mobile-drawer");
+  if (menuBtn && drawer) {
+    menuBtn.addEventListener("click", () => {
+      const open = drawer.hidden;
+      drawer.hidden = !open;
+      menuBtn.setAttribute("aria-expanded", String(open));
+    });
+    drawer.querySelectorAll("a").forEach((a) => {
+      a.addEventListener("click", () => {
+        drawer.hidden = true;
+        menuBtn.setAttribute("aria-expanded", "false");
+      });
+    });
+  }
+
+  const haloPill = document.getElementById("halo-pill");
+  if (haloPill) {
+    haloPill.addEventListener("click", () => {
+      const expanded = !haloPill.classList.contains("is-expanded");
+      haloPill.classList.toggle("is-expanded", expanded);
+      haloPill.setAttribute("aria-expanded", String(expanded));
+      const panel = document.getElementById("halo-pill-expand");
+      if (panel) panel.setAttribute("aria-hidden", String(!expanded));
+    });
+  }
+
+  document.querySelectorAll(".track-card").forEach((card) => {
+    card.addEventListener("click", () => {
+      trackIdx = Number(card.getAttribute("data-track-idx")) || 0;
+      progress = 0.14;
+      playing = true;
+      syncPlayState();
+      syncTrackUi();
+    });
+  });
+
+  const playBtn = document.getElementById("dock-play");
+  if (playBtn) {
+    playBtn.addEventListener("click", () => {
+      playing = !playing;
+      syncPlayState();
+    });
+  }
+
+  const prevBtn = document.getElementById("dock-prev");
+  if (prevBtn) {
+    prevBtn.addEventListener("click", () => {
+      trackIdx = (trackIdx + TRACKS.length - 1) % TRACKS.length;
+      progress = 0.12;
+      playing = true;
+      syncPlayState();
+      syncTrackUi();
+    });
+  }
+
+  const nextBtn = document.getElementById("dock-next");
+  if (nextBtn) {
+    nextBtn.addEventListener("click", () => {
+      trackIdx = (trackIdx + 1) % TRACKS.length;
+      progress = 0.12;
+      playing = true;
+      syncPlayState();
+      syncTrackUi();
+    });
+  }
+
+  const likeBtn = document.getElementById("dock-like");
+  if (likeBtn) {
+    likeBtn.addEventListener("click", () => {
+      const liked = !likeBtn.classList.contains("is-liked");
+      likeBtn.classList.toggle("is-liked", liked);
+      likeBtn.setAttribute("aria-pressed", String(liked));
+    });
+  }
+
+  const scrubber = document.getElementById("dock-scrubber");
+  if (scrubber) {
+    scrubber.addEventListener("click", (e) => {
+      const rect = scrubber.getBoundingClientRect();
+      progress = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      syncTrackUi();
+    });
+  }
+
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reducedMotion) {
+    window.setInterval(() => {
+      if (!playing || document.hidden) return;
+      progress += 0.004;
+      if (progress >= 1) {
+        progress = 0;
+        trackIdx = (trackIdx + 1) % TRACKS.length;
+      }
+      syncTrackUi();
+    }, 1000);
+
+    document.querySelectorAll(".sheen-interactive").forEach((el) => {
+      el.addEventListener("pointermove", (e) => {
+        const rect = el.getBoundingClientRect();
+        el.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+        el.style.setProperty("--my", `${e.clientY - rect.top}px`);
+      });
+    });
+  }
+
+  const revealEls = document.querySelectorAll("[data-reveal]");
+  if ("IntersectionObserver" in window && !reducedMotion) {
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+            io.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12 }
+    );
+    revealEls.forEach((el) => io.observe(el));
+  } else {
+    revealEls.forEach((el) => el.classList.add("is-visible"));
+  }
+
+  syncPlayState();
+  syncTrackUi();
+})();
