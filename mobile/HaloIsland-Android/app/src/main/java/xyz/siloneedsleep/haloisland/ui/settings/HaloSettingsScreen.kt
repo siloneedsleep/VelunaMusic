@@ -48,6 +48,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -416,7 +417,7 @@ private fun CalibrationSlider(
                 text = "${value.roundToInt()} $unit",
                 color = HaloPalette.TextPrimary,
                 fontSize = 12.5.sp,
-                fontFeatureSettings = "tnum",
+                style = TextStyle(fontFeatureSettings = "tnum"),
                 fontWeight = FontWeight.Medium
             )
         }

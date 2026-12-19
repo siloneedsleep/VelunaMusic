@@ -75,6 +75,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -863,13 +864,13 @@ private fun CometProgressScrubber(
                 text = formatTime(displayedMs),
                 color = HaloPalette.TextSecondary,
                 fontSize = 10.5.sp,
-                fontFeatureSettings = "tnum"
+                style = TextStyle(fontFeatureSettings = "tnum")
             )
             Text(
                 text = formatTime(track.durationMs),
                 color = HaloPalette.TextSecondary,
                 fontSize = 10.5.sp,
-                fontFeatureSettings = "tnum"
+                style = TextStyle(fontFeatureSettings = "tnum")
             )
         }
     }
