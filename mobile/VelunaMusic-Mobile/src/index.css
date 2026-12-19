@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+@theme {
+  --color-obsidian: #08090d;
+  --color-glass: rgba(16, 18, 26, 0.72);
+  --color-glass-elevated: rgba(22, 26, 36, 0.84);
+  --color-rim: rgba(255, 255, 255, 0.1);
+  --color-veluna-sky: #38bdf8;
+  --color-veluna-blue: #2563eb;
+  --font-sans: "Be Vietnam Pro", "Inter", system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --dynamic-accent: #38bdf8;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: #08090d;
+  color: #ffffff;
+  font-family: var(--font-sans);
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.liquid-glass {
+  background: rgba(16, 18, 26, 0.72);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.liquid-glass-elevated {
+  background: rgba(22, 26, 36, 0.82);
+  backdrop-filter: blur(28px) saturate(165%);
+  -webkit-backdrop-filter: blur(28px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes ambientBreathe {
+  0%,
+  100% {
+    opacity: 0.22;
+  }
+  50% {
+    opacity: 0.29;
+  }
+}
+
+.ambient-breathe {
+  animation: ambientBreathe 4.8s ease-in-out infinite;
+}

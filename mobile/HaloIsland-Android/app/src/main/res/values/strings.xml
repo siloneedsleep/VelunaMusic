@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">HaloIsland</string>
+    <string name="notification_listener_label">HaloIsland Trình nghe nhạc nền</string>
+    <string name="accessibility_service_label">HaloIsland Lớp phủ thanh trạng thái</string>
+    <string name="accessibility_service_description">Hiển thị đảo kính mờ HaloIsland gọn gàng quanh cụm camera trước, ngay cả trên vùng thanh trạng thái của thiết bị.</string>
+    <string name="overlay_channel_name">Dịch vụ lớp phủ HaloIsland</string>
+    <string name="overlay_channel_desc">Giữ đảo HaloIsland hoạt động ổn định và đồng bộ nhạc theo thời gian thực.</string>
+    <string name="overlay_notification_title">HaloIsland đang hoạt động</string>
+    <string name="overlay_notification_waiting">Đang chờ VelunaMusic hoặc trình phát nhạc</string>
+    <string name="overlay_notification_connected">Đã kết nối VelunaMusic IPC</string>
+    <string name="overlay_notification_fallback">Đang đồng bộ qua MediaSession</string>
+    <string name="overlay_action_stop">Tắt đảo</string>
+</resources>

@@ -12,3 +12,14 @@ server/node_modules/
 target-bisect/
 result
 /.wrangler/
+
+*.keystore
+*.jks
+local.properties
+mobile/**/node_modules/
+mobile/**/target/
+mobile/**/build/
+mobile/**/.gradle/
+mobile/**/dist/
+mobile/VelunaMusic-Mobile/src-tauri/gen/android/app/src/main/assets/www/
+release-apks/

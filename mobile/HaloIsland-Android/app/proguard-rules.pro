@@ -1,0 +1,3 @@
+-keep interface xyz.siloneedsleep.veluna.ipc.** { *; }
+-keep class xyz.siloneedsleep.veluna.ipc.** { *; }
+-dontwarn coil.**
