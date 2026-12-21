@@ -39,15 +39,26 @@
     return { call, cancel };
   }
 
+  function resolveArtworkUrl(item) {
+    if (typeof item === "string") return item.trim();
+    if (!item || typeof item !== "object") return "";
+    const firstThumb = Array.isArray(item.thumbnails) && item.thumbnails.length ? item.thumbnails[0] : null;
+    const firstThumbUrl = typeof firstThumb === "string" ? firstThumb : firstThumb?.url;
+    const raw = item.artworkUrl || item.thumbnail || item.coverUrl || firstThumbUrl || item.cover || "";
+    return typeof raw === "string" ? raw.trim() : "";
+  }
+
   function applyCoverFallback(img, src, fallback = "icon.png") {
     if (!img) return img;
-    img.src = src || fallback;
+    const resolved = resolveArtworkUrl(src);
+    img.referrerPolicy = "no-referrer";
     img.alt = "";
     img.loading = "lazy";
     img.decoding = "async";
     img.onerror = () => {
       if (img.src !== fallback) img.src = fallback;
     };
+    img.src = resolved || fallback;
     return img;
   }
 
@@ -163,26 +174,67 @@
   }
 
   function openDialog(dialog) {
-    if (!dialog || dialog.open || typeof dialog.showModal !== "function") return;
-    dialog.showModal();
+    if (!dialog || dialog.open) return;
+    if (dialog.dataset) delete dialog.dataset.closing;
+    dialog.hidden = false;
+    if (typeof dialog.showModal === "function") {
+      dialog.showModal();
+    } else {
+      dialog.open = true;
+      dialog.setAttribute?.("open", "");
+    }
   }
 
   function closeDialog(dialog) {
     if (!dialog || !dialog.open) return;
     if (canTransitionTopLayer() || document?.body?.dataset?.motion === "off") {
-      dialog.close();
+      if (typeof dialog.close === "function") dialog.close();
+      else { dialog.open = false; dialog.removeAttribute?.("open"); }
       return;
     }
     dialog.dataset.closing = "true";
     const animations = typeof dialog.getAnimations === "function" ? dialog.getAnimations() : [];
     if (!animations.length) {
       delete dialog.dataset.closing;
-      dialog.close();
+      if (typeof dialog.close === "function") dialog.close();
+      else { dialog.open = false; dialog.removeAttribute?.("open"); }
       return;
     }
     Promise.allSettled(animations.map(a => a.finished)).then(() => {
       delete dialog.dataset.closing;
-      if (dialog.open) dialog.close();
+      if (dialog.open) {
+        if (typeof dialog.close === "function") dialog.close();
+        else { dialog.open = false; dialog.removeAttribute?.("open"); }
+      }
+    });
+  }
+
+  const actionHandlers = new Map();
+  const handledActionEvents = typeof WeakSet !== "undefined" ? new WeakSet() : null;
+
+  function registerAction(name, handler) {
+    if (!name || typeof handler !== "function") return;
+    actionHandlers.set(name, handler);
+  }
+
+  function dispatchAction(name, target, event) {
+    if (event && handledActionEvents) {
+      if (handledActionEvents.has(event)) return true;
+      handledActionEvents.add(event);
+    }
+    const handler = actionHandlers.get(name);
+    if (typeof handler !== "function") return false;
+    handler(event, target);
+    return true;
+  }
+
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    document.addEventListener("click", event => {
+      const trigger = event?.target?.closest?.("[data-action]");
+      if (!trigger || trigger.disabled) return;
+      const action = trigger.dataset?.action;
+      if (!action) return;
+      dispatchAction(action, trigger, event);
     });
   }
 
@@ -221,6 +273,7 @@
     formatTime,
     normalizeSearchText,
     debounce,
+    resolveArtworkUrl,
     applyCoverFallback,
     videoId,
     isDummyTrack,
@@ -228,6 +281,8 @@
     openDialog,
     closeDialog,
     bindLightDismiss,
+    registerAction,
+    dispatchAction,
     callBridge
   };
 })();

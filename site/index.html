@@ -3,392 +3,558 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#040812">
-  <meta name="description" content="VelunaMusic — trình phát nhạc đa nền tảng lõi Rust cho Android và Windows với thẩm mỹ Chrome & Cobalt Blue Liquid Glass.">
-  <title>VelunaMusic · Trình phát nhạc đa nền tảng</title>
+  <meta name="theme-color" content="#060608">
+  <meta name="description" content="VelunaMusic — Trình phát YouTube Music lõi Rust siêu nhẹ cho Windows 11 với giao diện Fluent 2 Liquid Glass, đồng bộ trực tiếp HaloIsland và tự động cập nhật nền.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://veluna.siloneedsleep.xyz/">
+  <meta property="og:title" content="VelunaMusic · Trình phát nhạc Liquid Glass cho Windows 11">
+  <meta property="og:description" content="Lõi Rust native siêu nhẹ, kính mờ Windows 11 Fluent 2, cầu nối HaloIsland trực tiếp và tự động cập nhật từ GitHub.">
+  <meta property="og:image" content="https://veluna.siloneedsleep.xyz/icon-512.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="VelunaMusic · Trình phát nhạc Liquid Glass cho Windows 11">
+  <meta name="twitter:description" content="Lõi Rust native siêu nhẹ, kính mờ Windows 11 Fluent 2, đồng bộ HaloIsland và tự cập nhật nền.">
+  <meta name="twitter:image" content="https://veluna.siloneedsleep.xyz/icon-512.png">
+  <title>VelunaMusic · Trình phát nhạc Liquid Glass cho Windows 11</title>
   <link rel="canonical" href="https://veluna.siloneedsleep.xyz/">
   <link rel="icon" href="/favicon.ico">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/hub.css">
   <script src="/release.js" type="module"></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
-  <div class="ambient-bg" aria-hidden="true">
-    <div class="orb orb-1"></div>
-    <div class="orb orb-2"></div>
-    <div class="orb orb-3"></div>
+  <div class="ambient-canvas" aria-hidden="true">
+    <div class="ambient-wash" id="ambient-wash"></div>
     <div class="ambient-grid"></div>
   </div>
 
-  <div class="announcement">
-    <a class="announce-pill glass-pill" href="#downloads">
-      <span id="announce-tag" class="pill-badge">codex/dev</span>
-      <span data-i18n="announce_text">Lõi Rust YouTube Music (Opus/AAC), Liquid Glass 4 preset &amp; Hardware Audio Offload</span>
-      <span aria-hidden="true">→</span>
-    </a>
-  </div>
-
-  <header class="site-header">
-    <div class="nav-shell glass-surface">
+  <header class="nav-wrap">
+    <div class="nav-capsule glass-surface">
       <a class="brand" href="#top">
-        <img src="/icon-512.png" width="34" height="34" alt="VelunaMusic">
-        <span>VelunaMusic</span>
+        <span class="brand-mark">
+          <img src="/icon-512.png" width="32" height="32" alt="VelunaMusic">
+        </span>
+        <span class="brand-name">VelunaMusic</span>
       </a>
-      <button id="nav-toggle" class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" data-i18n-aria="nav_toggle_aria" aria-label="Mở menu điều hướng">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-      </button>
-      <nav id="primary-nav" class="site-nav" aria-label="Điều hướng chính">
-        <a href="#top" data-i18n="nav_home">Trang chủ</a>
+
+      <nav id="primary-nav" class="nav-links" aria-label="Điều hướng chính">
         <a href="#features" data-i18n="nav_features">Tính năng</a>
         <a href="#showcase" data-i18n="nav_showcase">Giao diện</a>
-        <a href="#downloads" data-i18n="nav_downloads">Tải xuống</a>
-        <a href="#faq" data-i18n="nav_faq">FAQ</a>
-        <div class="nav-utils">
-          <button id="lang-toggle" class="lang-btn" type="button" aria-pressed="false" title="Switch Vietnamese / English">EN</button>
-          <a class="icon-link" href="https://github.com/siloneedsleep/VelunaMusic" target="_blank" rel="noopener" aria-label="GitHub">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/></svg>
-          </a>
-        </div>
+        <a href="#updates" data-i18n="nav_updates">Cập nhật</a>
+        <a href="https://github.com/siloneedsleep/VelunaMusic" target="_blank" rel="noopener">GitHub</a>
       </nav>
+
+      <div class="nav-actions">
+        <button id="lang-toggle" class="lang-toggle" type="button" aria-pressed="false" aria-label="Chuyển ngôn ngữ Tiếng Việt / English">EN</button>
+        <a id="nav-download" class="btn-pill btn-primary nav-cta" href="#updates">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M5 20h14"/></svg>
+          <span data-i18n="nav_download">Tải xuống</span>
+        </a>
+        <button id="nav-menu-btn" class="nav-menu-btn" type="button" aria-expanded="false" aria-controls="mobile-drawer" aria-label="Mở menu">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="mobile-drawer" class="mobile-drawer glass-surface" hidden>
+      <a href="#features" data-i18n="nav_features">Tính năng</a>
+      <a href="#showcase" data-i18n="nav_showcase">Giao diện</a>
+      <a href="#updates" data-i18n="nav_updates">Cập nhật</a>
+      <a href="https://github.com/siloneedsleep/VelunaMusic" target="_blank" rel="noopener">GitHub</a>
     </div>
   </header>
 
-  <main id="top">
-    <section class="hero">
+  <main id="top" class="page-main">
+    <section class="hero" id="showcase">
       <div class="hero-copy">
-        <p class="eyebrow hero-stagger-1">
-          <span class="chrome-dot" aria-hidden="true"></span>
-          <span data-i18n="hero_eyebrow">Rust Core · Android Media3 · Windows Tauri</span>
-        </p>
-        <h1 class="hero-title hero-stagger-2">
-          <span class="chrome-text">VelunaMusic</span>
-          <span class="cobalt-line" data-i18n="hero_headline"> Âm thanh chuẩn sắc Chrome &amp; Cobalt Liquid Glass.</span>
+        <a class="release-badge glass-pill" href="#updates">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="hero-version-tag" class="mono">v1.1.0 · Windows x64</span>
+          <span class="badge-sep" aria-hidden="true">·</span>
+          <span id="hero-release-date" data-i18n="hero_badge_sub">Rust Native · Liquid Glass</span>
+        </a>
+
+        <h1 class="hero-title">
+          <span data-i18n="hero_title_1">Âm nhạc Windows 11,</span>
+          <span class="title-accent" data-i18n="hero_title_2">chạm chuẩn Liquid Glass.</span>
         </h1>
-        <p class="hero-lead hero-stagger-3" data-i18n="hero_lead">
-          Trình phát nhạc đa nền tảng ưu tiên nghe nền tiết kiệm pin, truyền bài tức thì qua LAN và cá nhân hóa toàn bộ bề mặt kính mờ trên Android và Windows.
+
+        <p class="hero-lead" data-i18n="hero_lead">
+          Trình phát YouTube Music lõi Rust siêu nhẹ được thiết kế lại theo ngôn ngữ Fluent 2 &amp; kính mờ Windows 11 — đồng bộ tức thì với HaloIsland, hiển thị lời bài hát chuẩn từng nhịp và tự cập nhật ngầm từ GitHub.
         </p>
-        <div class="hero-actions hero-stagger-4">
-          <a id="hero-cta" class="cta primary-cta sheen-card" href="#downloads">
-            <span id="hero-cta-label" data-i18n="cta_auto">Tải xuống ngay</span>
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 4v12m0 0-4.5-4.5M12 16l4.5-4.5M5 20h14"/></svg>
+
+        <div class="hero-cta-row">
+          <a id="hero-download-btn" class="btn-pill btn-primary btn-lg sheen-interactive" href="/downloads/VelunaMusic-PC.exe">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5"/><path d="M4 20h16"/></svg>
+            <span id="hero-download-label" data-i18n="cta_download_win">Tải cho Windows x64</span>
+            <span id="hero-download-meta" class="btn-sub mono">EXE</span>
           </a>
-          <a class="cta ghost-cta" href="https://github.com/siloneedsleep/VelunaMusic/releases" target="_blank" rel="noopener" data-i18n="cta_releases">Xem Releases trên GitHub</a>
+          <a class="btn-pill btn-glass btn-lg" href="#updates">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>
+            <span data-i18n="cta_download_mobile">Tải bản Android</span>
+          </a>
         </div>
-        <div class="hero-badges hero-stagger-4">
-          <span id="hero-version" class="meta-chip glass-pill" data-i18n="version_pending">Nhánh codex/dev</span>
-          <span class="meta-chip glass-pill">Android 8.0+ (ARM64)</span>
-          <span class="meta-chip glass-pill">Windows 10/11 x64</span>
-          <span class="meta-chip glass-pill">GPL-3.0</span>
+
+        <div class="hero-specs">
+          <span class="spec-item">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
+            <span>Windows 11 x64</span>
+          </span>
+          <span class="spec-item">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            <span>Rust Core · Tauri v2</span>
+          </span>
+          <span class="spec-item">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>
+            <span>HaloIsland IPC Ready</span>
+          </span>
         </div>
-        <p class="hero-disclaimer hero-stagger-4" data-i18n="hero_disclaimer">
-          Dự án mã nguồn mở độc lập, không đại diện Google hay Spotify. VelunaMusic không cấp quyền Premium cho tài khoản không có gói dịch vụ tương ứng.
-        </p>
       </div>
 
-      <div id="mockup-stage" class="mockup-stage hero-stagger-3" aria-label="Bản xem trước Android và Windows">
-        <div class="device-desktop glass-surface">
-          <div class="desktop-bar">
-            <span class="traffic-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="desktop-title">VelunaMusic · Desktop</span>
-            <span class="chip-inline">RUST CORE</span>
-          </div>
-          <div class="desktop-body">
-            <div class="desktop-side">
-              <div class="side-pill is-active" data-i18n="mock_library">Thư viện</div>
-              <div class="side-pill">YouTube Music</div>
-              <div class="side-pill">AutoMix DJ</div>
-              <div class="side-pill" data-i18n="mock_lan">Kéo-thả LAN</div>
-            </div>
-            <div class="desktop-queue">
-              <div class="q-row is-playing">
-                <img src="/artwork.webp" width="38" height="38" alt="">
-                <div class="q-meta">
-                  <strong>Midnight Cobalt Resonance</strong>
-                  <small>YouTube Music · Bản gốc · OPUS 129 kb/s</small>
-                </div>
-                <div class="eq-bars" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <div class="hero-stage" id="hero-stage">
+        <div class="halo-island-wrap">
+          <button type="button" id="halo-pill" class="halo-pill glass-surface" aria-expanded="false" aria-label="Xem trước HaloIsland đồng bộ">
+            <div class="halo-pill-top">
+              <div class="halo-vinyl" id="halo-vinyl">
+                <img src="/artwork.webp" width="28" height="28" alt="">
+                <span class="vinyl-hole" aria-hidden="true"></span>
               </div>
-              <div class="q-row">
-                <span class="q-badge">FLAC</span>
-                <div class="q-meta">
-                  <strong>Glass Horizon (24-bit Studio)</strong>
-                  <small>Local Audio · 48 kHz · Crossfade 4s</small>
-                </div>
+              <div class="halo-pill-meta">
+                <span class="halo-pill-title" id="halo-track-title">Midnight Horizon</span>
+                <span class="halo-pill-lyric" id="halo-track-lyric">Ánh sáng lướt qua lớp kính đêm tĩnh lặng...</span>
               </div>
-              <div class="q-row">
-                <span class="q-badge">YTM</span>
-                <div class="q-meta">
-                  <strong>Aurora Live Session</strong>
-                  <small>YouTube Music · Live · AAC 128 kb/s</small>
-                </div>
+              <div class="halo-eq" id="halo-eq" aria-hidden="true">
+                <span></span><span></span><span></span><span></span>
               </div>
             </div>
-          </div>
+            <div class="halo-pill-expand" id="halo-pill-expand" aria-hidden="true">
+              <div class="halo-comet-track">
+                <div class="halo-comet-fill" id="halo-comet-fill"></div>
+              </div>
+              <div class="halo-pill-actions">
+                <span class="halo-ipc-tag mono">IPC · veluna_halo_v1</span>
+                <span class="halo-pill-hint" data-i18n="halo_pill_hint">Đã đồng bộ SMTC &amp; Lời</span>
+              </div>
+            </div>
+          </button>
         </div>
 
-        <div class="device-phone glass-surface">
-          <div class="phone-notch" aria-hidden="true"></div>
-          <div class="phone-art-wrap">
-            <img src="/artwork.webp" width="160" height="160" alt="Ảnh bìa VelunaMusic">
-            <span class="art-chip">Hardware Offload</span>
+        <div class="win-frame glass-surface" id="win-frame">
+          <div class="win-ambient" id="win-ambient" aria-hidden="true"></div>
+
+          <div class="win-titlebar">
+            <div class="win-left-cluster" aria-hidden="true">
+              <span class="win-brand-mini"><img src="/icon-512.png" width="20" height="20" alt=""><span>VelunaMusic</span></span>
+              <div class="win-nav-btns">
+                <span class="win-icon-btn"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg></span>
+                <span class="win-icon-btn"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></span>
+              </div>
+            </div>
+            <div class="win-search">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <span data-i18n="mock_search">Tìm bài hát, album, nghệ sĩ...</span>
+            </div>
+            <div class="win-right-cluster">
+              <span class="win-icon-btn" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="13" height="10" rx="2"/><rect x="14" y="10" width="7" height="9" rx="1.8"/></svg></span>
+              <span class="win-icon-btn is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 4v16M12 7v10M18 5v14"/></svg></span>
+              <span class="win-avatar"><img src="/icon-512.png" width="20" height="20" alt=""></span>
+              <div class="win-captions" aria-hidden="true">
+                <span class="cap-btn">─</span>
+                <span class="cap-btn">□</span>
+                <span class="cap-btn cap-close">×</span>
+              </div>
+            </div>
           </div>
-          <div class="phone-meta">
-            <strong>Midnight Cobalt</strong>
-            <small>YouTube Music · 48 kHz Opus</small>
+
+          <div class="win-body">
+            <aside class="win-sidebar" aria-label="Thanh điều hướng mô phỏng">
+              <div class="win-nav-item is-active">
+                <span class="fluent-indicator" aria-hidden="true"></span>
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+                <span data-i18n="mock_nav_home">Trang chủ</span>
+              </div>
+              <div class="win-nav-item">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+                <span data-i18n="mock_nav_explore">Khám phá</span>
+              </div>
+              <div class="win-nav-item">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                <span data-i18n="mock_nav_library">Thư viện</span>
+              </div>
+              <div class="win-nav-section" data-i18n="mock_playlists">DANH SÁCH PHÁT</div>
+              <div class="win-nav-item win-nav-sub"><span>Late Night Focus</span></div>
+              <div class="win-nav-item win-nav-sub"><span>Liquid Glass Acoustics</span></div>
+              <div class="win-nav-item win-nav-sub"><span>Indie Việt 2026</span></div>
+            </aside>
+
+            <div class="win-content">
+              <div class="mood-strip" role="list" aria-label="Bộ lọc tâm trạng">
+                <span class="mood-chip is-active" data-i18n="mood_all">Tất cả</span>
+                <span class="mood-chip" data-i18n="mood_focus">Tập trung</span>
+                <span class="mood-chip" data-i18n="mood_chill">Thư giãn</span>
+                <span class="mood-chip" data-i18n="mood_energy">Năng lượng</span>
+                <span class="mood-chip" data-i18n="mood_sleep">Dễ ngủ</span>
+              </div>
+
+              <div class="win-section-head">
+                <h2 data-i18n="mock_quick_picks">Gợi ý nghe ngay</h2>
+                <span class="win-hint" data-i18n="mock_click_hint">Bấm bài để thử đồng bộ màu &amp; HaloIsland</span>
+              </div>
+
+              <div class="track-grid" id="track-grid">
+                <button type="button" class="track-card is-active" data-track-idx="0">
+                  <div class="track-art art-cobalt">
+                    <img src="/artwork.webp" width="96" height="96" alt="">
+                    <span class="card-play-fab" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                    </span>
+                  </div>
+                  <strong class="track-name">Midnight Horizon</strong>
+                  <span class="track-artist">Veluna Sessions · Opus</span>
+                </button>
+
+                <button type="button" class="track-card" data-track-idx="1">
+                  <div class="track-art art-ice">
+                    <span class="art-monogram">GL</span>
+                    <span class="card-play-fab" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                    </span>
+                  </div>
+                  <strong class="track-name">Glass Resonance</strong>
+                  <span class="track-artist">Silo Acoustic · 48 kHz</span>
+                </button>
+
+                <button type="button" class="track-card" data-track-idx="2">
+                  <div class="track-art art-ocean">
+                    <span class="art-monogram">NR</span>
+                    <span class="card-play-fab" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                    </span>
+                  </div>
+                  <strong class="track-name">Nocturne Rain</strong>
+                  <span class="track-artist">Hanoi Lo-Fi · Synced</span>
+                </button>
+              </div>
+            </div>
           </div>
-          <div class="eq-bars phone-bars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
-          <div class="phone-progress"><div class="phone-progress-fill"></div></div>
-          <div class="phone-controls" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M5 6h2v12H5zm4.5 6 8.5 6V6z"/></svg>
-            <span class="phone-play-fab">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-            </span>
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M6 18l8.5-6L6 6zm10-12v12h2V6z"/></svg>
+
+          <div class="player-dock glass-surface">
+            <div class="dock-scrubber" id="dock-scrubber" role="slider" aria-label="Thanh tiến trình" aria-valuemin="0" aria-valuemax="100" aria-valuenow="36" tabindex="0">
+              <div class="dock-scrubber-fill" id="dock-scrubber-fill">
+                <span class="comet-head" aria-hidden="true"></span>
+              </div>
+            </div>
+
+            <div class="dock-row">
+              <div class="dock-left">
+                <div class="dock-thumb" id="dock-thumb">
+                  <img src="/artwork.webp" width="40" height="40" alt="">
+                </div>
+                <div class="dock-meta">
+                  <strong id="dock-title">Midnight Horizon</strong>
+                  <span id="dock-artist">Veluna Sessions</span>
+                </div>
+                <button type="button" id="dock-like" class="dock-icon-btn is-liked" aria-label="Thích bài hát" aria-pressed="true">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" stroke="currentColor" stroke-width="1.8"><path d="M12 20.5 4.8 13.7a4.8 4.8 0 0 1 6.8-6.8L12 7.3l.4-.4a4.8 4.8 0 0 1 6.8 6.8L12 20.5Z"/></svg>
+                </button>
+              </div>
+
+              <div class="dock-center">
+                <button type="button" id="dock-prev" class="dock-icon-btn" aria-label="Bài trước">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+                </button>
+                <button type="button" id="dock-play" class="dock-play-btn" aria-label="Phát hoặc tạm dừng">
+                  <svg id="dock-play-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+                </button>
+                <button type="button" id="dock-next" class="dock-icon-btn" aria-label="Bài tiếp theo">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M6 18l8.5-6L6 6zm10-12v12h2V6z"/></svg>
+                </button>
+              </div>
+
+              <div class="dock-right">
+                <span class="dock-time mono" id="dock-time">1:18 / 3:36</span>
+                <div class="dock-vol" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+                  <span class="vol-bar"><i class="vol-fill"></i></span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="features" class="section-block" aria-labelledby="features-heading">
+    <section id="features" class="section-block" aria-labelledby="features-title">
       <div class="section-head" data-reveal>
-        <p class="section-kicker" data-i18n="features_kicker">KIẾN TRÚC TỐI ƯU NĂNG LƯỢNG &amp; ÂM THANH</p>
-        <h2 id="features-heading" data-i18n="features_title">6 trụ cột cốt lõi của VelunaMusic</h2>
+        <p class="section-kicker mono" data-i18n="features_kicker">KIẾN TRÚC HIỆU NĂNG &amp; THẨM MỸ</p>
+        <h2 id="features-title" data-i18n="features_title">Thiết kế riêng cho hệ sinh thái Windows 11</h2>
+        <p class="section-sub" data-i18n="features_sub">Mọi chi tiết từ lõi phát nhạc Rust, lớp kính DWM cho tới cầu nối HaloIsland đều được tối ưu để nhanh, mượt và tiết kiệm tài nguyên.</p>
       </div>
+
       <div class="bento-grid">
-        <article class="bento-card glass-surface sheen-card" data-reveal>
-          <span class="bento-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-          </span>
-          <h3 data-i18n="f1_title">Phát nhạc nền &amp; Audio Offload</h3>
-          <p data-i18n="f1_desc">Android Media3 giữ nhạc chạy ổn định khi tắt màn hình và tự bật hardware audio offload mỗi khi tắt EQ và AutoMix.</p>
-        </article>
-
-        <article class="bento-card glass-surface sheen-card" data-reveal>
-          <span class="bento-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5 16 12l-6 3.5V8.5Z"/></svg>
-          </span>
-          <h3 data-i18n="f2_title">Đa nguồn YouTube Music &amp; Local</h3>
-          <p data-i18n="f2_desc">Lõi Rust InnerTube chọn luồng Opus/AAC khả dụng cao nhất, tách rõ Bản gốc / Live / Remix, tự làm mới URL hết hạn và hiển thị thông số thật.</p>
-        </article>
-
-        <article class="bento-card glass-surface sheen-card" data-reveal>
-          <span class="bento-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h11M4 17h8"/><circle cx="18" cy="16" r="2.5"/></svg>
-          </span>
-          <h3 data-i18n="f3_title">Word-timed Lyrics</h3>
-          <p data-i18n="f3_desc">Cuộn mượt theo câu và làm sáng từng từ khi có timestamp LRC nâng cao hoặc lời đồng bộ, chỉnh bù độ trễ 100 ms cho từng bài.</p>
-        </article>
-
-        <article class="bento-card glass-surface sheen-card" data-reveal>
-          <span class="bento-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 17c4 0 5-10 9-10s5 10 9 10M3 7c4 0 5 10 9 10s5-10 9-10"/></svg>
-          </span>
-          <h3 data-i18n="f4_title">AutoMix &amp; Crossfade</h3>
-          <p data-i18n="f4_desc">Crossfade tự động hoặc cố định 1–30 giây giữ nguyên chuyển tiếp trong album; kết hợp AI DJ đo nhịp BPM tại máy.</p>
-        </article>
-
-        <article class="bento-card glass-surface sheen-card" data-reveal>
-          <span class="bento-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="12" height="10" rx="2"/><rect x="13" y="10" width="8" height="10" rx="2"/><path d="M7 18h3m7-11h-2"/></svg>
-          </span>
-          <h3 data-i18n="f5_title">Handoff &amp; Kéo-thả LAN</h3>
-          <p data-i18n="f5_desc">Chuyển phiên phát tiếp sang máy khác hoặc kéo-thả bài hát qua Wi-Fi cùng mạng LAN có kiểm tra tính toàn vẹn SHA-256.</p>
-        </article>
-
-        <article class="bento-card glass-surface sheen-card" data-reveal>
-          <span class="bento-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3 4 6.5v5.5c0 4.6 3.4 8.2 8 9.2 4.6-1 8-4.6 8-9.2V6.5L12 3Z"/><path d="m9 12 2 2 4-4"/></svg>
-          </span>
-          <h3 data-i18n="f6_title">Bảo mật tách biệt token</h3>
-          <p data-i18n="f6_desc">Danh tính Veluna tách rời khỏi nguồn nhạc; tuyệt đối không đồng bộ cookie, mật khẩu hay token thô của dịch vụ lên cloud.</p>
-        </article>
-      </div>
-    </section>
-
-    <section id="showcase" class="section-block" aria-labelledby="showcase-heading">
-      <div class="section-head" data-reveal>
-        <p class="section-kicker" data-i18n="showcase_kicker">TRẢI NGHIỆM TRỰC TIẾP</p>
-        <h2 id="showcase-heading" data-i18n="showcase_title">Thử 4 preset Liquid Glass &amp; Word-timed Lyrics</h2>
-      </div>
-
-      <div class="showcase-shell glass-surface" data-reveal>
-        <div class="showcase-toolbar">
-          <div class="preset-switch" role="group" aria-label="Preset Liquid Glass">
-            <button type="button" data-showcase-preset="clear" aria-pressed="false" data-i18n="preset_clear">Kính trong</button>
-            <button type="button" data-showcase-preset="frost" aria-pressed="true" data-i18n="preset_frost">Kính mờ</button>
-            <button type="button" data-showcase-preset="dark" aria-pressed="false" data-i18n="preset_dark">Kính tối</button>
-            <button type="button" data-showcase-preset="solid" aria-pressed="false" data-i18n="preset_solid">Màu đặc</button>
+        <article class="bento-card bento-wide glass-surface sheen-interactive" data-reveal>
+          <div class="bento-top">
+            <span class="bento-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            </span>
+            <span class="bento-tag mono">RUST NATIVE</span>
           </div>
-          <div class="showcase-status-bar">
-            <span id="showcase-metrics" class="meta-chip">blur 24px · opacity 48% · saturate 160%</span>
-            <button id="showcase-play" class="mini-ctl-btn" type="button" aria-pressed="true" data-i18n="showcase_pause">Tạm dừng demo</button>
-          </div>
-        </div>
-
-        <div id="showcase-stage" class="showcase-stage" data-preset="frost">
-          <div class="showcase-aurora" aria-hidden="true"></div>
-          <div class="showcase-card">
-            <div class="sc-now-playing">
-              <div class="sc-cover-wrap">
-                <img src="/artwork.webp" width="132" height="132" alt="VelunaMusic Now Playing Artwork">
-              </div>
-              <div class="sc-track-info">
-                <div class="sc-badges">
-                  <span class="sc-badge">YouTube Music · Bản gốc</span>
-                  <span class="sc-badge sc-badge-chrome">OPUS · 129 kb/s · 48 kHz</span>
-                </div>
-                <h3>Cobalt Resonance (Original Mix)</h3>
-                <p>Veluna Session · InnerTube Direct Audio</p>
-                <div class="sc-timeline">
-                  <span id="showcase-clock">0:02</span>
-                  <div class="sc-progress-track"><div id="showcase-progress" class="sc-progress-fill"></div></div>
-                  <span>0:16</span>
-                </div>
-              </div>
+          <h3 data-i18n="f1_title">Lõi Rust dùng chung, đóng gói Tauri v2</h3>
+          <p data-i18n="f1_desc">Lõi giải mã InnerTube, phân tích âm thanh và AutoMix viết bằng Rust dùng chung cho Windows (Tauri v2) và Android (Media3 + JNI), nhẹ hơn hẳn app nhúng nguyên nhân Chromium.</p>
+          <div class="mini-metric-card">
+            <div class="metric-row">
+              <span class="metric-label">VelunaMusic (Rust + Tauri v2)</span>
+              <div class="metric-track"><div class="metric-fill fill-veluna"></div></div>
+              <span class="metric-val mono">Nhẹ · WebView2</span>
             </div>
-
-            <div class="showcase-lyrics" aria-label="Xem trước lời bài hát từng từ">
-              <button type="button" class="lyric-demo-line" data-line-index="0" data-start="0" data-end="4.2">
-                <span class="w" data-start="0.0" data-end="1.2">Ánh</span>
-                <span class="w" data-start="1.2" data-end="2.4">cobalt</span>
-                <span class="w" data-start="2.4" data-end="4.2">lướt qua khung kính</span>
-              </button>
-              <button type="button" class="lyric-demo-line" data-line-index="1" data-start="4.2" data-end="8.6">
-                <span class="w" data-start="4.2" data-end="5.4">Nhịp</span>
-                <span class="w" data-start="5.4" data-end="6.8">Opus</span>
-                <span class="w" data-start="6.8" data-end="8.6">ngân vang giữa màn đêm</span>
-              </button>
-              <button type="button" class="lyric-demo-line" data-line-index="2" data-start="8.6" data-end="12.6">
-                <span class="w" data-start="8.6" data-end="10.0">Lõi</span>
-                <span class="w" data-start="10.0" data-end="11.2">Rust</span>
-                <span class="w" data-start="11.2" data-end="12.6">giữ trọn từng thanh âm</span>
-              </button>
-              <button type="button" class="lyric-demo-line" data-line-index="3" data-start="12.6" data-end="16.0">
-                <span class="w" data-start="12.6" data-end="14.0">Phát</span>
-                <span class="w" data-start="14.0" data-end="16.0">nền nhẹ tựa sương rơi</span>
-              </button>
+            <div class="metric-row">
+              <span class="metric-label" data-i18n="f1_compare">App Electron thông thường</span>
+              <div class="metric-track"><div class="metric-fill fill-muted"></div></div>
+              <span class="metric-val mono">Nặng · Chromium</span>
             </div>
           </div>
+        </article>
+
+        <article class="bento-card glass-surface sheen-interactive" data-reveal>
+          <div class="bento-top">
+            <span class="bento-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M3 9h18M9 21V9"/></svg>
+            </span>
+            <span class="bento-tag mono">FLUENT 2</span>
+          </div>
+          <h3 data-i18n="f2_title">Liquid Glass &amp; DWM Mica</h3>
+          <p data-i18n="f2_desc">Nền kính mờ Windows 11 nguyên bản, viền phản xạ 1px sắc nét, thanh phát nhạc nổi và ánh sáng nền tự hòa theo ảnh bìa.</p>
+          <div class="mini-glass-layers" aria-hidden="true">
+            <span class="glass-layer l1">Obsidian Backdrop · #060608</span>
+            <span class="glass-layer l2">1px Fresnel Specular Rim</span>
+            <span class="glass-layer l3">Dynamic Cover Ambient</span>
+          </div>
+        </article>
+
+        <article class="bento-card bento-wide glass-surface sheen-interactive" data-reveal>
+          <div class="bento-top">
+            <span class="bento-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="7" width="18" height="10" rx="5"/><circle cx="9" cy="12" r="2"/><path d="M14 10v4M17 11v2"/></svg>
+            </span>
+            <span class="bento-tag mono">IPC + SMTC</span>
+          </div>
+          <h3 data-i18n="f3_title">Đồng bộ sâu với HaloIsland</h3>
+          <p data-i18n="f3_desc">Kết nối trực tiếp qua Windows Named Pipe giúp HaloIsland nhận lời bài hát đồng bộ, màu chủ đạo, danh sách chờ Up Next và điều khiển Like / Shuffle / Repeat không độ trễ.</p>
+          <div class="mini-bridge-diagram">
+            <div class="bridge-node">
+              <img src="/icon-512.png" width="22" height="22" alt="">
+              <span>VelunaMusic</span>
+            </div>
+            <div class="bridge-pipe">
+              <span class="pipe-pulse" aria-hidden="true"></span>
+              <span class="mono">\\.\pipe\veluna_halo_v1</span>
+            </div>
+            <div class="bridge-node">
+              <span class="bridge-pill-icon" aria-hidden="true"></span>
+              <span>HaloIsland</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="bento-card glass-surface sheen-interactive" data-reveal>
+          <div class="bento-top">
+            <span class="bento-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+            </span>
+            <span class="bento-tag mono">AUTO-UPDATE</span>
+          </div>
+          <h3 data-i18n="f4_title">Tự động cập nhật dưới nền</h3>
+          <p data-i18n="f4_desc">Kiểm tra trực tiếp GitHub Releases (kênh Ổn định / Thử nghiệm), tự tải ngầm khi có mạng và cập nhật mượt ngay lần khởi động lại tiếp theo.</p>
+          <div class="mini-update-chip">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span class="mono">siloneedsleep/VelunaMusic</span>
+          </div>
+        </article>
+
+        <article class="bento-card glass-surface sheen-interactive" data-reveal>
+          <div class="bento-top">
+            <span class="bento-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h16M4 12h12M4 17h9"/><circle cx="18.5" cy="16.5" r="2.5"/></svg>
+            </span>
+            <span class="bento-tag mono">LYRICS</span>
+          </div>
+          <h3 data-i18n="f5_title">Lời bài hát đồng bộ &amp; tìm kiếm nhanh</h3>
+          <p data-i18n="f5_desc">Hiển thị lời bài hát cuộn mượt theo thời gian thực, hỗ trợ tìm kiếm YouTube Music tức thì và quản lý thư viện cá nhân gọn gàng.</p>
+          <div class="mini-lyrics-box" aria-hidden="true">
+            <span class="lyr-dim">Giữa nhịp thở thành phố lên đèn</span>
+            <span class="lyr-active">Âm thanh trong vắt qua lớp kính xanh</span>
+            <span class="lyr-dim">Từng nốt nhạc chạm nhẹ cuối ngày</span>
+          </div>
+        </article>
+
+        <article class="bento-card glass-surface sheen-interactive" data-reveal>
+          <div class="bento-top">
+            <span class="bento-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+            </span>
+            <span class="bento-tag mono">PERSONALIZE</span>
+          </div>
+          <h3 data-i18n="f6_title">Cá nhân hóa biểu tượng Veluna</h3>
+          <p data-i18n="f6_desc">Chọn biểu tượng Veluna bo góc xanh mặc định hoặc tải ảnh cá nhân lên để tự động cắt vuông và đồng bộ làm ảnh đại diện toàn ứng dụng.</p>
+          <div class="mini-avatar-picker" aria-hidden="true">
+            <span class="avatar-opt is-selected">
+              <img src="/icon-512.png" width="24" height="24" alt="">
+              <span>Veluna</span>
+            </span>
+            <span class="avatar-opt">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 20h16"/></svg>
+              <span data-i18n="f6_upload">Tải ảnh lên</span>
+            </span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="updates" class="section-block" aria-labelledby="updates-title">
+      <div class="section-head" data-reveal>
+        <p class="section-kicker mono" data-i18n="updates_kicker">TRUNG TÂM TẢI XUỐNG HỆ SINH THÁI</p>
+        <h2 id="updates-title" data-i18n="updates_title">VelunaMusic &amp; HaloIsland — PC &amp; Android</h2>
+        <p class="section-sub" id="release-status-line" data-i18n="updates_checking">Đang đồng bộ thông tin phát hành mới nhất từ github.com/siloneedsleep/VelunaMusic...</p>
+      </div>
+
+      <div class="hub-grid">
+        <div class="hub-card glass-surface sheen-interactive" data-reveal>
+          <div class="release-card-head">
+            <div>
+              <span class="release-pill-tag mono" id="mobile-tag">mobile-latest</span>
+              <h3 class="hub-title">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>
+                <span data-i18n="hub_android_title">Android (Hệ sinh thái Mobile)</span>
+              </h3>
+            </div>
+            <span class="release-date mono" id="mobile-date">—</span>
+          </div>
+
+          <p class="release-desc" data-i18n="hub_android_desc">
+            Hai APK được ký chung một chứng chỉ bảo mật để giao tiếp trực tiếp qua AIDL HALO_IPC mà không tốn pin nền.
+          </p>
+
+          <div class="asset-list">
+            <a id="asset-android-veluna-link" class="asset-row" href="/downloads/VelunaMusic-Android.apk">
+              <div class="asset-info">
+                <strong>VelunaMusic Android (.apk)</strong>
+                <span class="mono" id="asset-android-veluna-meta">Android 9+ · Ký chung HALO_IPC</span>
+              </div>
+              <span class="asset-dl-badge" data-i18n="asset_download">Tải về</span>
+            </a>
+
+            <a id="asset-android-halo-link" class="asset-row" href="/downloads/HaloIsland-Android.apk">
+              <div class="asset-info">
+                <strong>HaloIsland Android (.apk)</strong>
+                <span class="mono" id="asset-android-halo-meta">Android 9+ · Lớp phủ kính mờ</span>
+              </div>
+              <span class="asset-dl-badge" data-i18n="asset_download">Tải về</span>
+            </a>
+          </div>
+
+          <ol class="hub-steps">
+            <li data-i18n="android_step_1">Cài cả 2 file .apk (chung chữ ký cho kết nối HALO_IPC).</li>
+            <li data-i18n="android_step_2">Mở HaloIsland, cấp quyền Vẽ trên ứng dụng khác và Tắt tối ưu pin.</li>
+            <li data-i18n="android_step_3">Mở VelunaMusic phát nhạc để đảo tự động đồng bộ.</li>
+          </ol>
+        </div>
+
+        <div class="hub-card glass-surface sheen-interactive" data-reveal>
+          <div class="release-card-head">
+            <div>
+              <span class="release-pill-tag mono" id="latest-tag">v1.1.0</span>
+              <h3 class="hub-title">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+                <span id="latest-name" data-i18n="hub_pc_title">Windows PC</span>
+              </h3>
+            </div>
+            <span class="release-date mono" id="latest-date">—</span>
+          </div>
+
+          <p class="release-desc" data-i18n="release_card_desc">
+            Gói chạy trực tiếp cho Windows 11 x64 kèm mod Windhawk HaloIsland và mã kiểm tra SHA-256 trên GitHub Releases.
+          </p>
+
+          <div class="asset-list" id="asset-list">
+            <a id="asset-win-link" class="asset-row" href="/downloads/VelunaMusic-PC.exe">
+              <div class="asset-info">
+                <strong id="asset-win-name">VelunaMusic PC (.exe)</strong>
+                <span class="mono" id="asset-win-meta">Windows 11 x64 · Native Rust</span>
+              </div>
+              <span class="asset-dl-badge" data-i18n="asset_download">Tải về</span>
+            </a>
+
+            <a id="asset-halo-pc-link" class="asset-row" href="/downloads/HaloIsland.wh.cpp" download="HaloIsland.wh.cpp">
+              <div class="asset-info">
+                <strong>HaloIsland PC (.wh.cpp)</strong>
+                <span class="mono" id="asset-halo-pc-meta">Windhawk Mod · 1.0 MB · VI / EN</span>
+              </div>
+              <span class="asset-dl-badge" data-i18n="asset_download">Tải về</span>
+            </a>
+
+            <a id="asset-sha-link" class="asset-row asset-row-subtle" href="https://github.com/siloneedsleep/VelunaMusic/releases/latest" target="_blank" rel="noopener">
+              <div class="asset-info">
+                <strong>SHA256SUMS.txt</strong>
+                <span class="mono" data-i18n="asset_sha_desc">Kiểm tra toàn vẹn tệp tải xuống</span>
+              </div>
+              <span class="asset-dl-badge">↗</span>
+            </a>
+          </div>
+
+          <div class="hub-note" data-i18n="pc_windhawk_note">
+            Cài HaloIsland PC: Mở Windhawk → Create a new mod → dán nội dung file HaloIsland.wh.cpp → nhấn Compile Mod.
+          </div>
         </div>
       </div>
-    </section>
 
-    <section id="downloads" class="section-block" aria-labelledby="downloads-heading">
-      <div class="section-head" data-reveal>
-        <p class="section-kicker" data-i18n="downloads_kicker">PHÁT HÀNH CHÍNH THỨC TRÊN GITHUB RELEASES</p>
-        <h2 id="downloads-heading" data-i18n="downloads_title">Tải VelunaMusic</h2>
-        <p id="status" class="release-status" role="status">Đang kiểm tra GitHub Releases…</p>
-      </div>
-
-      <div class="download-grid" data-reveal>
-        <a id="android" class="download-card glass-surface sheen-card" aria-disabled="true">
-          <div class="dl-head">
-            <span class="dl-os">Android</span>
-            <span class="dl-ext">.apk · ARM64-v8a</span>
-          </div>
-          <strong class="dl-cta" data-i18n="dl_android_btn">Tải gói cài đặt Android</strong>
-          <ul class="dl-specs">
-            <li data-i18n="dl_a_req1">Android 8.0+ (API 26) · ARM64 / v8a</li>
-            <li data-i18n="dl_a_req2">Media3 phát nền, Widget, Audio Offload</li>
-            <li data-i18n="dl_a_req3">Lõi Rust JNI (libveluna_core.so)</li>
-          </ul>
-        </a>
-
-        <a id="windows" class="download-card glass-surface sheen-card" aria-disabled="true">
-          <div class="dl-head">
-            <span class="dl-os">Windows</span>
-            <span class="dl-ext">.exe · x64</span>
-          </div>
-          <strong class="dl-cta" data-i18n="dl_windows_btn">Tải trình cài đặt Windows</strong>
-          <ul class="dl-specs">
-            <li data-i18n="dl_w_req1">Windows 10 / 11 (64-bit x64)</li>
-            <li data-i18n="dl_w_req2">WebView2 Runtime · Khay hệ thống &amp; Mini Player</li>
-            <li data-i18n="dl_w_req3">Nhận file kéo-thả LAN &amp; Remote từ Android</li>
-          </ul>
-        </a>
-      </div>
-
-      <p class="dl-verify" data-i18n="dl_verify">
-        Tất cả bản dựng phát hành chính thức tại github.com/siloneedsleep/VelunaMusic và tự kiểm tra SHA-256 trước khi cập nhật.
-      </p>
-    </section>
-
-    <section id="faq" class="section-block accordion" aria-labelledby="faq-heading">
-      <div class="section-head" data-reveal>
-        <p class="section-kicker" data-i18n="faq_kicker">CÂU HỎI THƯỜNG GẶP</p>
-        <h2 id="faq-heading" data-i18n="faq_title">Giải đáp nhanh về VelunaMusic</h2>
-      </div>
-
-      <div class="faq-list" data-reveal>
-        <details class="glass-surface">
-          <summary><span data-i18n="faq1_q">VelunaMusic là gì?</span></summary>
-          <div class="faq-body"><p data-i18n="faq1_a">VelunaMusic là trình phát nhạc mã nguồn mở (GPL-3.0) chạy trên Android và Windows, kết hợp lõi xử lý Rust hiệu năng cao, phát nhạc nền tiết kiệm điện, YouTube Music InnerTube, lời đồng bộ theo từ và giao diện Liquid Glass tùy biến sâu.</p></div>
-        </details>
-
-        <details class="glass-surface">
-          <summary><span data-i18n="faq2_q">Hỗ trợ những thiết bị nào?</span></summary>
-          <div class="faq-body"><p data-i18n="faq2_a">Hỗ trợ điện thoại Android 8.0+ (ARM64-v8a) qua Media3 và máy tính Windows 10/11 64-bit qua WebView2. Hai thiết bị cùng mạng Wi-Fi/LAN có thể ghép đôi QR để kéo-thả file hoặc chuyển phiên phát.</p></div>
-        </details>
-
-        <details class="glass-surface">
-          <summary><span data-i18n="faq3_q">Tải ứng dụng an toàn ở đâu?</span></summary>
-          <div class="faq-body"><p data-i18n="faq3_a">Chỉ tải tệp cài đặt chính thức từ trang veluna.siloneedsleep.xyz hoặc mục Releases của kho lưu trữ github.com/siloneedsleep/VelunaMusic. Trình cập nhật tích hợp luôn đối chiếu chữ ký và mã băm SHA-256 trước khi mở bộ cài.</p></div>
-        </details>
-
-        <details class="glass-surface">
-          <summary><span data-i18n="faq4_q">Khác biệt giữa bản Stable và Nightly / Dev là gì?</span></summary>
-          <div class="faq-body"><p data-i18n="faq4_a">Bản Stable được phát hành theo thẻ semver (vX.Y.Z) sau khi qua đủ bài kiểm tra playback nền, handoff và SHA-256; còn nhánh codex/dev chứa các tính năng mới nhất đang thử nghiệm trước khi đóng gói phát hành công khai.</p></div>
-        </details>
-
-        <details class="glass-surface">
-          <summary><span data-i18n="faq5_q">Quyền riêng tư dữ liệu và token hoạt động ra sao?</span></summary>
-          <div class="faq-body"><p data-i18n="faq5_a">Tài khoản Veluna chỉ lưu playlist, lịch sử phát, giao diện và điều khiển từ xa; tuyệt đối không gửi token, cookie thô của dịch vụ hay API key AI DJ lên máy chủ. Nhạc local phát hoàn toàn offline không cần đăng nhập.</p></div>
-        </details>
-      </div>
-    </section>
-
-    <section id="community" class="section-block" aria-labelledby="community-heading">
-      <div class="section-head" data-reveal>
-        <p class="section-kicker" data-i18n="comm_kicker">MÃ NGUỒN MỞ &amp; CỘNG ĐỒNG</p>
-        <h2 id="community-heading" data-i18n="comm_title">Đóng góp &amp; Thảo luận</h2>
-      </div>
-      <div class="community-grid" data-reveal>
-        <a class="comm-card glass-surface sheen-card" href="https://github.com/siloneedsleep/VelunaMusic" target="_blank" rel="noopener">
-          <strong>GitHub Repository</strong>
-          <p data-i18n="comm_github_desc">Xem mã nguồn Rust/Java/Web, báo lỗi, kiểm tra checksum phát hành và theo dõi nhánh codex/dev.</p>
-          <span>github.com/siloneedsleep/VelunaMusic ↗</span>
-        </a>
-        <a class="comm-card glass-surface sheen-card" href="https://github.com/siloneedsleep/VelunaMusic/discussions" target="_blank" rel="noopener">
-          <strong>Community &amp; Discord Hub</strong>
-          <p data-i18n="comm_discuss_desc">Trao đổi preset Liquid Glass, phản hồi kết quả kiểm thử thiết bị Android/Windows và đề xuất tính năng.</p>
-          <span>GitHub Discussions ↗</span>
-        </a>
+      <div class="commits-card glass-surface hub-commits" data-reveal>
+        <div class="commits-head">
+          <h3 data-i18n="commits_title">Tiến độ mới nhất trên nhánh main</h3>
+          <a class="mono commits-link" href="https://github.com/siloneedsleep/VelunaMusic/commits/main" target="_blank" rel="noopener" data-i18n="commits_all">Tất cả ↗</a>
+        </div>
+        <ul class="commit-list" id="commit-list">
+          <li class="commit-item">
+            <span class="commit-sha mono">8e34e12</span>
+            <div class="commit-body">
+              <strong>feat(mobile): VelunaMusic Mobile &amp; HaloIsland Android signed CI build</strong>
+              <span class="mono">main</span>
+            </div>
+          </li>
+          <li class="commit-item">
+            <span class="commit-sha mono">f5c8ed2</span>
+            <div class="commit-body">
+              <strong>style: switch primary theme to Veluna blue and round app avatar corners</strong>
+              <span class="mono">main</span>
+            </div>
+          </li>
+        </ul>
       </div>
     </section>
   </main>
 
   <footer class="site-footer">
-    <div class="footer-top">
+    <div class="footer-shell glass-surface">
       <div class="footer-brand">
-        <strong>VelunaMusic</strong>
-        <span data-i18n="footer_author">Phát triển bởi @siloneedsleep · Giấy phép GPL-3.0</span>
+        <span class="brand-mark brand-mark-sm">
+          <img src="/icon-512.png" width="24" height="24" alt="">
+        </span>
+        <div>
+          <strong>VelunaMusic</strong>
+          <p data-i18n="footer_note">Trình phát nhạc mã nguồn mở GPL-3.0 độc lập bởi @siloneedsleep. Chứng thư ký mã Windows miễn phí từ SignPath.io (SignPath Foundation). Không trực thuộc Google hay YouTube.</p>
+        </div>
       </div>
+
       <div class="footer-links">
-        <a href="/privacy" data-i18n="footer_privacy">Chính sách bảo mật</a>
-        <a href="/terms" data-i18n="footer_terms">Điều khoản sử dụng</a>
-        <a href="https://github.com/siloneedsleep/VelunaMusic" target="_blank" rel="noopener">GitHub ↗</a>
-        <a href="https://github.com/siloneedsleep/VelunaMusic/releases" target="_blank" rel="noopener">Releases ↗</a>
-        <a href="https://github.com/siloneedsleep/VelunaMusic/blob/main/THIRD_PARTY.md" target="_blank" rel="noopener">THIRD_PARTY.md ↗</a>
-        <a href="https://siloneedsleep.xyz" target="_blank" rel="noopener">@siloneedsleep ↗</a>
+        <a href="https://github.com/siloneedsleep/VelunaMusic" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://siloneedsleep.xyz" target="_blank" rel="noopener">siloneedsleep.xyz</a>
+        <a href="/privacy" data-i18n="footer_privacy">Quyền riêng tư</a>
+        <a href="/terms" data-i18n="footer_terms">Điều khoản</a>
       </div>
     </div>
-    <p class="footer-signpath">
-      Free code signing provided by <a href="https://signpath.io" target="_blank" rel="noopener">SignPath.io</a>, certificate by <a href="https://signpath.org" target="_blank" rel="noopener">SignPath Foundation</a>.
-    </p>
-    <p class="footer-legal" data-i18n="footer_legal">
-      VelunaMusic không liên kết với YouTube, Google hay Spotify. Các luồng stream tuân theo giới hạn kỹ thuật và quyền truy cập thực tế của từng tài khoản.
-    </p>
   </footer>
 </body>
 </html>

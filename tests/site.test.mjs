@@ -37,7 +37,7 @@ function makeClassList(initial = []) {
     },
     values() {
       return [...set];
-    }
+    },
   };
 }
 
@@ -52,7 +52,8 @@ function makeElement(tag = "div", attrs = {}) {
     id: attrs.id || "",
     href: attrs.href || "",
     textContent: attrs.textContent || "",
-    hidden: false,
+    innerHTML: "",
+    hidden: Boolean(attrs.hidden),
     dataset,
     classList: makeClassList(classNames),
     children: [],
@@ -63,7 +64,7 @@ function makeElement(tag = "div", attrs = {}) {
       },
       getPropertyValue(k) {
         return styleProps.get(k) || "";
-      }
+      },
     },
     setAttribute(k, v) {
       attrMap.set(k, String(v));
@@ -87,82 +88,53 @@ function makeElement(tag = "div", attrs = {}) {
       listeners.get(type).push(fn);
     },
     dispatchEvent(event) {
-      for (const fn of listeners.get(event.type) || []) fn(event);
+      const ev = typeof event === "string" ? { type: event } : event;
+      for (const fn of listeners.get(ev.type) || []) fn(ev);
     },
-    closest() {
-      return null;
-    }
+    querySelectorAll() {
+      return [];
+    },
+    getBoundingClientRect() {
+      return { left: 0, top: 0, width: 100, height: 10 };
+    },
   };
 }
 
-test("site CNAME, HTML structure, CSP compliance, and CSS tokens", () => {
+test("site CNAME, HTML structure, CSP compliance, downloads, and legal disclosures", () => {
   const cname = readUtf8("site/CNAME").trim();
   assert.equal(cname, "veluna.siloneedsleep.xyz");
 
   const html = readUtf8("site/index.html");
-  assert.match(html, /id="status"/);
-  assert.match(html, /id="android"/);
-  assert.match(html, /id="windows"/);
+  assert.match(html, /id="release-status-line"/);
+  assert.match(html, /href="\/downloads\/VelunaMusic-PC\.exe"/);
+  assert.match(html, /href="\/downloads\/VelunaMusic-Android\.apk"/);
+  assert.match(html, /href="\/downloads\/HaloIsland-Android\.apk"/);
+  assert.match(html, /href="\/downloads\/HaloIsland\.wh\.cpp"/);
   assert.match(html, /<script src="\/release\.js" type="module"><\/script>/);
   assert.match(html, /<script src="\/app\.js" defer><\/script>/);
   assert.match(html, /\/artwork\.webp/);
-  assert.match(html, /THIRD_PARTY\.md/);
   assert.match(html, /@siloneedsleep/);
+  assert.match(html, /Tauri v2/);
+  assert.equal(/\begui\b/i.test(html), false);
 
-  assert.equal(/\sstyle="/i.test(html), false);
-
-  const inlineScripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
-  assert.ok(inlineScripts.length >= 2);
-  for (const [, attrs, body] of inlineScripts) {
-    assert.match(attrs, /\bsrc="/i);
-    assert.equal(body.trim(), "");
-  }
-
-  const faqMatch = html.match(/<section[^>]*id="faq"[^>]*>([\s\S]*?)<\/section>/i);
-  assert.ok(faqMatch, "missing #faq section");
-  const detailsMatches = faqMatch[1].match(/<details\b/gi) || [];
-  assert.equal(detailsMatches.length, 5);
-
-  const summaryMatches = [...faqMatch[1].matchAll(/<summary\b[^>]*>([\s\S]*?)<\/summary>/gi)];
-  assert.equal(summaryMatches.length, 5);
-  for (const [, summaryInner] of summaryMatches) {
-    assert.equal(/<h[1-6]\b/i.test(summaryInner), false);
-  }
-
-  for (const preset of ["clear", "frost", "dark", "solid"]) {
-    assert.ok(html.includes(`data-showcase-preset="${preset}"`), `missing preset ${preset}`);
-  }
-
-  const css = readUtf8("site/style.css");
-  assert.match(css, /\.return-page\b/);
-  assert.match(css, /\.video-page\b/);
-  assert.match(css, /\.video-page iframe\b/);
-  assert.match(css, /\.cta\b/);
-  assert.match(css, /backdrop-filter:/);
-  assert.match(css, /interpolate-size:\s*allow-keywords/);
-  assert.match(css, /::details-content/);
-  assert.match(css, /@media \(prefers-reduced-motion:\s*reduce\)/);
-
-  const vercel = JSON.parse(readUtf8("site/vercel.json"));
-  assert.equal(vercel.cleanUrls, true);
-  assert.ok(vercel.rewrites.some((r) => r.source === "/privacy" && r.destination === "/privacy.html"));
-  assert.ok(vercel.rewrites.some((r) => r.source === "/terms" && r.destination === "/terms.html"));
-  assert.ok(vercel.headers.some((h) => h.source === "/(.*)" && h.headers.some((x) => x.key === "Content-Security-Policy")));
-
-  for (const page of ["site/index.html", "site/privacy.html", "site/terms.html"]) {
+  for (const page of ["site/index.html", "site/privacy.html", "site/terms.html", "site/callback.html", "site/watch.html"]) {
     const docHtml = readUtf8(page);
     assert.equal(/\sstyle="/i.test(docHtml), false, `${page} must not have inline style attributes`);
-    assert.match(docHtml, /href="\/privacy"/);
-    assert.match(docHtml, /href="\/terms"/);
-    assert.match(docHtml, /SignPath\.io/);
-    assert.match(docHtml, /SignPath Foundation/);
     const scripts = [...docHtml.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
-    assert.ok(scripts.length >= 1, `${page} should load external script`);
     for (const [, attrs, body] of scripts) {
       assert.match(attrs, /\bsrc="/i);
       assert.equal(body.trim(), "");
     }
   }
+
+  for (const page of ["site/index.html", "site/privacy.html", "site/terms.html"]) {
+    const docHtml = readUtf8(page);
+    assert.match(docHtml, /href="\/privacy"/);
+    assert.match(docHtml, /href="\/terms"/);
+    assert.match(docHtml, /SignPath\.io/);
+    assert.match(docHtml, /SignPath Foundation/);
+  }
+
   for (const doc of ["README.md", "README.vi.md"]) {
     const content = readUtf8(doc);
     assert.match(content, /SignPath\.io/i);
@@ -182,147 +154,140 @@ test("site CNAME, HTML structure, CSP compliance, and CSS tokens", () => {
   assert.match(termsHtml, /GNU General Public License v3\.0/);
   assert.match(termsHtml, /github\.com\/siloneedsleep\/VelunaMusic/);
   assert.match(termsHtml, /Google, YouTube/);
+
+  const css = readUtf8("site/style.css");
+  assert.match(css, /\.return-page\b/);
+  assert.match(css, /\.video-page\b/);
+  assert.match(css, /\.return-page \.cta\b/);
+  assert.match(css, /backdrop-filter:/);
+  assert.match(css, /\.vol-bar \.vol-fill\b/);
+  assert.match(css, /@media \(prefers-reduced-motion:\s*reduce\)/);
+
+  const hubCss = readUtf8("site/hub.css");
+  assert.match(hubCss, /\.hub-grid\b/);
+
+  const vercel = JSON.parse(readUtf8("site/vercel.json"));
+  assert.equal(vercel.cleanUrls, true);
+  assert.ok(vercel.rewrites.some((r) => r.source === "/privacy" && r.destination === "/privacy.html"));
+  assert.ok(vercel.rewrites.some((r) => r.source === "/terms" && r.destination === "/terms.html"));
+  assert.equal(
+    vercel.rewrites.some((r) => String(r.destination).includes("raw.githubusercontent.com")),
+    false
+  );
+  assert.ok(vercel.redirects.some((r) => r.source === "/downloads/VelunaMusic-PC.exe"));
+  assert.ok(vercel.redirects.some((r) => r.source === "/downloads/VelunaMusic-Android.apk"));
+  assert.ok(vercel.redirects.some((r) => r.source === "/downloads/HaloIsland-Android.apk"));
+  assert.ok(vercel.headers.some((h) => h.source === "/(.*)" && h.headers.some((x) => x.key === "Content-Security-Policy")));
+
+  assert.equal(fs.existsSync(path.join(ROOT, "site/downloads/HaloIsland.wh.cpp")), true);
+  assert.equal(fs.existsSync(path.join(ROOT, "site/downloads/halo-island-en.wh.cpp")), true);
 });
 
-test("site/app.js handles i18n, OS detection, glass presets, and word-timed lyrics without reload", () => {
+test("site/app.js handles vi/en i18n, HaloIsland pill expand, track switching, and reduced-motion reveal", () => {
   const code = readUtf8("site/app.js");
 
   const ids = new Map([
-    ["announce-tag", makeElement("span", { id: "announce-tag" })],
-    ["nav-toggle", makeElement("button", { id: "nav-toggle" })],
-    ["primary-nav", makeElement("nav", { id: "primary-nav" })],
     ["lang-toggle", makeElement("button", { id: "lang-toggle", textContent: "EN" })],
-    ["hero-cta", makeElement("a", { id: "hero-cta", href: "#downloads" })],
-    ["hero-cta-label", makeElement("span", { id: "hero-cta-label" })],
-    ["hero-version", makeElement("span", { id: "hero-version" })],
-    ["mockup-stage", makeElement("div", { id: "mockup-stage" })],
-    ["showcase-stage", makeElement("div", { id: "showcase-stage", dataset: { preset: "frost" } })],
-    ["showcase-metrics", makeElement("span", { id: "showcase-metrics" })],
-    ["showcase-play", makeElement("button", { id: "showcase-play" })],
-    ["showcase-clock", makeElement("span", { id: "showcase-clock" })],
-    ["showcase-progress", makeElement("div", { id: "showcase-progress" })],
-    ["status", makeElement("p", { id: "status", textContent: "" })],
-    ["android", makeElement("a", { id: "android", href: "https://example.test/VelunaMusic-Android.apk", raw: { "aria-disabled": "false" } })],
-    ["windows", makeElement("a", { id: "windows", href: "https://example.test/VelunaMusic-Windows-x64.exe", raw: { "aria-disabled": "false" } })]
+    ["nav-menu-btn", makeElement("button", { id: "nav-menu-btn" })],
+    ["mobile-drawer", makeElement("div", { id: "mobile-drawer", hidden: true })],
+    ["halo-pill", makeElement("button", { id: "halo-pill" })],
+    ["halo-pill-expand", makeElement("div", { id: "halo-pill-expand" })],
+    ["halo-vinyl", makeElement("div", { id: "halo-vinyl" })],
+    ["halo-eq", makeElement("div", { id: "halo-eq" })],
+    ["halo-track-title", makeElement("span", { id: "halo-track-title" })],
+    ["halo-track-lyric", makeElement("span", { id: "halo-track-lyric" })],
+    ["halo-comet-fill", makeElement("div", { id: "halo-comet-fill" })],
+    ["dock-title", makeElement("strong", { id: "dock-title" })],
+    ["dock-artist", makeElement("span", { id: "dock-artist" })],
+    ["dock-time", makeElement("span", { id: "dock-time" })],
+    ["dock-scrubber", makeElement("div", { id: "dock-scrubber" })],
+    ["dock-scrubber-fill", makeElement("div", { id: "dock-scrubber-fill" })],
+    ["dock-play", makeElement("button", { id: "dock-play" })],
+    ["dock-play-icon", makeElement("svg", { id: "dock-play-icon" })],
+    ["dock-prev", makeElement("button", { id: "dock-prev" })],
+    ["dock-next", makeElement("button", { id: "dock-next" })],
+    ["dock-like", makeElement("button", { id: "dock-like", class: "is-liked" })],
   ]);
 
-  const presetButtons = ["clear", "frost", "dark", "solid"].map((p) =>
+  const trackCards = [0, 1, 2].map((idx) =>
     makeElement("button", {
-      dataset: { showcasePreset: p },
-      class: p === "frost" ? "is-active" : "",
-      raw: { "aria-pressed": p === "frost" ? "true" : "false" }
+      class: idx === 0 ? "track-card is-active" : "track-card",
+      raw: { "data-track-idx": String(idx) },
     })
   );
 
   const i18nElements = [
-    makeElement("span", { dataset: { i18n: "hero.titleA" } }),
-    makeElement("span", { dataset: { i18n: "hero.ctaFallback" } }),
-    makeElement("a", { dataset: { i18nAria: "nav.menu" } })
+    makeElement("span", { raw: { "data-i18n": "cta_download_win" } }),
+    makeElement("h3", { raw: { "data-i18n": "f1_title" } }),
   ];
 
-  const lyricWords = [
-    makeElement("span", { class: "w", dataset: { start: "0", end: "1.5" } }),
-    makeElement("span", { class: "w", dataset: { start: "1.5", end: "3.0" } })
-  ];
-  const lyricLine = makeElement("p", { class: "lyric-demo-line" });
-  lyricLine.querySelectorAll = (sel) => (sel === ".w" ? lyricWords : []);
+  const revealElements = [makeElement("div", { raw: { "data-reveal": "" } })];
 
-  const revealElements = [makeElement("div", { class: "reveal" })];
-
-  const storage = new Map();
   const docElement = makeElement("html");
   docElement.lang = "vi";
-  const bodyEl = makeElement("body");
 
-  const headerEl = makeElement("header", { class: "site-header" });
-
+  const dispatchedEvents = [];
   const doc = {
     documentElement: docElement,
-    body: bodyEl,
     hidden: false,
     getElementById(id) {
       return ids.get(id) || null;
     },
-    querySelector(sel) {
-      if (sel === ".site-header") return headerEl;
-      return null;
-    },
     querySelectorAll(sel) {
       if (sel === "[data-i18n]") return i18nElements;
-      if (sel === "[data-i18n-aria]") return i18nElements;
-      if (sel === "[data-showcase-preset]") return presetButtons;
-      if (sel === ".lyric-demo-line") return [lyricLine];
-      if (sel === ".reveal") return revealElements;
+      if (sel === ".track-card") return trackCards;
+      if (sel === ".sheen-interactive") return [];
+      if (sel === "[data-reveal]") return revealElements;
       return [];
     },
-    addEventListener() {}
+    dispatchEvent(ev) {
+      dispatchedEvents.push(ev);
+    },
   };
 
-  let ua = "Mozilla/5.0 (Linux; Android 15; Pixel 9)";
+  class CustomEventPolyfill {
+    constructor(type, init = {}) {
+      this.type = type;
+      this.detail = init.detail;
+    }
+  }
+
   const sandbox = {
     window: null,
     document: doc,
-    navigator: {
-      get userAgent() {
-        return ua;
-      },
-      platform: "Linux armv8l"
-    },
-    localStorage: {
-      getItem(k) {
-        return storage.has(k) ? storage.get(k) : null;
-      },
-      setItem(k, v) {
-        storage.set(k, String(v));
-      }
-    },
+    CustomEvent: CustomEventPolyfill,
     matchMedia() {
-      return {
-        matches: true,
-        addEventListener() {}
-      };
+      return { matches: true };
     },
-    IntersectionObserver: class {
-      observe() {}
+    setInterval() {
+      throw new Error("setInterval should not run under prefers-reduced-motion");
     },
-    MutationObserver: class {
-      observe() {}
-    },
-    requestAnimationFrame() {
-      return 1;
-    },
-    cancelAnimationFrame() {},
-    setTimeout,
-    clearTimeout,
-    Date,
-    Math
+    Math,
+    Number,
+    String,
   };
   sandbox.window = sandbox;
 
   vm.runInNewContext(code, sandbox);
 
-  const api = sandbox.velunaSite;
-  assert.ok(api, "velunaSite global should be exposed");
-  assert.equal(api.detectOs(), "android");
-  assert.equal(ids.get("hero-cta").getAttribute("href"), "https://example.test/VelunaMusic-Android.apk");
+  assert.equal(revealElements[0].classList.contains("is-visible"), true);
+  assert.equal(ids.get("dock-title").textContent, "Midnight Horizon");
 
-  ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)";
-  api.setLanguage("en");
+  ids.get("halo-pill").dispatchEvent("click");
+  assert.equal(ids.get("halo-pill").classList.contains("is-expanded"), true);
+  assert.equal(ids.get("halo-pill").getAttribute("aria-expanded"), "true");
+
+  ids.get("dock-next").dispatchEvent("click");
+  assert.equal(ids.get("dock-title").textContent, "Glass Resonance");
+  assert.equal(trackCards[1].classList.contains("is-active"), true);
+
+  ids.get("dock-play").dispatchEvent("click");
+  assert.equal(ids.get("halo-vinyl").classList.contains("is-paused"), true);
+
+  ids.get("lang-toggle").dispatchEvent("click");
   assert.equal(docElement.lang, "en");
-  assert.equal(storage.get("veluna-site-lang"), "en");
-  assert.equal(ids.get("hero-cta").getAttribute("href"), "https://example.test/VelunaMusic-Windows-x64.exe");
-
-  api.setLanguage("vi");
-  assert.equal(docElement.lang, "vi");
-
-  for (const preset of ["clear", "frost", "dark", "solid"]) {
-    api.setPreset(preset);
-    assert.equal(api.getPreset(), preset);
-    assert.equal(ids.get("showcase-stage").dataset.preset, preset);
-    assert.ok(ids.get("showcase-metrics").textContent.length > 0);
-  }
-
-  api.renderShowcaseTimeline(2.0);
-  assert.equal(lyricWords[0].classList.contains("is-past"), true);
-  assert.equal(lyricWords[1].classList.contains("is-active"), true);
+  assert.equal(ids.get("lang-toggle").textContent, "VI");
+  assert.equal(i18nElements[0].textContent, "Download for Windows x64");
+  assert.equal(i18nElements[1].textContent, "Shared Rust core, Tauri v2 desktop");
+  assert.equal(dispatchedEvents.at(-1)?.type, "veluna-language");
 });

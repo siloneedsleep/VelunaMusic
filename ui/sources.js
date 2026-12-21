@@ -162,7 +162,7 @@
     const title = base.title || cached.title || vid;
     const artist = base.artist || base.artist_text || cached.artist || "";
     const albumName = typeof base.album === "object" && base.album ? (base.album.name || "") : (base.album || cached.album || "");
-    const thumbnail = base.thumbnail || cached.thumbnail || (Array.isArray(base.thumbnails) ? base.thumbnails[base.thumbnails.length - 1] : "") || "";
+    const thumbnail = window.velunaUtils?.resolveArtworkUrl?.(base) || window.velunaUtils?.resolveArtworkUrl?.(cached) || "";
     let savedLyrics = "";
     try { savedLyrics = localStorage.getItem("lyrics/" + id) || ""; } catch {}
     const payload = {
@@ -238,7 +238,7 @@
     const id = "ytmusic://" + vid;
     const artist = t.artist || t.artist_text || (Array.isArray(t.artists) ? t.artists.map(a => a.name).filter(Boolean).join(", ") : "");
     const album = typeof t.album === "object" && t.album ? (t.album.name || "") : (t.album || "");
-    const thumbnail = t.thumbnail || (Array.isArray(t.thumbnails) && t.thumbnails.length ? t.thumbnails[t.thumbnails.length - 1] : "");
+    const thumbnail = window.velunaUtils?.resolveArtworkUrl?.(t) || "";
     const out = {
       ...t,
       id,
@@ -501,9 +501,15 @@
 
       const art = document.createElement("img");
       art.className = "home-detail-cover";
-      art.src = (Array.isArray(res?.thumbnails) && res.thumbnails.length ? res.thumbnails[res.thumbnails.length - 1] : "") || item.thumbnail || "icon.png";
-      art.alt = "";
-      art.onerror = () => { art.src = "icon.png"; };
+      const detailCover = window.velunaUtils?.resolveArtworkUrl?.(res) || window.velunaUtils?.resolveArtworkUrl?.(item) || "";
+      if (window.velunaUtils?.applyCoverFallback) {
+        window.velunaUtils.applyCoverFallback(art, detailCover);
+      } else {
+        art.referrerPolicy = "no-referrer";
+        art.src = detailCover || "icon.png";
+        art.alt = "";
+        art.onerror = () => { art.src = "icon.png"; };
+      }
 
       const meta = document.createElement("div");
       meta.className = "home-detail-meta";

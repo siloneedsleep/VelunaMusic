@@ -1,465 +1,413 @@
 (() => {
-  const rootObj = typeof window !== "undefined" ? window : globalThis;
-
-  const PRESET_SPECS = {
-    clear: "blur 8px · opacity 18% · saturate 150%",
-    frost: "blur 24px · opacity 48% · saturate 160%",
-    dark: "blur 14px · opacity 84% · saturate 140%",
-    solid: "blur 0px · opacity 100% · solid cobalt"
-  };
-
   const I18N = {
     vi: {
-      page_title: "VelunaMusic · Trình phát nhạc đa nền tảng",
-      nav_toggle_aria: "Mở menu điều hướng",
-      announce_text: "Lõi Rust YouTube Music (Opus/AAC), Liquid Glass 4 preset & Hardware Audio Offload",
-      nav_home: "Trang chủ",
       nav_features: "Tính năng",
       nav_showcase: "Giao diện",
-      nav_downloads: "Tải xuống",
-      nav_faq: "FAQ",
-      hero_eyebrow: "Rust Core · Android Media3 · Windows Tauri",
-      hero_headline: " Âm thanh chuẩn sắc Chrome & Cobalt Liquid Glass.",
-      hero_lead: "Trình phát nhạc đa nền tảng ưu tiên nghe nền tiết kiệm pin, truyền bài tức thì qua LAN và cá nhân hóa toàn bộ bề mặt kính mờ trên Android và Windows.",
-      cta_auto: "Tải xuống ngay",
-      cta_android: "Tải cho Android (.apk)",
-      cta_windows: "Tải cho Windows (.exe)",
-      cta_releases: "Xem Releases trên GitHub",
-      version_pending: "Nhánh codex/dev",
-      hero_disclaimer: "Dự án mã nguồn mở độc lập, không đại diện Google hay Spotify. VelunaMusic không cấp quyền Premium cho tài khoản không có gói dịch vụ tương ứng.",
-      mock_library: "Thư viện",
-      mock_lan: "Kéo-thả LAN",
-      features_kicker: "KIẾN TRÚC TỐI ƯU NĂNG LƯỢNG & ÂM THANH",
-      features_title: "6 trụ cột cốt lõi của VelunaMusic",
-      f1_title: "Phát nhạc nền & Audio Offload",
-      f1_desc: "Android Media3 giữ nhạc chạy ổn định khi tắt màn hình và tự bật hardware audio offload mỗi khi tắt EQ và AutoMix.",
-      f2_title: "Đa nguồn YouTube Music & Local",
-      f2_desc: "Lõi Rust InnerTube chọn luồng Opus/AAC khả dụng cao nhất, tách rõ Bản gốc / Live / Remix, tự làm mới URL hết hạn và hiển thị thông số thật.",
-      f3_title: "Word-timed Lyrics",
-      f3_desc: "Cuộn mượt theo câu và làm sáng từng từ khi có timestamp LRC nâng cao hoặc lời đồng bộ, chỉnh bù độ trễ 100 ms cho từng bài.",
-      f4_title: "AutoMix & Crossfade",
-      f4_desc: "Crossfade tự động hoặc cố định 1–30 giây giữ nguyên chuyển tiếp trong album; kết hợp AI DJ đo nhịp BPM tại máy.",
-      f5_title: "Handoff & Kéo-thả LAN",
-      f5_desc: "Chuyển phiên phát tiếp sang máy khác hoặc kéo-thả bài hát qua Wi-Fi cùng mạng LAN có kiểm tra tính toàn vẹn SHA-256.",
-      f6_title: "Bảo mật tách biệt token",
-      f6_desc: "Danh tính Veluna tách rời khỏi nguồn nhạc; tuyệt đối không đồng bộ cookie, mật khẩu hay token thô của dịch vụ lên cloud.",
-      showcase_kicker: "TRẢI NGHIỆM TRỰC TIẾP",
-      showcase_title: "Thử 4 preset Liquid Glass & Word-timed Lyrics",
-      preset_clear: "Kính trong",
-      preset_frost: "Kính mờ",
-      preset_dark: "Kính tối",
-      preset_solid: "Màu đặc",
-      showcase_pause: "Tạm dừng demo",
-      showcase_play: "Chạy demo",
-      downloads_kicker: "PHÁT HÀNH CHÍNH THỨC TRÊN GITHUB RELEASES",
-      downloads_title: "Tải VelunaMusic",
-      dl_android_btn: "Tải gói cài đặt Android",
-      dl_windows_btn: "Tải trình cài đặt Windows",
-      dl_a_req1: "Android 8.0+ (API 26) · ARM64 / v8a",
-      dl_a_req2: "Media3 phát nền, Widget, Audio Offload",
-      dl_a_req3: "Lõi Rust JNI (libveluna_core.so)",
-      dl_w_req1: "Windows 10 / 11 (64-bit x64)",
-      dl_w_req2: "WebView2 Runtime · Khay hệ thống & Mini Player",
-      dl_w_req3: "Nhận file kéo-thả LAN & Remote từ Android",
-      dl_verify: "Tất cả bản dựng phát hành chính thức tại github.com/siloneedsleep/VelunaMusic và tự kiểm tra SHA-256 trước khi cập nhật.",
-      faq_kicker: "CÂU HỎI THƯỜNG GẶP",
-      faq_title: "Giải đáp nhanh về VelunaMusic",
-      faq1_q: "VelunaMusic là gì?",
-      faq1_a: "VelunaMusic là trình phát nhạc mã nguồn mở (GPL-3.0) chạy trên Android và Windows, kết hợp lõi xử lý Rust hiệu năng cao, phát nhạc nền tiết kiệm điện, YouTube Music InnerTube, lời đồng bộ theo từ và giao diện Liquid Glass tùy biến sâu.",
-      faq2_q: "Hỗ trợ những thiết bị nào?",
-      faq2_a: "Hỗ trợ điện thoại Android 8.0+ (ARM64-v8a) qua Media3 và máy tính Windows 10/11 64-bit qua WebView2. Hai thiết bị cùng mạng Wi-Fi/LAN có thể ghép đôi QR để kéo-thả file hoặc chuyển phiên phát.",
-      faq3_q: "Tải ứng dụng an toàn ở đâu?",
-      faq3_a: "Chỉ tải tệp cài đặt chính thức từ trang veluna.siloneedsleep.xyz hoặc mục Releases của kho lưu trữ github.com/siloneedsleep/VelunaMusic. Trình cập nhật tích hợp luôn đối chiếu chữ ký và mã băm SHA-256 trước khi mở bộ cài.",
-      faq4_q: "Khác biệt giữa bản Stable và Nightly / Dev là gì?",
-      faq4_a: "Bản Stable được phát hành theo thẻ semver (vX.Y.Z) sau khi qua đủ bài kiểm tra playback nền, handoff và SHA-256; còn nhánh codex/dev chứa các tính năng mới nhất đang thử nghiệm trước khi đóng gói phát hành công khai.",
-      faq5_q: "Quyền riêng tư dữ liệu và token hoạt động ra sao?",
-      faq5_a: "Tài khoản Veluna chỉ lưu playlist, lịch sử phát, giao diện và điều khiển từ xa; tuyệt đối không gửi token, cookie thô của dịch vụ hay API key AI DJ lên máy chủ. Nhạc local phát hoàn toàn offline không cần đăng nhập.",
-      comm_kicker: "MÃ NGUỒN MỞ & CỘNG ĐỒNG",
-      comm_title: "Đóng góp & Thảo luận",
-      comm_github_desc: "Xem mã nguồn Rust/Java/Web, báo lỗi, kiểm tra checksum phát hành và theo dõi nhánh codex/dev.",
-      comm_discuss_desc: "Trao đổi preset Liquid Glass, phản hồi kết quả kiểm thử thiết bị Android/Windows và đề xuất tính năng.",
-      footer_author: "Phát triển bởi @siloneedsleep · Giấy phép GPL-3.0",
-      footer_privacy: "Chính sách bảo mật",
-      footer_terms: "Điều khoản sử dụng",
-      footer_legal: "VelunaMusic không liên kết với YouTube, Google hay Spotify. Các luồng stream tuân theo giới hạn kỹ thuật và quyền truy cập thực tế của từng tài khoản.",
-      privacy_page_title: "VelunaMusic · Chính sách bảo mật",
-      terms_page_title: "VelunaMusic · Điều khoản sử dụng"
+      nav_updates: "Cập nhật",
+      nav_download: "Tải xuống",
+      hero_badge_sub: "Rust Native · Liquid Glass",
+      hero_title_1: "Âm nhạc Windows 11,",
+      hero_title_2: "chạm chuẩn Liquid Glass.",
+      hero_lead:
+        "Trình phát YouTube Music lõi Rust siêu nhẹ được thiết kế lại theo ngôn ngữ Fluent 2 & kính mờ Windows 11 — đồng bộ tức thì với HaloIsland, hiển thị lời bài hát chuẩn từng nhịp và tự cập nhật ngầm từ GitHub.",
+      cta_download_win: "Tải cho Windows x64",
+      cta_download_mobile: "Tải bản Android",
+      cta_github: "Mã nguồn GitHub",
+      halo_pill_hint: "Đã đồng bộ SMTC & Lời",
+      mock_search: "Tìm bài hát, album, nghệ sĩ...",
+      mock_nav_home: "Trang chủ",
+      mock_nav_explore: "Khám phá",
+      mock_nav_library: "Thư viện",
+      mock_playlists: "DANH SÁCH PHÁT",
+      mood_all: "Tất cả",
+      mood_focus: "Tập trung",
+      mood_chill: "Thư giãn",
+      mood_energy: "Năng lượng",
+      mood_sleep: "Dễ ngủ",
+      mock_quick_picks: "Gợi ý nghe ngay",
+      mock_click_hint: "Bấm bài để thử đồng bộ màu & HaloIsland",
+      features_kicker: "KIẾN TRÚC HIỆU NĂNG & THẨM MỸ",
+      features_title: "Thiết kế riêng cho hệ sinh thái Windows 11",
+      features_sub:
+        "Mọi chi tiết từ lõi phát nhạc Rust, lớp kính DWM cho tới cầu nối HaloIsland đều được tối ưu để nhanh, mượt và tiết kiệm tài nguyên.",
+      f1_title: "Lõi Rust dùng chung, đóng gói Tauri v2",
+      f1_desc:
+        "Lõi giải mã InnerTube, phân tích âm thanh và AutoMix viết bằng Rust dùng chung cho Windows (Tauri v2) và Android (Media3 + JNI), nhẹ hơn hẳn app nhúng nguyên nhân Chromium.",
+      f1_compare: "App Electron thông thường",
+      f2_title: "Liquid Glass & DWM Mica",
+      f2_desc:
+        "Nền kính mờ Windows 11 nguyên bản, viền phản xạ 1px sắc nét, thanh phát nhạc nổi và ánh sáng nền tự hòa theo ảnh bìa.",
+      f3_title: "Đồng bộ sâu với HaloIsland",
+      f3_desc:
+        "Kết nối trực tiếp qua Windows Named Pipe giúp HaloIsland nhận lời bài hát đồng bộ, màu chủ đạo, danh sách chờ Up Next và điều khiển Like / Shuffle / Repeat không độ trễ.",
+      f4_title: "Tự động cập nhật dưới nền",
+      f4_desc:
+        "Kiểm tra trực tiếp GitHub Releases (kênh Ổn định / Thử nghiệm), tự tải ngầm khi có mạng và cập nhật mượt ngay lần khởi động lại tiếp theo.",
+      f5_title: "Lời bài hát đồng bộ & tìm kiếm nhanh",
+      f5_desc:
+        "Hiển thị lời bài hát cuộn mượt theo thời gian thực, hỗ trợ tìm kiếm YouTube Music tức thì và quản lý thư viện cá nhân gọn gàng.",
+      f6_title: "Cá nhân hóa biểu tượng Veluna",
+      f6_desc:
+        "Chọn biểu tượng Veluna bo góc xanh mặc định hoặc tải ảnh cá nhân lên để tự động cắt vuông và đồng bộ làm ảnh đại diện toàn ứng dụng.",
+      f6_upload: "Tải ảnh lên",
+      updates_kicker: "TRUNG TÂM TẢI XUỐNG HỆ SINH THÁI",
+      updates_title: "VelunaMusic & HaloIsland — PC & Android",
+      updates_checking: "Đang đồng bộ thông tin phát hành mới nhất từ github.com/siloneedsleep/VelunaMusic...",
+      hub_android_title: "Android (Hệ sinh thái Mobile)",
+      hub_android_desc:
+        "Hai APK được ký chung một chứng chỉ bảo mật để giao tiếp trực tiếp qua AIDL HALO_IPC mà không tốn pin nền.",
+      android_step_1: "Cài cả 2 file .apk (chung chữ ký cho kết nối HALO_IPC).",
+      android_step_2: "Mở HaloIsland, cấp quyền Vẽ trên ứng dụng khác và Tắt tối ưu pin.",
+      android_step_3: "Mở VelunaMusic phát nhạc để đảo tự động đồng bộ.",
+      hub_pc_title: "Windows PC",
+      release_card_desc:
+        "Gói chạy trực tiếp cho Windows 11 x64 kèm mod Windhawk HaloIsland và mã kiểm tra SHA-256 trên GitHub Releases.",
+      pc_windhawk_note:
+        "Cài HaloIsland PC: Mở Windhawk → Create a new mod → dán nội dung file HaloIsland.wh.cpp → nhấn Compile Mod.",
+      asset_download: "Tải về",
+      asset_sha_desc: "Kiểm tra toàn vẹn tệp tải xuống",
+      commits_title: "Tiến độ mới nhất trên nhánh main",
+      commits_all: "Tất cả ↗",
+      footer_note: "Trình phát nhạc mã nguồn mở GPL-3.0 độc lập bởi @siloneedsleep. Chứng thư ký mã Windows miễn phí từ SignPath.io (SignPath Foundation). Không trực thuộc Google hay YouTube.",
+      footer_privacy: "Quyền riêng tư",
+      footer_terms: "Điều khoản",
     },
     en: {
-      page_title: "VelunaMusic · Cross-Platform Music Player",
-      nav_toggle_aria: "Toggle navigation menu",
-      announce_text: "Rust InnerTube YouTube Music (Opus/AAC), 4 Liquid Glass Presets & Hardware Audio Offload",
-      nav_home: "Home",
       nav_features: "Features",
-      nav_showcase: "Showcase",
-      nav_downloads: "Downloads",
-      nav_faq: "FAQ",
-      hero_eyebrow: "Rust Core · Android Media3 · Windows Tauri",
-      hero_headline: " Chrome & Cobalt Liquid Glass precision playback.",
-      hero_lead: "A cross-platform music player engineered for low-power background playback, direct LAN transfers, and customizable Liquid Glass surfaces across Android and Windows.",
-      cta_auto: "Download Now",
-      cta_android: "Download for Android (.apk)",
-      cta_windows: "Download for Windows (.exe)",
-      cta_releases: "Browse GitHub Releases",
-      version_pending: "Branch codex/dev",
-      hero_disclaimer: "Independent open-source project, not affiliated with Google or Spotify. VelunaMusic never grants Premium service entitlements without an eligible account.",
-      mock_library: "Library",
-      mock_lan: "LAN Drop",
-      features_kicker: "ENERGY-EFFICIENT ARCHITECTURE & AUDIO",
-      features_title: "6 core pillars powering VelunaMusic",
-      f1_title: "Background Playback & Audio Offload",
-      f1_desc: "Android Media3 keeps audio steady with the screen off and enables hardware audio offload whenever EQ and AutoMix are off.",
-      f2_title: "High-Speed YouTube Music & Local Sources",
-      f2_desc: "Rust InnerTube picks the highest available Opus/AAC stream, distinguishes Original / Live / Remix, refreshes expired URLs, and shows real stream metrics.",
-      f3_title: "Word-Timed Lyrics",
-      f3_desc: "Smooth line scrolling and real-time word-by-word highlighting when valid enhanced LRC timestamps are present, with per-track 100 ms offset.",
-      f4_title: "AutoMix & Crossfade",
-      f4_desc: "Automatic or 1–30s fixed crossfade preserving album transitions, paired with local on-device BPM estimation and optional AI DJ.",
-      f5_title: "Playback Handoff & LAN Drag-Drop",
-      f5_desc: "Transfer listening sessions cleanly across devices or send tracks over Wi-Fi/LAN with cryptographic SHA-256 verification.",
-      f6_title: "Strict Token & Identity Isolation",
-      f6_desc: "Veluna accounts remain separate from source credentials; service cookies, raw tokens, and AI keys are never synced to the cloud.",
-      showcase_kicker: "INTERACTIVE PREVIEW",
-      showcase_title: "Test 4 Liquid Glass presets & word-timed lyrics",
-      preset_clear: "Clear Glass",
-      preset_frost: "Frosted Glass",
-      preset_dark: "Dark Glass",
-      preset_solid: "Solid Surface",
-      showcase_pause: "Pause demo",
-      showcase_play: "Play demo",
-      downloads_kicker: "OFFICIAL BUILDS ON GITHUB RELEASES",
-      downloads_title: "Download VelunaMusic",
-      dl_android_btn: "Download Android Installer",
-      dl_windows_btn: "Download Windows Installer",
-      dl_a_req1: "Android 8.0+ (API 26) · ARM64 / v8a",
-      dl_a_req2: "Media3 Background Playback, Widget & Offload",
-      dl_a_req3: "Rust JNI Native Core (libveluna_core.so)",
-      dl_w_req1: "Windows 10 / 11 (64-bit x64)",
-      dl_w_req2: "WebView2 Runtime · System Tray & Mini Player",
-      dl_w_req3: "LAN Drag-Drop Receiver & Android Remote Control",
-      dl_verify: "Official installers are published strictly at github.com/siloneedsleep/VelunaMusic with client-side SHA-256 verification.",
-      faq_kicker: "FREQUENTLY ASKED QUESTIONS",
-      faq_title: "Answers about VelunaMusic",
-      faq1_q: "What is VelunaMusic?",
-      faq1_a: "VelunaMusic is an open-source (GPL-3.0) music player for Android and Windows combining a shared Rust engine, battery-conscious background playback, YouTube Music InnerTube support, word-timed lyrics, and customizable Liquid Glass themes.",
-      faq2_q: "Which devices are supported?",
-      faq2_a: "Android 8.0+ phones (ARM64-v8a) via Media3 and Windows 10/11 64-bit PCs via WebView2. Devices on the same Wi-Fi/LAN network can pair via QR code for file transfers and playback handoff.",
-      faq3_q: "Where can I safely download installers?",
-      faq3_a: "Download only from veluna.siloneedsleep.xyz or the official GitHub Releases page at github.com/siloneedsleep/VelunaMusic. Built-in updates verify file sizes and SHA-256 checksums automatically.",
-      faq4_q: "What is the difference between Stable and Nightly / Dev?",
-      faq4_a: "Stable builds ship under semver tags (vX.Y.Z) after validating background playback, handoff, and SHA-256 verification; the codex/dev branch holds active pre-release features ahead of public installers.",
-      faq5_q: "How are user data and service tokens handled?",
-      faq5_a: "Veluna accounts only manage playlists, listening history, themes, and remote control signals. Service cookies, raw access tokens, and AI DJ keys stay strictly on each device, while local playback works fully offline.",
-      comm_kicker: "OPEN SOURCE & COMMUNITY",
-      comm_title: "Contribute & Connect",
-      comm_github_desc: "Inspect Rust/Java/Web sources, file issues, verify release checksums, and track the codex/dev branch.",
-      comm_discuss_desc: "Share Liquid Glass presets, device battery measurements, and feature requests with maintainers.",
-      footer_author: "Built by @siloneedsleep · Licensed under GPL-3.0",
-      footer_privacy: "Privacy Policy",
-      footer_terms: "Terms of Service",
-      footer_legal: "VelunaMusic is not affiliated with YouTube, Google, or Spotify. Audio streams remain bound by each source's technical limits and account entitlements.",
-      privacy_page_title: "VelunaMusic · Privacy Policy",
-      terms_page_title: "VelunaMusic · Terms of Service"
-    }
+      nav_showcase: "Interface",
+      nav_updates: "Updates",
+      nav_download: "Download",
+      hero_badge_sub: "Rust Native · Liquid Glass",
+      hero_title_1: "Windows 11 music,",
+      hero_title_2: "crafted in Liquid Glass.",
+      hero_lead:
+        "A lightweight native Rust YouTube Music desktop client redesigned in Windows 11 Fluent 2 & Liquid Glass — synced live with HaloIsland, millisecond lyrics, and silent GitHub auto-updates.",
+      cta_download_win: "Download for Windows x64",
+      cta_download_mobile: "Get Android APKs",
+      cta_github: "GitHub Source",
+      halo_pill_hint: "SMTC & Lyrics Synced",
+      mock_search: "Search songs, albums, artists...",
+      mock_nav_home: "Home",
+      mock_nav_explore: "Explore",
+      mock_nav_library: "Library",
+      mock_playlists: "PLAYLISTS",
+      mood_all: "All",
+      mood_focus: "Focus",
+      mood_chill: "Chill",
+      mood_energy: "Energy",
+      mood_sleep: "Sleep",
+      mock_quick_picks: "Quick Picks",
+      mock_click_hint: "Click a track to preview ambient sync & HaloIsland",
+      features_kicker: "PERFORMANCE & VISUAL CRAFT",
+      features_title: "Built natively for Windows 11",
+      features_sub:
+        "From the native Rust audio engine and DWM glass backdrop to the zero-overhead HaloIsland bridge, every layer is tuned for speed and clarity.",
+      f1_title: "Shared Rust core, Tauri v2 desktop",
+      f1_desc:
+        "InnerTube resolution, audio analysis, and AutoMix run in a shared Rust core across Windows (Tauri v2) and Android (Media3 + JNI) without bundling a full Chromium browser.",
+      f1_compare: "Typical Electron app",
+      f2_title: "Liquid Glass & DWM Mica",
+      f2_desc:
+        "Native Windows 11 translucent backdrop, crisp 1px specular rims, floating playback dock, and subtle album-art ambient wash.",
+      f3_title: "Deep HaloIsland Ecosystem Sync",
+      f3_desc:
+        "Streams synced lyrics, accent color, Up Next queue, and instant Like / Shuffle / Repeat controls directly to HaloIsland over a local Windows Named Pipe.",
+      f4_title: "Silent Background Auto-Updates",
+      f4_desc:
+        "Checks GitHub Releases (Stable / Nightly channels) automatically when online, staging updates silently for seamless application on next restart.",
+      f5_title: "Synced Lyrics & Instant Search",
+      f5_desc:
+        "Smooth real-time lyrics synced to playback position, fast YouTube Music search, and a clean personal library workflow.",
+      f6_title: "Custom Veluna Icon & Avatar",
+      f6_desc:
+        "Keep the signature rounded blue Veluna emblem or upload your own image to auto-crop and sync across the sidebar, header, and HaloIsland.",
+      f6_upload: "Upload image",
+      updates_kicker: "UNIFIED ECOSYSTEM DOWNLOAD HUB",
+      updates_title: "VelunaMusic & HaloIsland — PC & Android",
+      updates_checking: "Syncing latest release metadata from github.com/siloneedsleep/VelunaMusic...",
+      hub_android_title: "Android (Mobile Ecosystem)",
+      hub_android_desc:
+        "Both APKs share the exact same signing certificate for zero-polling AIDL HALO_IPC sync.",
+      android_step_1: "Install both .apk files (shared signature enables HALO_IPC).",
+      android_step_2: "Open HaloIsland and grant Display over other apps + Unrestricted battery.",
+      android_step_3: "Play music in VelunaMusic to sync automatically with the island.",
+      hub_pc_title: "Windows PC",
+      release_card_desc:
+        "Standalone Windows 11 x64 binary paired with the HaloIsland Windhawk mod and SHA-256 checksums.",
+      pc_windhawk_note:
+        "Install HaloIsland PC: Open Windhawk → Create a new mod → paste HaloIsland.wh.cpp → click Compile Mod.",
+      asset_download: "Download",
+      asset_sha_desc: "Verify download integrity",
+      commits_title: "Recent commits on main",
+      commits_all: "View all ↗",
+      footer_note: "Independent GPL-3.0 open-source music client by @siloneedsleep. Free Windows code signing provided by SignPath.io (SignPath Foundation). Not affiliated with Google or YouTube.",
+      footer_privacy: "Privacy",
+      footer_terms: "Terms",
+    },
   };
 
-  let currentLang = (typeof document !== "undefined" && document.documentElement?.dataset?.defaultLang === "en") ? "en" : "vi";
-  try {
-    const savedLang = localStorage.getItem("veluna-site-lang");
-    if (savedLang === "en" || savedLang === "vi") currentLang = savedLang;
-  } catch {}
+  const TRACKS = [
+    {
+      title: "Midnight Horizon",
+      artist: "Veluna Sessions",
+      duration: 216,
+      accent: "#38bdf8",
+      accent2: "#2563eb",
+      lyricsVi: [
+        "Ánh sáng lướt qua lớp kính đêm tĩnh lặng...",
+        "Nhịp bass trầm hòa cùng bầu trời xanh sâu...",
+        "Giữa khung cửa sổ Windows 11 mờ sương...",
+      ],
+      lyricsEn: [
+        "City light glides across the quiet glass...",
+        "Deep cobalt rhythm fades into the night...",
+        "Every note synced cleanly to the beat...",
+      ],
+    },
+    {
+      title: "Glass Resonance",
+      artist: "Silo Acoustic",
+      duration: 194,
+      accent: "#0ea5e9",
+      accent2: "#0369a1",
+      lyricsVi: [
+        "Từng dải sóng trong trẻo vang lên nhẹ nhàng...",
+        "Không gian tập trung không một chút nhiễu động...",
+        "Chạm nhẹ phím phát và để dòng nhạc trôi...",
+      ],
+      lyricsEn: [
+        "Crystal harmonics drift through calm air...",
+        "Focused silence wrapped in frosted light...",
+        "Press play and let the static fade away...",
+      ],
+    },
+    {
+      title: "Nocturne Rain",
+      artist: "Hanoi Lo-Fi",
+      duration: 242,
+      accent: "#2dd4bf",
+      accent2: "#0284c7",
+      lyricsVi: [
+        "Mưa rơi khe khẽ ngoài hiên phố muộn...",
+        "Tách cà phê ấm cùng giai điệu dịu êm...",
+        "Góc bàn làm việc sáng dịu ánh đèn đêm...",
+      ],
+      lyricsEn: [
+        "Soft midnight rain along the quiet street...",
+        "Warm lo-fi chords keep the desk alive...",
+        "Drifting smoothly into the early hours...",
+      ],
+    },
+  ];
 
-  let showcasePreset = "frost";
-  let showcasePlaying = true;
-  let showcaseTime = 1.6;
-  let lastTick = 0;
-  let showcaseVisible = true;
-  let rafShowcase = 0;
+  let currentLang = "vi";
+  let trackIdx = 0;
+  let playing = true;
+  let progress = 0.36;
 
-  function queryAll(sel) {
-    if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return [];
-    return [...document.querySelectorAll(sel)];
+  function formatSec(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${m}:${r < 10 ? "0" : ""}${r}`;
   }
 
-  function queryOne(sel) {
-    if (typeof document === "undefined") return null;
-    if (typeof document.querySelector === "function") return document.querySelector(sel);
-    return null;
-  }
-
-  function byId(id) {
-    if (typeof document === "undefined" || typeof document.getElementById !== "function") return null;
-    return document.getElementById(id);
-  }
-
-  function detectOs(uaOverride) {
-    const ua = String(uaOverride || (typeof navigator !== "undefined" ? navigator.userAgent : "") || "").toLowerCase();
-    const platform = String(typeof navigator !== "undefined" ? (navigator.userAgentData?.platform || navigator.platform || "") : "").toLowerCase();
-    if (ua.includes("android") || platform.includes("android")) return "android";
-    if (ua.includes("windows") || platform.includes("win")) return "windows";
-    return "other";
-  }
-
-  function syncDownloadCta(osKind) {
-    const os = osKind || detectOs();
-    const dict = I18N[currentLang];
-    const heroCta = byId("hero-cta");
-    const heroLabel = byId("hero-cta-label");
-    const androidCard = byId("android");
-    const windowsCard = byId("windows");
-
-    if (androidCard?.setAttribute) androidCard.setAttribute("data-recommended", String(os === "android"));
-    if (windowsCard?.setAttribute) windowsCard.setAttribute("data-recommended", String(os === "windows"));
-
-    if (os === "android") {
-      if (heroLabel) heroLabel.textContent = dict.cta_android;
-      if (heroCta && androidCard?.href) heroCta.href = androidCard.href;
-      else if (heroCta) heroCta.href = "#downloads";
-    } else if (os === "windows") {
-      if (heroLabel) heroLabel.textContent = dict.cta_windows;
-      if (heroCta && windowsCard?.href) heroCta.href = windowsCard.href;
-      else if (heroCta) heroCta.href = "#downloads";
-    } else {
-      if (heroLabel) heroLabel.textContent = dict.cta_auto;
-      if (heroCta) heroCta.href = "#downloads";
+  function applyLanguage(lang) {
+    currentLang = lang;
+    document.documentElement.lang = lang;
+    const dict = I18N[lang] || I18N.vi;
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      const key = el.getAttribute("data-i18n");
+      if (dict[key]) el.textContent = dict[key];
+    });
+    const toggle = document.getElementById("lang-toggle");
+    if (toggle) {
+      toggle.textContent = lang === "vi" ? "EN" : "VI";
+      toggle.setAttribute("aria-pressed", String(lang === "en"));
     }
+    syncTrackUi();
+    document.dispatchEvent(new CustomEvent("veluna-language", { detail: { lang } }));
   }
 
-  function setLanguage(lang) {
-    currentLang = lang === "en" ? "en" : "vi";
-    try { localStorage.setItem("veluna-site-lang", currentLang); } catch {}
-    const dict = I18N[currentLang];
-    if (typeof document !== "undefined" && document.documentElement) {
-      document.documentElement.lang = currentLang;
-      const titleKey = document.body?.dataset?.pageTitleKey || "page_title";
-      document.title = dict[titleKey] || dict.page_title;
-    }
-    for (const node of queryAll("[data-i18n]")) {
-      const k = node.dataset?.i18n;
-      if (k && k in dict) node.textContent = dict[k];
-    }
-    for (const node of queryAll("[data-i18n-aria]")) {
-      const k = node.dataset?.i18nAria;
-      if (k && k in dict && node.setAttribute) node.setAttribute("aria-label", dict[k]);
-    }
-    const langBtn = byId("lang-toggle");
-    if (langBtn) {
-      langBtn.textContent = currentLang === "vi" ? "EN" : "VI";
-      langBtn.setAttribute("aria-pressed", String(currentLang === "en"));
-    }
-    const playBtn = byId("showcase-play");
-    if (playBtn) playBtn.textContent = showcasePlaying ? dict.showcase_pause : dict.showcase_play;
-    syncDownloadCta();
-    if(typeof CustomEvent==="function")document.dispatchEvent(new CustomEvent("veluna-language"));
-  }
+  function syncTrackUi() {
+    const t = TRACKS[trackIdx];
+    const root = document.documentElement;
+    root.style.setProperty("--track-accent", t.accent);
+    root.style.setProperty("--track-accent-2", t.accent2);
 
-  function setPreset(name) {
-    if (!(name in PRESET_SPECS)) return;
-    showcasePreset = name;
-    const stage = byId("showcase-stage");
-    if (stage?.setAttribute) stage.setAttribute("data-preset", name);
-    const metrics = byId("showcase-metrics");
-    if (metrics) metrics.textContent = PRESET_SPECS[name];
-    for (const btn of queryAll("[data-showcase-preset]")) {
-      btn.setAttribute?.("aria-pressed", String(btn.dataset?.showcasePreset === name));
-    }
-  }
+    const dockTitle = document.getElementById("dock-title");
+    const dockArtist = document.getElementById("dock-artist");
+    const haloTitle = document.getElementById("halo-track-title");
+    const haloLyric = document.getElementById("halo-track-lyric");
+    const dockTime = document.getElementById("dock-time");
+    const dockFill = document.getElementById("dock-scrubber-fill");
+    const haloFill = document.getElementById("halo-comet-fill");
+    const scrubber = document.getElementById("dock-scrubber");
 
-  const timeline=queryAll(".lyric-demo-line").map(line=>({line,start:Number(line.dataset.start),end:Number(line.dataset.end),
-    words:Array.from(line.querySelectorAll?.(".w") || [],word=>({word,start:Number(word.dataset.start),end:Number(word.dataset.end)}))}));
-  let timelineSecond=-1;
-  function renderShowcaseTimeline(timeSec) {
-    const duration = 16.0;
-    const t = ((timeSec % duration) + duration) % duration;
-    const clock = byId("showcase-clock");
-    if (clock && timelineSecond!==Math.floor(t)){timelineSecond=Math.floor(t);clock.textContent="0:"+String(timelineSecond).padStart(2,"0");}
-    const prog = byId("showcase-progress");
-    if (prog?.style?.setProperty) prog.style.transform = "scaleX(" + Math.max(0.02, t / duration).toFixed(3) + ")";
+    if (dockTitle) dockTitle.textContent = t.title;
+    if (dockArtist) dockArtist.textContent = t.artist;
+    if (haloTitle) haloTitle.textContent = t.title;
 
-    for(const {line,start,end,words} of timeline){
-      line.classList?.toggle("is-current-line",t>=start && t<end);
-      for(const entry of words){
-        entry.word.classList?.toggle("is-past",t>=entry.end);
-        entry.word.classList?.toggle("is-active",t>=entry.start && t<entry.end);
-      }
-    }
-  }
+    const lines = currentLang === "en" ? t.lyricsEn : t.lyricsVi;
+    const lineIdx = Math.min(lines.length - 1, Math.floor(progress * lines.length));
+    if (haloLyric) haloLyric.textContent = lines[lineIdx];
 
-  let onBattery=false;
-  function isReducedMotion() {
-    return onBattery || (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
-  }
+    const pct = Math.max(0, Math.min(100, progress * 100));
+    if (dockFill) dockFill.style.width = `${pct.toFixed(1)}%`;
+    if (haloFill) haloFill.style.width = `${pct.toFixed(1)}%`;
+    if (scrubber) scrubber.setAttribute("aria-valuenow", String(Math.round(pct)));
+    if (dockTime) dockTime.textContent = `${formatSec(t.duration * progress)} / ${formatSec(t.duration)}`;
 
-  function stepShowcase(now) {
-    if (!showcasePlaying || !showcaseVisible || document.hidden || isReducedMotion()) {
-      rafShowcase = 0;
-      lastTick = 0;
-      return;
-    }
-    if (lastTick) showcaseTime = (showcaseTime + (now - lastTick) / 1000) % 16.0;
-    lastTick = now;
-    renderShowcaseTimeline(showcaseTime);
-    if (typeof requestAnimationFrame === "function") {
-      rafShowcase = requestAnimationFrame(stepShowcase);
-    }
-  }
-
-  function ensureShowcaseLoop() {
-    if (rafShowcase || !showcasePlaying || !showcaseVisible || document.hidden || isReducedMotion()) return;
-    if (typeof requestAnimationFrame === "function") {
-      lastTick = 0;
-      rafShowcase = requestAnimationFrame(stepShowcase);
-    }
-  }
-
-  function togglePlay() {
-    showcasePlaying = !showcasePlaying;
-    const playBtn = byId("showcase-play");
-    const dict = I18N[currentLang];
-    if (playBtn) {
-      playBtn.setAttribute("aria-pressed", String(showcasePlaying));
-      playBtn.textContent = showcasePlaying ? dict.showcase_pause : dict.showcase_play;
-    }
-    if (showcasePlaying) ensureShowcaseLoop();
-  }
-
-  function bindTilt() {
-    const stage = byId("mockup-stage");
-    if (!stage || isReducedMotion() || typeof stage.addEventListener !== "function") return;
-    let rafTilt = 0;
-    let nextX = 0;
-    let nextY = 0;
-    stage.addEventListener("pointermove", e => {
-      if (document.hidden || isReducedMotion() || e.pointerType === "touch") return;
-      const rect = stage.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      nextX = (((e.clientX - rect.left) / rect.width) - 0.5) * 14;
-      nextY = (0.5 - ((e.clientY - rect.top) / rect.height)) * 12;
-      if (!rafTilt && typeof requestAnimationFrame === "function") {
-        rafTilt = requestAnimationFrame(() => {
-          rafTilt = 0;
-          document.documentElement?.style?.setProperty("--tilt-x", nextX.toFixed(2) + "deg");
-          document.documentElement?.style?.setProperty("--tilt-y", nextY.toFixed(2) + "deg");
-        });
-      }
-    }, { passive: true });
-    stage.addEventListener("pointerleave", () => {
-      document.documentElement?.style?.setProperty("--tilt-x", "0deg");
-      document.documentElement?.style?.setProperty("--tilt-y", "0deg");
+    document.querySelectorAll(".track-card").forEach((card) => {
+      const idx = Number(card.getAttribute("data-track-idx"));
+      card.classList.toggle("is-active", idx === trackIdx);
     });
   }
 
-  function setupReveal() {
-    const targets = queryAll("[data-reveal]");
-    if (!targets.length) return;
-    if (typeof IntersectionObserver !== "function" || isReducedMotion()) {
-      for (const el of targets) el.classList?.add("is-visible");
-      return;
-    }
-    const io = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          entry.target.classList?.add("is-visible");
-          io.unobserve(entry.target);
-        }
-      }
-    }, { threshold: 0.12 });
-    for (const el of targets) io.observe(el);
-
-    const showcase = byId("showcase-stage");
-    if (showcase) {
-      const scIo = new IntersectionObserver(entries => {
-        showcaseVisible = !!entries[0]?.isIntersecting;
-        if (showcaseVisible) ensureShowcaseLoop();
-      }, { threshold: 0.05 });
-      scIo.observe(showcase);
+  function syncPlayState() {
+    const vinyl = document.getElementById("halo-vinyl");
+    const eq = document.getElementById("halo-eq");
+    const icon = document.getElementById("dock-play-icon");
+    if (vinyl) vinyl.classList.toggle("is-paused", !playing);
+    if (eq) eq.classList.toggle("is-paused", !playing);
+    if (icon) {
+      icon.innerHTML = playing
+        ? '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>'
+        : '<path d="M8 5v14l11-7z"/>';
     }
   }
 
-  function observeReleaseStatus() {
-    const statusEl = byId("status");
-    const heroVer = byId("hero-version");
-    const annTag = byId("announce-tag");
-    const syncVer = () => {
-      const m = statusEl?.textContent?.match(/v\d+\.\d+\.\d+/);
-      if (m) {
-        if (heroVer) heroVer.textContent = m[0];
-        if (annTag) annTag.textContent = m[0];
-      }
-      syncDownloadCta();
-    };
-    if (typeof MutationObserver === "function" && statusEl) {
-      new MutationObserver(syncVer).observe(statusEl, { childList: true, characterData: true, subtree: true });
-    }
+  const langBtn = document.getElementById("lang-toggle");
+  if (langBtn) {
+    langBtn.addEventListener("click", () => {
+      applyLanguage(currentLang === "vi" ? "en" : "vi");
+    });
   }
 
-  const langBtn = byId("lang-toggle");
-  if (langBtn) langBtn.onclick = () => setLanguage(currentLang === "vi" ? "en" : "vi");
-
-  for (const btn of queryAll("[data-showcase-preset]")) {
-    btn.onclick = () => setPreset(btn.dataset?.showcasePreset);
-  }
-
-  const playBtn = byId("showcase-play");
-  if (playBtn) playBtn.onclick = togglePlay;
-
-  for (const line of queryAll(".lyric-demo-line")) {
-    line.onclick = () => {
-      showcaseTime = Number(line.dataset?.start || 0) + 0.05;
-      renderShowcaseTimeline(showcaseTime);
-    };
-  }
-
-  const navToggle = byId("nav-toggle");
-  const primaryNav = byId("primary-nav");
-  if (navToggle && primaryNav) {
-    navToggle.onclick = () => {
-      const open = !primaryNav.classList.contains("is-open");
-      primaryNav.classList.toggle("is-open", open);
-      navToggle.setAttribute("aria-expanded", String(open));
-    };
-    for (const link of queryAll("#primary-nav a")) {
-      link.addEventListener?.("click", () => {
-        primaryNav.classList.remove("is-open");
-        navToggle.setAttribute("aria-expanded", "false");
+  const menuBtn = document.getElementById("nav-menu-btn");
+  const drawer = document.getElementById("mobile-drawer");
+  if (menuBtn && drawer) {
+    menuBtn.addEventListener("click", () => {
+      const open = drawer.hidden;
+      drawer.hidden = !open;
+      menuBtn.setAttribute("aria-expanded", String(open));
+    });
+    drawer.querySelectorAll("a").forEach((a) => {
+      a.addEventListener("click", () => {
+        drawer.hidden = true;
+        menuBtn.setAttribute("aria-expanded", "false");
       });
-    }
-  }
-
-  const headerEl = queryOne(".site-header");
-  if (typeof rootObj.addEventListener === "function") {
-    rootObj.addEventListener("scroll", () => {
-      if (headerEl) headerEl.classList?.toggle("is-scrolled", (rootObj.scrollY || 0) > 24);
-    }, { passive: true });
-  }
-
-  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
-    document.addEventListener("visibilitychange", () => {
-      if (document.body?.dataset) document.body.dataset.hidden = String(!!document.hidden);
-      if(document.hidden && rafShowcase && typeof cancelAnimationFrame==="function"){cancelAnimationFrame(rafShowcase);rafShowcase=lastTick=0;}
-      if (!document.hidden) ensureShowcaseLoop();
     });
   }
 
-  if(typeof navigator!=="undefined" && navigator.getBattery)navigator.getBattery().then(battery=>{
-    const update=()=>{onBattery=!battery.charging;document.body.dataset.battery=String(onBattery);if(!onBattery)ensureShowcaseLoop();};
-    battery.addEventListener("chargingchange",update);update();
-  }).catch(()=>{});
-  setLanguage(currentLang);
-  setPreset("frost");
-  renderShowcaseTimeline(showcaseTime);
-  setupReveal();
-  bindTilt();
-  observeReleaseStatus();
-  ensureShowcaseLoop();
+  const haloPill = document.getElementById("halo-pill");
+  if (haloPill) {
+    haloPill.addEventListener("click", () => {
+      const expanded = !haloPill.classList.contains("is-expanded");
+      haloPill.classList.toggle("is-expanded", expanded);
+      haloPill.setAttribute("aria-expanded", String(expanded));
+      const panel = document.getElementById("halo-pill-expand");
+      if (panel) panel.setAttribute("aria-hidden", String(!expanded));
+    });
+  }
 
-  rootObj.velunaSite = {
-    setLanguage,
-    setPreset,
-    detectOs,
-    togglePlay,
-    renderShowcaseTimeline,
-    getLang: () => currentLang,
-    getPreset: () => showcasePreset
-  };
+  document.querySelectorAll(".track-card").forEach((card) => {
+    card.addEventListener("click", () => {
+      trackIdx = Number(card.getAttribute("data-track-idx")) || 0;
+      progress = 0.14;
+      playing = true;
+      syncPlayState();
+      syncTrackUi();
+    });
+  });
+
+  const playBtn = document.getElementById("dock-play");
+  if (playBtn) {
+    playBtn.addEventListener("click", () => {
+      playing = !playing;
+      syncPlayState();
+    });
+  }
+
+  const prevBtn = document.getElementById("dock-prev");
+  if (prevBtn) {
+    prevBtn.addEventListener("click", () => {
+      trackIdx = (trackIdx + TRACKS.length - 1) % TRACKS.length;
+      progress = 0.12;
+      playing = true;
+      syncPlayState();
+      syncTrackUi();
+    });
+  }
+
+  const nextBtn = document.getElementById("dock-next");
+  if (nextBtn) {
+    nextBtn.addEventListener("click", () => {
+      trackIdx = (trackIdx + 1) % TRACKS.length;
+      progress = 0.12;
+      playing = true;
+      syncPlayState();
+      syncTrackUi();
+    });
+  }
+
+  const likeBtn = document.getElementById("dock-like");
+  if (likeBtn) {
+    likeBtn.addEventListener("click", () => {
+      const liked = !likeBtn.classList.contains("is-liked");
+      likeBtn.classList.toggle("is-liked", liked);
+      likeBtn.setAttribute("aria-pressed", String(liked));
+    });
+  }
+
+  const scrubber = document.getElementById("dock-scrubber");
+  if (scrubber) {
+    scrubber.addEventListener("click", (e) => {
+      const rect = scrubber.getBoundingClientRect();
+      progress = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      syncTrackUi();
+    });
+  }
+
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reducedMotion) {
+    window.setInterval(() => {
+      if (!playing || document.hidden) return;
+      progress += 0.004;
+      if (progress >= 1) {
+        progress = 0;
+        trackIdx = (trackIdx + 1) % TRACKS.length;
+      }
+      syncTrackUi();
+    }, 1000);
+
+    document.querySelectorAll(".sheen-interactive").forEach((el) => {
+      el.addEventListener("pointermove", (e) => {
+        const rect = el.getBoundingClientRect();
+        el.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+        el.style.setProperty("--my", `${e.clientY - rect.top}px`);
+      });
+    });
+  }
+
+  const revealEls = document.querySelectorAll("[data-reveal]");
+  if ("IntersectionObserver" in window && !reducedMotion) {
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+            io.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12 }
+    );
+    revealEls.forEach((el) => io.observe(el));
+  } else {
+    revealEls.forEach((el) => el.classList.add("is-visible"));
+  }
+
+  syncPlayState();
+  syncTrackUi();
 })();

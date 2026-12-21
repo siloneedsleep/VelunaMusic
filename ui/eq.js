@@ -440,6 +440,8 @@
   }
 
   function open() {
+    const prefsDlg = byId("prefs");
+    if (prefsDlg?.open) root.velunaUtils.closeDialog(prefsDlg);
     const dialog = byId("eq-dialog");
     if (!dialog) return;
     syncUi();
@@ -452,16 +454,15 @@
 
   function bindDialog() {
     const dialog = byId("eq-dialog");
-    const openBtn = byId("eq-open");
-    if (openBtn) openBtn.onclick = open;
-    const topbarEqBtn = byId("topbar-eq");
-    if (topbarEqBtn) topbarEqBtn.onclick = open;
-    const prefsOpenBtn = byId("prefs-open-eq");
-    if (prefsOpenBtn) {
-      prefsOpenBtn.onclick = () => {
-        root.velunaUtils.closeDialog(byId("prefs"));
-        open();
-      };
+    root.velunaUtils.registerAction?.("open-eq", open);
+    for (const id of ["eq-open", "topbar-eq", "prefs-open-eq"]) {
+      const btn = byId(id);
+      if (btn) {
+        btn.onclick = e => {
+          if (root.velunaUtils.dispatchAction) root.velunaUtils.dispatchAction("open-eq", btn, e);
+          else open();
+        };
+      }
     }
     const closeBtn = byId("eq-close");
     if (closeBtn) closeBtn.onclick = close;

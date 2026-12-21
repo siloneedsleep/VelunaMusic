@@ -305,7 +305,7 @@
 
         const media = document.createElement("div");
         media.className = "ytm-card-media";
-        const image = window.velunaUtils.applyCoverFallback(document.createElement("img"), item.thumbnail);
+        const image = window.velunaUtils.applyCoverFallback(document.createElement("img"), item);
 
         const kindChip = document.createElement("span");
         kindChip.className = "ytm-card-type";
@@ -468,7 +468,7 @@
           if(artCache.size>=6)artCache.delete(artCache.keys().next().value);
           artCache.set(id,image);
         }
-        if(node.isConnected && image)node.src=image;
+        if(node.isConnected && image){node.referrerPolicy="no-referrer";node.src=image;}
       }
     } finally { loadingCovers=false; }
   }
@@ -490,7 +490,7 @@
       if(tiles.length>=6)break;
       if(seenIds.has(t.id))continue;
       const meta=tags.get(t.id) || {};
-      tiles.push({kind:"track",id:t.id,title:label(t),sub:meta.artist || "",cover:meta.cover || t.thumbnail || ""});
+      tiles.push({kind:"track",id:t.id,title:label(t),sub:meta.artist || "",cover:meta.cover || window.velunaUtils.resolveArtworkUrl(t)});
       seenIds.add(t.id);
     }
     if(tiles.length<6){
@@ -498,7 +498,7 @@
         if(tiles.length>=6)break;
         if(seenIds.has(t.id))continue;
         const meta=tags.get(t.id) || {};
-        tiles.push({kind:"track",id:t.id,title:label(t),sub:meta.artist || "",cover:meta.cover || t.thumbnail || ""});
+        tiles.push({kind:"track",id:t.id,title:label(t),sub:meta.artist || "",cover:meta.cover || window.velunaUtils.resolveArtworkUrl(t)});
         seenIds.add(t.id);
       }
     }
@@ -557,7 +557,7 @@
         const button=document.createElement("button"),media=document.createElement("div"),image=document.createElement("img"),fab=document.createElement("span"),caption=document.createElement("b");
         button.type="button";button.className="album-card";
         media.className="ytm-card-media";
-        image.src="icon.png";image.alt="";image.dataset.pending=item.id;
+        image.referrerPolicy="no-referrer";image.src="icon.png";image.alt="";image.dataset.pending=item.id;
         fab.className="card-play-fab";fab.setAttribute("aria-hidden","true");
         media.append(image,fab);
         caption.textContent=item.title;
@@ -601,7 +601,7 @@
         bitrate_kbps: t.bitrate_kbps || cached.bitrate_kbps || existing.bitrate_kbps,
         sample_rate: t.sample_rate || cached.sample_rate || existing.sample_rate,
         expires_at: t.expires_at || cached.expires_at || existing.expires_at,
-        cover: t.thumbnail || cached.thumbnail || existing.cover
+        cover: window.velunaUtils.resolveArtworkUrl(t) || window.velunaUtils.resolveArtworkUrl(cached) || existing.cover
       });
     }
   }
@@ -616,15 +616,19 @@
     if (typeof updateNowBadges === "function") updateNowBadges(current, meta);
   }
   async function artwork(id) {
-    coverData = null; cover.src = "icon.png";
-    if (el("mini-cover")) el("mini-cover").src = "icon.png";
+    const mini = el("mini-cover");
+    coverData = null;
+    cover.referrerPolicy = "no-referrer";
+    cover.src = "icon.png";
+    if (mini) { mini.referrerPolicy = "no-referrer"; mini.src = "icon.png"; }
     window.velunaMotion?.clearCoverPalette?.();
     if (!id) return;
-    const directCover = tags.get(id)?.cover;
+    const directCover = tags.get(id)?.cover || window.velunaUtils.resolveArtworkUrl(tracks.find(t => t.id === id));
     if (directCover) {
       coverData = directCover;
+      cover.referrerPolicy = "no-referrer";
       cover.src = coverData;
-      if (el("mini-cover")) el("mini-cover").src = coverData;
+      if (mini) { mini.referrerPolicy = "no-referrer"; mini.src = coverData; }
       window.velunaMotion?.applyCoverPalette?.(cover);
     }
     try {
@@ -634,8 +638,9 @@
       tags.set(id,{...(tags.get(id) || {}), ...text});
       coverData = image || directCover || null;
       if (coverData) {
+        cover.referrerPolicy = "no-referrer";
         cover.src = coverData;
-        if (el("mini-cover")) el("mini-cover").src = coverData;
+        if (mini) { mini.referrerPolicy = "no-referrer"; mini.src = coverData; }
         window.velunaMotion?.applyCoverPalette?.(cover);
       }
       showTrack(); groupChoices(); drawList();
@@ -695,7 +700,7 @@
           artist,
           album: albumName,
           subtitle: [artist, albumName].filter(Boolean).join(" · "),
-          cover: meta.cover || t.thumbnail || "",
+          cover: meta.cover || window.velunaUtils.resolveArtworkUrl(t),
           sourceLabel: isYtm ? "YT Music · Đã lưu" : "Thiết bị",
           duration_text: meta.duration_text || t.duration_text || ""
         });
@@ -905,7 +910,7 @@
 
     const addTrackGroup = (list, isVideo) => {
       list.forEach((tr, idx) => {
-        const thumb = tr.thumbnail || (Array.isArray(tr.thumbnails) && tr.thumbnails.length ? tr.thumbnails[tr.thumbnails.length - 1] : "");
+        const thumb = window.velunaUtils.resolveArtworkUrl(tr);
         const artistName = tr.artist || tr.artist_text || (Array.isArray(tr.artists) ? tr.artists.map(a => a.name).filter(Boolean).join(", ") : "");
         const variant = isVideo ? "Video" : (tr.recording_label || "");
         const vid = tr.video_id || tr.id || "";
@@ -947,7 +952,7 @@
     addTrackGroup(videoItems, true);
 
     for (const alb of albumItems) {
-      const thumb = Array.isArray(alb.thumbnails) && alb.thumbnails.length ? alb.thumbnails[alb.thumbnails.length - 1] : "";
+      const thumb = window.velunaUtils.resolveArtworkUrl(alb);
       const artistName = Array.isArray(alb.artists) ? alb.artists.map(a => a.name).filter(Boolean).join(", ") : "";
       const itemObj = {
         id: alb.browse_id,
@@ -973,7 +978,7 @@
     }
 
     for (const pl of playlistItems) {
-      const thumb = Array.isArray(pl.thumbnails) && pl.thumbnails.length ? pl.thumbnails[pl.thumbnails.length - 1] : "";
+      const thumb = window.velunaUtils.resolveArtworkUrl(pl);
       const itemObj = {
         id: pl.browse_id,
         browse_id: pl.browse_id,
@@ -1148,6 +1153,7 @@
       btn.type = "button";
       btn.className = "quick-tile lib-playlist-card";
       const img = document.createElement("img");
+      img.referrerPolicy = "no-referrer";
       img.src = "icon.png";
       img.alt = "";
       const txt = document.createElement("span");
@@ -1277,7 +1283,7 @@
       btn.className = "up-next-row";
       const img = window.velunaUtils.applyCoverFallback(
         document.createElement("img"),
-        meta.cover || track.thumbnail || artCache.get(track.id)
+        meta.cover || window.velunaUtils.resolveArtworkUrl(track) || artCache.get(track.id)
       );
       const txt = document.createElement("span");
       txt.className = "up-next-meta";
@@ -1364,7 +1370,10 @@
       }
     };
   }
-  if (el("home-avatar")) el("home-avatar").onclick = () => el("account")?.click();
+  if (el("home-avatar")) el("home-avatar").onclick = e => {
+    if (window.velunaUtils?.dispatchAction) window.velunaUtils.dispatchAction("open-account", el("home-avatar"), e);
+    else el("account")?.click();
+  };
   for (const pill of el("home-top-pills")?.querySelectorAll?.("[data-home-pill]") || []) {
     pill.onclick = () => {
       homeTopFilter = pill.dataset.homePill || "all";
@@ -1388,30 +1397,34 @@
       syncLibraryFilterBar();
     };
   }
-  for (const tab of document.querySelectorAll?.("[data-mobile-tab]") || []) {
-    tab.onclick = () => {
-      const target = tab.dataset.mobileTab;
-      if (document.body?.dataset) delete document.body.dataset.nowOpen;
-      if (target === "home") {
-        if (document.body?.dataset) delete document.body.dataset.mobileSearch;
-        select(buttons.find(b => b.dataset.view === "home"));
-      } else if (target === "search") {
+  function activateMobileTab(target) {
+    if (document.body?.dataset) delete document.body.dataset.nowOpen;
+    if (target === "home") {
+      if (document.body?.dataset) delete document.body.dataset.mobileSearch;
+      select(buttons.find(b => b.dataset.view === "home"));
+    } else if (target === "search") {
+      if (document.body?.dataset) document.body.dataset.mobileSearch = "true";
+      if (view === "home") {
+        const libBtn = buttons.find(b => b.dataset.view === "all");
+        if (libBtn) select(libBtn);
         if (document.body?.dataset) document.body.dataset.mobileSearch = "true";
-        if (view === "home") {
-          const libBtn = buttons.find(b => b.dataset.view === "all");
-          if (libBtn) select(libBtn);
-          if (document.body?.dataset) document.body.dataset.mobileSearch = "true";
-        }
-        syncMobileTabs();
-        queryInput?.focus?.();
-        queryInput?.scrollIntoView?.({ behavior: reducedMotion() ? "auto" : "smooth", block: "center" });
-      } else {
-        if (document.body?.dataset) delete document.body.dataset.mobileSearch;
-        libFilter = "all";
-        select(buttons.find(b => b.dataset.view === "all"));
       }
-    };
+      syncMobileTabs();
+      queryInput?.focus?.();
+      queryInput?.scrollIntoView?.({ behavior: reducedMotion() ? "auto" : "smooth", block: "center" });
+    } else {
+      if (document.body?.dataset) delete document.body.dataset.mobileSearch;
+      libFilter = "all";
+      select(buttons.find(b => b.dataset.view === "all"));
+    }
   }
+  for (const tab of document.querySelectorAll?.("[data-mobile-tab]") || []) {
+    tab.onclick = () => activateMobileTab(tab.dataset.mobileTab);
+  }
+  el("mobile-bottom-nav")?.addEventListener?.("click", event => {
+    const tab = event?.target?.closest?.("[data-mobile-tab]");
+    if (tab && !tab.onclick) activateMobileTab(tab.dataset.mobileTab);
+  });
   window.addEventListener?.("veluna-playlists-change", () => {
     quickKey = "";
     if (view === "home") renderQuickGrid();
@@ -1443,7 +1456,7 @@
   let updateInFlight = false;
 
   function currentAppVersion() {
-    return String(document.body?.dataset?.appVersion || "0.1.0").trim();
+    return String(document.body?.dataset?.appVersion || "1.1.0").trim();
   }
 
   function isNewerRelease(current, candidateTag) {

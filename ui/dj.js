@@ -385,11 +385,20 @@
       if (ids.length) window.onVelunaAlbum(ids); else info("Chưa chọn được bài trong thư mục.");
     } catch (e) { info(String(e)); }
   };
-  el("dj").onclick = () => {
+  function openDjDialog() {
     el("dj-enabled").checked = settings.enabled; el("dj-style").value = settings.style;
     el("mix-seconds").value = String(settings.seconds || 0);
     el("dj-provider").value = settings.provider; el("dj-model").value = settings.model; el("dj-limit").value = settings.limit;
-    el("dj-key").value = ""; el("dj-ai").hidden = settings.provider === "local"; el("dj-dialog").showModal(); window.velunaLibrary?.prepareAlbums();
+    el("dj-key").value = ""; el("dj-ai").hidden = settings.provider === "local";
+    const dlg = el("dj-dialog");
+    if (window.velunaUtils?.openDialog) window.velunaUtils.openDialog(dlg);
+    else if (dlg && !dlg.open) dlg.showModal();
+    window.velunaLibrary?.prepareAlbums();
+  }
+  window.velunaUtils?.registerAction?.("open-dj", openDjDialog);
+  el("dj").onclick = e => {
+    if (window.velunaUtils?.dispatchAction) window.velunaUtils.dispatchAction("open-dj", el("dj"), e);
+    else openDjDialog();
   };
   el("dj-provider").onchange = e => { el("dj-ai").hidden = e.target.value === "local"; el("dj-key").value = ""; };
   el("dj-forget").onclick = async () => { try { await window.velunaVault.write("dj-" + el("dj-provider").value, ""); el("dj-key").value = ""; info("Đã xóa key trên thiết bị."); } catch (e) { info(String(e)); } };

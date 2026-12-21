@@ -320,19 +320,31 @@
     try { await action(); } catch (e) { if (current === generation) tell(e.message); }
     finally { for (const b of get("cloud-actions").querySelectorAll("button")) b.disabled = false; }
   }
-  get("account").onclick = () => {
-    panels(); get("account-dialog").showModal();
+  function openAccountDialog() {
+    panels();
+    const dlg = get("account-dialog");
+    if (window.velunaUtils?.openDialog) window.velunaUtils.openDialog(dlg);
+    else if (dlg && !dlg.open) dlg.showModal();
     if (auth) {handoff.open();remote.update();perform(spotify.show);}
     if (!config.url || !config.publishableKey) {
       tell("Bản thử nghiệm này chưa được kết nối với project Supabase.");
       get("credentials").hidden = true;
     }
+  }
+  window.velunaUtils?.registerAction?.("open-account", openAccountDialog);
+  window.velunaUtils?.registerAction?.("open-connect", openConnectDialog);
+  get("account").onclick = e => {
+    if (window.velunaUtils?.dispatchAction) window.velunaUtils.dispatchAction("open-account", get("account"), e);
+    else openAccountDialog();
   };
-  get("close-account").onclick = () => get("account-dialog").close();
+  get("close-account").onclick = () => window.velunaUtils?.closeDialog ? window.velunaUtils.closeDialog(get("account-dialog")) : get("account-dialog").close();
   get("account-dialog").addEventListener("close", () => {handoff.close();remote.update();});
   for (const triggerId of ["connect-open", "mini-connect", "now-device-pill"]) {
     const trigger = get(triggerId);
-    if (trigger) trigger.onclick = () => openConnectDialog();
+    if (trigger) trigger.onclick = e => {
+      if (window.velunaUtils?.dispatchAction) window.velunaUtils.dispatchAction("open-connect", trigger, e);
+      else openConnectDialog();
+    };
   }
   if (get("connect-close")) get("connect-close").onclick = closeConnectDialog;
   const connectDlg = get("connect-dialog");

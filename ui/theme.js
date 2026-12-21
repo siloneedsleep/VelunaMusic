@@ -1,11 +1,11 @@
 (() => {
-  const defaults = { tint: "#19374f", text: "#ecf6ff", opacity: 78, blur: 12, border: 24, radius: 16, highlight: 8, shadow: 18 };
-  const seed = { app: defaults, header: { opacity: 42 }, track: { opacity: 0, border: 10, blur: 0, radius: 9 }, button: { opacity: 80, radius: 10, blur: 0 }, input: { opacity: 70, blur: 0, radius: 8 } };
+  const defaults = { tint: "#101117", text: "#f4f5f7", opacity: 78, blur: 16, border: 14, radius: 16, highlight: 10, shadow: 24 };
+  const seed = { app: defaults, header: { opacity: 42 }, track: { opacity: 0, border: 8, blur: 0, radius: 10 }, button: { opacity: 78, radius: 10, blur: 0 }, input: { opacity: 68, blur: 0, radius: 10 } };
   const presets = {
-    clear: { tint: "#1d4260", opacity: 24, blur: 6, border: 36, highlight: 14, shadow: 16 },
-    frost: { tint: "#1b3c57", opacity: 62, blur: 20, border: 34, highlight: 12, shadow: 22 },
-    dark: { tint: "#0b1929", opacity: 90, blur: 10, border: 18, highlight: 6, shadow: 28 },
-    solid: { tint: "#122538", opacity: 100, blur: 0, border: 22, highlight: 4, shadow: 24 }
+    clear: { tint: "#15161e", opacity: 32, blur: 10, border: 22, highlight: 14, shadow: 18 },
+    frost: { tint: "#101117", opacity: 72, blur: 20, border: 18, highlight: 12, shadow: 26 },
+    dark: { tint: "#08080b", opacity: 92, blur: 12, border: 12, highlight: 6, shadow: 30 },
+    solid: { tint: "#0a0b0e", opacity: 100, blur: 0, border: 10, highlight: 4, shadow: 24 }
   };
   const selectors = {
     app: "body", header: "header", library: ".collection", rail: ".library-rail", player: "aside",

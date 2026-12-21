@@ -1,5 +1,22 @@
 {
   "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/downloads/VelunaMusic-Android.apk",
+      "destination": "https://github.com/siloneedsleep/VelunaMusic/releases/download/mobile-latest/VelunaMusic-debug.apk",
+      "permanent": false
+    },
+    {
+      "source": "/downloads/HaloIsland-Android.apk",
+      "destination": "https://github.com/siloneedsleep/VelunaMusic/releases/download/mobile-latest/HaloIsland-debug.apk",
+      "permanent": false
+    },
+    {
+      "source": "/downloads/VelunaMusic-PC.exe",
+      "destination": "https://github.com/siloneedsleep/VelunaMusic/releases/latest/download/VelunaMusic-Windows-x64.exe",
+      "permanent": false
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
@@ -14,7 +31,33 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; connect-src 'self' https://api.github.com; style-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'"
+          "value": "default-src 'self'; connect-src 'self' https://api.github.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
+        }
+      ]
+    },
+    {
+      "source": "/downloads/HaloIsland.wh.cpp",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/plain; charset=utf-8"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=\"HaloIsland.wh.cpp\""
+        }
+      ]
+    },
+    {
+      "source": "/downloads/halo-island-en.wh.cpp",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/plain; charset=utf-8"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=\"halo-island-en.wh.cpp\""
         }
       ]
     },
@@ -39,7 +82,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; style-src 'self'; frame-src https://www.youtube-nocookie.com; img-src 'self'; frame-ancestors 'none'; base-uri 'none'"
+          "value": "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; frame-src https://www.youtube-nocookie.com; img-src 'self'; frame-ancestors 'none'; base-uri 'none'"
         }
       ],
       "source": "/watch(.*)"

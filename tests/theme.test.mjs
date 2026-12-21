@@ -83,7 +83,7 @@ test("Connect sheet, Spotify Desktop High-Density Dark Glass, and mobile layout 
 
   assert.match(html, /viewport-fit=cover/);
   assert.match(html, /<dialog id="connect-dialog"[^>]*closedby="any"/);
-  assert.match(html, /<header class="app-topbar">[\s\S]*id="query"[\s\S]*<\/header>/);
+  assert.match(html, /<header class="app-topbar"[^>]*>[\s\S]*id="query"[\s\S]*<\/header>/);
   assert.match(html, /<dialog id="prefs"[\s\S]*id="motion-toggle"[\s\S]*<\/dialog>/);
   assert.match(html, /<details id="lyrics-panel" class="listening" open>/);
   for (const id of [
@@ -100,6 +100,9 @@ test("Connect sheet, Spotify Desktop High-Density Dark Glass, and mobile layout 
     "mini-progress-fill",
     "now-shuffle",
     "now-repeat",
+    "now-mute",
+    "now-volume",
+    "now-volume-label",
     "now-device-pill",
     "now-sheet-close",
     "now-up-next",
@@ -135,4 +138,6 @@ test("Connect sheet, Spotify Desktop High-Density Dark Glass, and mobile layout 
   assert.match(css, /body\.platform-android\b/);
   assert.match(css, /--safe-top-inset/);
   assert.match(css, /--safe-bottom-inset/);
+  assert.match(css, /--glass-fresnel:/);
+  assert.match(css, /\.now-volume-row\{/);
 });

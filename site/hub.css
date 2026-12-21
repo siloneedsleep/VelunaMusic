@@ -1,0 +1,75 @@
+.hub-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.hub-card {
+  border-radius: var(--radius-lg);
+  padding: 26px;
+  display: flex;
+  flex-direction: column;
+  transition: border-color 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
+}
+
+.hub-card:hover {
+  border-color: var(--border-hover);
+  transform: translateY(-2px);
+}
+
+.hub-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: 1.22rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.hub-title svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.hub-steps {
+  margin: 18px 0 0;
+  padding: 14px 16px 14px 34px;
+  border-radius: var(--radius-md);
+  background: rgba(6, 7, 11, 0.54);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  color: var(--text-muted);
+  font-size: 0.81rem;
+  line-height: 1.58;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hub-steps li::marker {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.hub-note {
+  margin-top: 18px;
+  padding: 13px 15px;
+  border-radius: var(--radius-md);
+  background: rgba(6, 7, 11, 0.54);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  color: var(--text-muted);
+  font-size: 0.81rem;
+  line-height: 1.55;
+}
+
+.hub-commits {
+  margin-top: 18px;
+}
+
+@media (max-width: 960px) {
+  .hub-grid {
+    grid-template-columns: 1fr;
+  }
+}

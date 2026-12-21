@@ -88,6 +88,50 @@
   planSleep(saved,false);
   const dialog=el("lyrics-dialog"), reader=el("lyrics-reader");
   let activeWord=-1, delay=0, wake=0, clockTime=0, clockAt=0, advancing=false;
+  let lastHaloLyricKey="", bgEntriesTrack="", bgEntries=[];
+  function sendHaloLyric(current, next, lineStartMs, lineEndMs, synced) {
+    if (!desktop || native) return;
+    const payload = {
+      current: String(current || ""),
+      next: String(next || ""),
+      lineStartMs: Math.max(0, Math.round(Number(lineStartMs) || 0)),
+      lineEndMs: Math.max(0, Math.round(Number(lineEndMs) || 0)),
+      synced: Boolean(synced)
+    };
+    const key = JSON.stringify(payload);
+    if (key === lastHaloLyricKey) return;
+    lastHaloLyricKey = key;
+    desktop.invoke("halo_sync_lyric", { payload }).catch(() => {});
+  }
+  function ensureBgEntries() {
+    if (!desktop || native || !selected) { bgEntriesTrack = ""; bgEntries = []; return bgEntries; }
+    if (shown === selected && entries.length) return entries;
+    if (bgEntriesTrack === selected) return bgEntries;
+    bgEntriesTrack = selected;
+    const raw = localStorage.getItem("lyrics/" + selected);
+    bgEntries = raw ? parseLyrics(raw) : [];
+    setOffset(localStorage.getItem("lyrics-offset/" + selected), false);
+    return bgEntries;
+  }
+  function syncHaloLyricAt(time) {
+    if (!desktop || native) return;
+    const list = ensureBgEntries();
+    if (!list.length) { sendHaloLyric("", "", 0, 0, false); return; }
+    if (list[0].time === null) {
+      sendHaloLyric(list[0].words || "", list[1]?.words || "", 0, 0, false);
+      return;
+    }
+    const adjusted = time - delay / 1000;
+    const idx = lyricAt(list, adjusted);
+    if (idx < 0 || !list[idx]) { sendHaloLyric("", list[0]?.words || "", 0, (list[0]?.time || 0) * 1000, true); return; }
+    const cur = list[idx];
+    const nxt = list[idx + 1];
+    const startMs = Math.max(0, (cur.time + delay / 1000) * 1000);
+    const endMs = nxt && nxt.time != null
+      ? Math.max(startMs, (nxt.time + delay / 1000) * 1000)
+      : (cur.end != null ? Math.max(startMs, (cur.end + delay / 1000) * 1000) : startMs + 4000);
+    sendHaloLyric(cur.words || "", nxt?.words || "", startMs, endMs, true);
+  }
   function visible(){return !document.hidden && (panel.open || dialog.open);}
   function currentTime(){return clockTime+(advancing ? (performance.now()-clockAt)/1000 : 0);}
   function setOffset(value,save) {
@@ -119,6 +163,7 @@
   }
   function progress(time) {
     clearTimeout(wake);
+    syncHaloLyricAt(time);
     if(!visible())return;
     render();if(!entries.length || entries[0].time===null)return;
     const adjusted=time-delay/1000, index=lyricAt(entries,adjusted);
@@ -180,7 +225,7 @@
       localStorage.setItem("lyrics/"+id,raw);shown=null;render();progress(currentTime());
     }catch(err){msg(err.message);}
   };
-  el("lyrics-clear").onclick=()=>{if(selected){localStorage.removeItem("lyrics/"+selected);localStorage.removeItem("lyrics-offset/"+selected);}shown=null;render();progress(currentTime());};
+  el("lyrics-clear").onclick=()=>{if(selected){localStorage.removeItem("lyrics/"+selected);localStorage.removeItem("lyrics-offset/"+selected);}shown=null;bgEntriesTrack="";bgEntries=[];sendHaloLyric("","",0,0,false);render();progress(currentTime());};
   const media=!native && navigator.mediaSession;
   el("source-info").onclick=async()=>{
     const id=selected, output=el("source-info-result");
@@ -223,17 +268,22 @@
   },resetForTrack(trackId, timeSec=0){
     clearTimeout(wake);
     shown=null;
+    bgEntriesTrack="";
+    bgEntries=[];
+    lastHaloLyricKey="";
     highlighted=activeWord=-1;
     clockTime=Math.max(0, Number(timeSec) || 0);
     clockAt=performance.now();
     if(lyrics)lyrics.scrollTop=0;
+    sendHaloLyric("","",0,0,false);
     if(visible()){render();progress(clockTime);}
+    else syncHaloLyricAt(clockTime);
     if(media && trackId && mediaTrack!==trackId){
       mediaTrack=trackId;
       const title=tracks.find(t=>t.id===trackId)?.title || "VelunaMusic";
       if(window.MediaMetadata)media.metadata=new MediaMetadata({title,artwork:[{src:new URL("icon.png",location.href).href,type:"image/png"}]});
     }
-  },reloadLyrics(){shown=null;if(visible()){render();progress(currentTime());}},
+  },reloadLyrics(){shown=null;bgEntriesTrack="";bgEntries=[];if(visible()){render();progress(currentTime());}else syncHaloLyricAt(currentTime());},
   isShuffled:()=>shuffled,
   toggleShuffle,
   cycleRepeat};

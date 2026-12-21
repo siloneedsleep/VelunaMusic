@@ -53,8 +53,11 @@
     else if(event==="error"){queue=[];sending=false;el("nearby-progress").hidden=true;announce(data);}
     else if(event==="status")announce(data);
   };
-  el("nearby").onclick=async()=>{
-    el("nearby-pc").hidden=!desktop;el("nearby-phone").hidden=!native;dialog.showModal();
+  async function openNearbyDialog(){
+    if(el("connect-dialog")?.open) window.velunaUtils?.closeDialog?.(el("connect-dialog"));
+    el("nearby-pc").hidden=!desktop;el("nearby-phone").hidden=!native;
+    if(window.velunaUtils?.openDialog) window.velunaUtils.openDialog(dialog);
+    else if(!dialog.open) dialog.showModal();
     try {
       if(native){
         target=native.nearbyDestination();native.nearbyDiscover(true);
@@ -67,6 +70,11 @@
         if(!ips.length)announce("Kết nối PC vào Wi-Fi hoặc Ethernet để nhận nhạc.");
       }
     }catch(e){failure(e);}
+  }
+  window.velunaUtils?.registerAction?.("open-nearby", openNearbyDialog);
+  if(el("nearby")) el("nearby").onclick=e=>{
+    if(window.velunaUtils?.dispatchAction) window.velunaUtils.dispatchAction("open-nearby", el("nearby"), e);
+    else openNearbyDialog();
   };
   el("nearby-close").onclick=()=>dialog.close();
   dialog.addEventListener("close",()=>{if(native)native.nearbyDiscover(false);});
