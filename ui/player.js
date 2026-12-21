@@ -183,7 +183,7 @@ function updateNowBadges(track, meta) {
   const merged = { ...(meta || {}), ...(track || {}) };
   const sBadge = el("now-source-badge");
   const qBadge = el("now-quality-badge");
-  const sLabel = selected ? sourceBadge(merged) : "";
+    const sLabel = selected ? sourceBadge(merged) : "";
   const qLabel = selected ? fmtQuality(merged) : "";
   if (sBadge) { sBadge.hidden = !sLabel; sBadge.textContent = sLabel; }
   if (qBadge) { qBadge.hidden = !qLabel; qBadge.textContent = qLabel; }
@@ -197,6 +197,15 @@ function updateNowBadges(track, meta) {
   if (miniTitle) miniTitle.textContent = merged.title || "Chọn một bài hát";
   if (miniMeta) miniMeta.textContent = [merged.artist || merged.artist_text, sLabel, qLabel].filter(Boolean).join(" · ");
   if (miniCover && el("cover")?.src && miniCover.src !== el("cover").src) { miniCover.referrerPolicy = "no-referrer"; miniCover.src = el("cover").src; }
+  const dockTitle = el("dock-title");
+  const dockArtist = el("dock-artist");
+  const dockCover = el("dock-cover");
+  if (dockTitle) dockTitle.textContent = merged.title || el("title")?.textContent || "Chọn một bài hát";
+  if (dockArtist) {
+    const subText = [merged.artist || merged.artist_text, merged.album?.name || merged.album, sLabel].filter(Boolean).join(" · ");
+    dockArtist.textContent = selected ? (subText || el("now-artist")?.textContent || "Đang phát") : "Thư viện cá nhân & YouTube Music";
+  }
+  if (dockCover && el("cover")?.src && dockCover.src !== el("cover").src) { dockCover.referrerPolicy = "no-referrer"; dockCover.src = el("cover").src; }
   const offBtn = el("now-offline");
   const offRemBtn = el("now-offline-remove");
   const isYtmSelected = Boolean(selected && String(selected).startsWith("ytmusic://"));
@@ -228,16 +237,28 @@ function position(time, duration, playing) {
   window.velunaListening?.progress(time,playing);
   const playback=String(!!playing);
   if(document.body.dataset.playing!==playback){document.body.dataset.playing=playback;window.dispatchEvent(new Event("veluna-playback"));}
-  el("seek").max=Number.isFinite(duration) ? duration : 0;
+  const seekMax = Number.isFinite(duration) ? duration : 0;
+  el("seek").max = seekMax;
   if (document.activeElement !== el("seek")) el("seek").value = time || 0;
   const seekRatio = Number.isFinite(duration) && duration > 0 ? Math.max(0, Math.min(1, (Number(time) || 0) / duration)) : 0;
-  el("seek")?.style?.setProperty?.("--range-pct", (seekRatio * 100).toFixed(2) + "%");
-  el("elapsed").textContent=fmt(time); el("duration").textContent=fmt(duration);
+  const seekPct = (seekRatio * 100).toFixed(2) + "%";
+  el("seek")?.style?.setProperty?.("--range-pct", seekPct);
+  const elapsedTxt = fmt(time), durationTxt = fmt(duration);
+  el("elapsed").textContent = elapsedTxt; el("duration").textContent = durationTxt;
+  const dockSeek = el("dock-seek");
+  if (dockSeek) {
+    dockSeek.max = seekMax;
+    if (document.activeElement !== dockSeek) dockSeek.value = time || 0;
+    dockSeek.style?.setProperty?.("--range-pct", seekPct);
+  }
+  if (el("dock-elapsed")) el("dock-elapsed").textContent = elapsedTxt;
+  if (el("dock-duration")) el("dock-duration").textContent = durationTxt;
   const miniFill = el("mini-progress-fill");
   if (miniFill) {
     miniFill.style.transform = "scaleX(" + seekRatio.toFixed(4) + ")";
   }
   el("play").setAttribute("aria-label", playing ? "Tạm dừng" : "Phát");
+  if (el("dock-play")) el("dock-play").setAttribute?.("aria-label", playing ? "Tạm dừng" : "Phát");
   if (el("mini-play")) el("mini-play").setAttribute("aria-label", playing ? "Tạm dừng" : "Phát");
   if(playing && !native)window.velunaLibrary?.record(selected);
   syncDesktopIntegrations(!!playing, Number(time) || 0, Number.isFinite(duration) ? duration : 0, false);
@@ -497,8 +518,27 @@ el("seek").oninput=e=>{
   const max=Number(el("seek")?.max)||0, val=Number(e?.target?.value)||0;
   const pct=max>0?Math.max(0,Math.min(100,(val/max)*100)):0;
   el("seek")?.style?.setProperty?.("--range-pct",pct.toFixed(2)+"%");
+  el("dock-seek")?.style?.setProperty?.("--range-pct",pct.toFixed(2)+"%");
 };
 el("seek").onchange=e=>seekTo(Number(e.target.value));
+if(el("dock-seek")){
+  el("dock-seek").oninput=e=>{
+    const max=Number(el("dock-seek")?.max)||0, val=Number(e?.target?.value)||0;
+    const pct=max>0?Math.max(0,Math.min(100,(val/max)*100)):0;
+    el("dock-seek")?.style?.setProperty?.("--range-pct",pct.toFixed(2)+"%");
+    el("seek")?.style?.setProperty?.("--range-pct",pct.toFixed(2)+"%");
+    if(el("dock-elapsed"))el("dock-elapsed").textContent=fmt(val);
+  };
+  el("dock-seek").onchange=e=>seekTo(Number(e.target.value));
+}
+if(el("dock-play"))el("dock-play").onclick=()=>el("play")?.click?.();
+if(el("dock-prev"))el("dock-prev").onclick=()=>skip(-1);
+if(el("dock-next"))el("dock-next").onclick=()=>skip(1);
+if(el("dock-queue"))el("dock-queue").onclick=()=>window.velunaLibrary?.openView?.("queue");
+if(el("dock-cover-btn"))el("dock-cover-btn").onclick=()=>{
+  if(document.body?.dataset?.rightCollapsed==="true")setRightPanelCollapsed(false);
+  else setRightPanelCollapsed(true);
+};
 function bindAudio(player) {
   window.velunaEQ?.attach?.(player);
   player.onloadedmetadata=()=>{if(newSeek!==null && Number.isFinite(player.duration))player.currentTime=Math.min(newSeek,player.duration);newSeek=null;};
@@ -538,6 +578,22 @@ function openSettingsDialog(){
 window.velunaUtils?.registerAction?.("open-settings", openSettingsDialog);
 if(el("settings")) el("settings").onclick=e=>{if(window.velunaUtils?.dispatchAction)window.velunaUtils.dispatchAction("open-settings",el("settings"),e);else openSettingsDialog();};
 if(el("done")) el("done").onclick=()=>window.velunaUtils?.closeDialog ? window.velunaUtils.closeDialog(el("prefs")) : el("prefs")?.close();
+if(el("prefs-close-x")) el("prefs-close-x").onclick=()=>el("done")?.click?.();
+const prefsTabsWrap = el("prefs-tabs");
+if (prefsTabsWrap && typeof prefsTabsWrap.querySelectorAll === "function") {
+  const switchPrefsTab = cat => {
+    for (const tab of prefsTabsWrap.querySelectorAll("[data-prefs-tab]")) {
+      tab.setAttribute?.("aria-selected", String(tab.dataset?.prefsTab === cat));
+    }
+    const dlg = el("prefs");
+    for (const sec of dlg?.querySelectorAll?.("[data-prefs-cat]") || []) {
+      sec.classList?.toggle?.("is-tab-hidden", sec.dataset?.prefsCat !== cat);
+    }
+  };
+  for (const tab of prefsTabsWrap.querySelectorAll("[data-prefs-tab]")) {
+    tab.onclick = () => switchPrefsTab(tab.dataset?.prefsTab || "glass");
+  }
+}
 if(el("prefs-offline-clear")) el("prefs-offline-clear").onclick=async()=>{
   const items=window.velunaYtm?.offlineItems?.() || [];
   for(const item of items){
@@ -597,9 +653,31 @@ function setRightPanelCollapsed(collapsed){
   if(collapsed) document.body.dataset.rightCollapsed="true";
   else delete document.body.dataset.rightCollapsed;
   el("now-panel-toggle")?.setAttribute("aria-pressed",String(!collapsed));
+  el("dock-panel-toggle")?.setAttribute?.("aria-pressed",String(!collapsed));
   try{localStorage.setItem("veluna-right-collapsed",collapsed?"1":"0");}catch{}
 }
 if(localStorage.getItem("veluna-right-collapsed")==="1") setRightPanelCollapsed(true);
+function setInspectorTab(tabName){
+  const valid=["lyrics","queue","options"].includes(tabName)?tabName:"lyrics";
+  const panel=el("now-playing");
+  if(panel?.dataset)panel.dataset.inspectorView=valid;
+  const tabBar=el("now-context-tabs");
+  for(const btn of tabBar?.querySelectorAll?.("[data-inspector-tab]") || []){
+    btn.setAttribute?.("aria-selected",String(btn.dataset?.inspectorTab===valid));
+  }
+  if(valid==="lyrics" && el("lyrics-panel"))el("lyrics-panel").open=true;
+  if(valid==="options"){
+    const opt=panel?.querySelector?.(".listening-options");
+    if(opt)opt.open=true;
+  }
+}
+if(el("now-context-tabs")){
+  setInspectorTab("lyrics");
+  for(const btn of el("now-context-tabs").querySelectorAll?.("[data-inspector-tab]") || []){
+    btn.onclick=()=>setInspectorTab(btn.dataset?.inspectorTab || "lyrics");
+  }
+}
+window.velunaInspector={setTab:setInspectorTab};
 const toggleRightPanel=()=>setRightPanelCollapsed(document.body.dataset.rightCollapsed!=="true");
 const closeRightPanel=()=>setRightPanelCollapsed(true);
 window.velunaUtils?.registerAction?.("toggle-right-panel", toggleRightPanel);
@@ -686,6 +764,8 @@ if(el("mobile-more") && el("header-tools-menu")){
 }
 el("cover")?.addEventListener("load",()=>{
   if(el("mini-cover") && el("cover").src){el("mini-cover").referrerPolicy="no-referrer";el("mini-cover").src=el("cover").src;}
+  if(el("dock-cover") && el("cover").src){el("dock-cover").referrerPolicy="no-referrer";el("dock-cover").src=el("cover").src;}
+  if(el("lyrics-theater-cover") && el("cover").src){el("lyrics-theater-cover").referrerPolicy="no-referrer";el("lyrics-theater-cover").src=el("cover").src;}
   applyCoverPalette(el("cover"));
   syncDesktopIntegrations(document.body.dataset.playing==="true", audio?.currentTime || 0, Number.isFinite(audio?.duration) ? audio.duration : 0, true);
 });
@@ -737,18 +817,18 @@ if (audio && !native) {
 function syncVolumeControls() {
   const effective = mutedState ? 0 : savedVolume;
   const pct = Math.round(Math.max(0, Math.min(100, effective * 100)));
-  const volInput = el("now-volume");
-  if (volInput) {
+  for (const volInput of [el("now-volume"), el("dock-volume")]) {
+    if (!volInput) continue;
     if (document.activeElement !== volInput) volInput.value = String(pct);
     volInput.style?.setProperty?.("--range-pct", pct + "%");
   }
   const volLabel = el("now-volume-label");
   if (volLabel) volLabel.textContent = pct + "%";
-  const muteBtn = el("now-mute");
-  if (muteBtn) {
-    const isMuted = mutedState || pct === 0;
+  const isMuted = mutedState || pct === 0;
+  for (const muteBtn of [el("now-mute"), el("dock-mute")]) {
+    if (!muteBtn) continue;
     muteBtn.setAttribute?.("aria-pressed", String(isMuted));
-    muteBtn.dataset && (muteBtn.dataset.muted = isMuted ? "true" : "false");
+    if (muteBtn.dataset) muteBtn.dataset.muted = isMuted ? "true" : "false";
   }
 }
 
@@ -813,8 +893,15 @@ if (el("now-volume")) {
   el("now-volume").oninput = e => setPlayerVolume((Number(e?.target?.value) || 0) / 100, false);
   el("now-volume").onchange = e => setPlayerVolume((Number(e?.target?.value) || 0) / 100, true);
 }
+if (el("dock-volume")) {
+  el("dock-volume").oninput = e => setPlayerVolume((Number(e?.target?.value) || 0) / 100, false);
+  el("dock-volume").onchange = e => setPlayerVolume((Number(e?.target?.value) || 0) / 100, true);
+}
 if (el("now-mute")) {
   el("now-mute").onclick = () => toggleMute();
+}
+if (el("dock-mute")) {
+  el("dock-mute").onclick = () => toggleMute();
 }
 
 function toggleLyricsPanel() {
@@ -861,6 +948,34 @@ function handleGlobalShortcut(event) {
     return true;
   }
 
+  if (key === "Escape" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
+    const queryBox = el("query");
+    if (queryBox && (event.target === queryBox || document.activeElement === queryBox)) {
+      event.preventDefault();
+      if (String(queryBox.value || "").length > 0) {
+        queryBox.value = "";
+        window.velunaLibrary?.resetUnifiedSearch?.();
+      } else {
+        queryBox.blur?.();
+      }
+      return true;
+    }
+    const toolsMenu = el("header-tools-menu");
+    if (toolsMenu?.classList?.contains?.("is-open")) {
+      event.preventDefault();
+      toolsMenu.classList.remove("is-open");
+      el("mobile-more")?.setAttribute?.("aria-expanded", "false");
+      return true;
+    }
+    const lyrDlg = el("lyrics-dialog");
+    if (lyrDlg?.open) {
+      event.preventDefault();
+      if (window.velunaListening?.closeTheater) window.velunaListening.closeTheater();
+      else lyrDlg.close?.();
+      return true;
+    }
+  }
+
   if (typing || hasBlockingDialog()) return false;
 
   if (key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
@@ -903,6 +1018,24 @@ function handleGlobalShortcut(event) {
   if (lower === "m" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
     event.preventDefault();
     toggleMute();
+    return true;
+  }
+
+  if (lower === "l" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
+    event.preventDefault();
+    if (window.velunaListening?.toggleTheater) window.velunaListening.toggleTheater();
+    else {
+      const lyrDlg = el("lyrics-dialog");
+      if (lyrDlg?.open) lyrDlg.close?.();
+      else el("open-lyrics")?.click?.();
+    }
+    return true;
+  }
+
+  if (lower === "q" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
+    event.preventDefault();
+    setInspectorTab("queue");
+    window.velunaLibrary?.openView?.("queue");
     return true;
   }
 

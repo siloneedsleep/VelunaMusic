@@ -110,7 +110,17 @@ test("Connect sheet, Spotify Desktop High-Density Dark Glass, and mobile layout 
     "now-up-next-all",
     "home-quick-grid",
     "library-filter-bar",
-    "library-layout-toggle"
+    "library-layout-toggle",
+    "desktop-dock",
+    "dock-play",
+    "dock-seek",
+    "dock-volume",
+    "dock-lyrics",
+    "dock-queue",
+    "search-kbd-hint",
+    "now-context-tabs",
+    "prefs-tabs",
+    "lyrics-theater-cover"
   ]) {
     assert.ok(html.includes('id="' + id + '"'), "Missing element id=" + id + " in ui/index.html");
   }

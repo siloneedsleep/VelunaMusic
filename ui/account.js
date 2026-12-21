@@ -116,7 +116,7 @@
       pill.classList.toggle("is-remote", Boolean(activeRemote));
       pill.dataset.onlineCount = String(onlinePeers.length);
     }
-    for (const id of ["connect-open", "mini-connect"]) {
+    for (const id of ["connect-open", "mini-connect", "dock-device"]) {
       const btn = get(id);
       if (!btn) continue;
       btn.dataset.connected = String(onlinePeers.length > 0 || Boolean(window.velunaNearby?.isPaired?.()));

@@ -331,7 +331,7 @@
     }
 
     const active = state.enabled || state.normalize;
-    for (const btnId of ["eq-open", "topbar-eq"]) {
+    for (const btnId of ["eq-open", "topbar-eq", "dock-eq"]) {
       const btn = byId(btnId);
       if (btn) {
         btn.setAttribute?.("aria-pressed", String(active));

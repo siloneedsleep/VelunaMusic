@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#060608">
+  <meta name="theme-color" content="#050507">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: asset: http://asset.localhost https://lh3.googleusercontent.com https://*.googleusercontent.com https://*.ggpht.com https://i.ytimg.com https://*.ytimg.com; media-src 'self' asset: http://asset.localhost http://127.0.0.1:*; connect-src 'self' ipc: http://ipc.localhost https://api.github.com https://vkzrgfiopdnujookplbv.supabase.co wss://vkzrgfiopdnujookplbv.supabase.co https://api.openai.com https://openrouter.ai https://accounts.spotify.com https://api.spotify.com; frame-src 'none'; object-src 'none'; base-uri 'none'">
   <title>VelunaMusic</title>
@@ -44,6 +44,7 @@
         <i class="glyph search-pill-icon" style="--glyph:url(simpmusic/search.svg)" aria-hidden="true"></i>
         <label class="visually-hidden" for="query">Tìm kiếm</label>
         <input id="query" type="search" data-tauri-drag-region="false" placeholder="Tìm bài hát, nghệ sĩ, album &amp; YouTube Music…" autocomplete="off">
+        <kbd id="search-kbd-hint" class="search-kbd-hint" aria-hidden="true">Ctrl K</kbd>
         <button id="query-clear" type="button" class="search-clear-btn" data-tauri-drag-region="false" hidden aria-label="Xóa từ khóa tìm kiếm">✕</button>
       </div>
     </div>
@@ -210,6 +211,11 @@
         <button id="collapse-mini" type="button" class="utility-chip-btn" aria-pressed="false">Mini</button>
       </div>
       <div id="window-tools" hidden><button id="mini-player">Thu gọn</button><button id="tray-player">Ẩn xuống khay</button></div>
+      <div id="now-context-tabs" class="now-context-tabs desktop-only-tabs" role="tablist" aria-label="Ngữ cảnh bài đang phát">
+        <button type="button" class="context-tab" role="tab" data-inspector-tab="lyrics" aria-selected="true">Lời bài hát</button>
+        <button type="button" class="context-tab" role="tab" data-inspector-tab="queue" aria-selected="false">Hàng chờ</button>
+        <button type="button" class="context-tab" role="tab" data-inspector-tab="options" aria-selected="false">Tùy chọn</button>
+      </div>
       <details id="lyrics-panel" class="listening" open><summary>Lời bài hát đồng bộ</summary>
         <div id="lyrics-reader"><div class="lyric-toolbar">
           <button id="lyrics-earlier" aria-label="Hiện lời sớm hơn 100 mili giây">−</button>
@@ -236,6 +242,44 @@
       </details>
     </aside>
   </main>
+  <footer id="desktop-dock" class="desktop-dock" aria-label="Thanh phát nhạc">
+    <div class="dock-now">
+      <button id="dock-cover-btn" type="button" class="dock-cover-btn" title="Mở / thu gọn cột Đang phát" aria-label="Mở hoặc thu gọn cột Đang phát">
+        <img id="dock-cover" src="icon.png" alt="" width="52" height="52" referrerpolicy="no-referrer">
+        <span class="dock-cover-expand" aria-hidden="true">⤢</span>
+      </button>
+      <div class="dock-track-meta">
+        <strong id="dock-title">Chọn một bài hát</strong>
+        <small id="dock-artist">Thư viện cá nhân &amp; YouTube Music</small>
+      </div>
+      <button id="dock-favorite" type="button" class="icon-heart-btn" disabled aria-pressed="false" title="Yêu thích" aria-label="Yêu thích"></button>
+    </div>
+    <div class="dock-transport-zone">
+      <div class="dock-buttons">
+        <button id="dock-shuffle" type="button" class="dock-ctrl-btn" aria-pressed="false" title="Phát ngẫu nhiên" aria-label="Phát ngẫu nhiên: Tắt"></button>
+        <button id="dock-prev" type="button" class="dock-ctrl-btn" title="Bài trước (Ctrl+←)" aria-label="Bài trước"></button>
+        <button id="dock-play" type="button" class="dock-play-pill" title="Phát / Tạm dừng (Space)" aria-label="Phát hoặc tạm dừng"></button>
+        <button id="dock-next" type="button" class="dock-ctrl-btn" title="Bài kế (Ctrl+→)" aria-label="Bài kế"></button>
+        <button id="dock-repeat" type="button" class="dock-ctrl-btn" aria-pressed="false" data-repeat="off" title="Chế độ lặp" aria-label="Lặp lại: Tắt"></button>
+      </div>
+      <div class="dock-scrub-row">
+        <span id="dock-elapsed" class="dock-time">0:00</span>
+        <input id="dock-seek" class="dock-seek" type="range" min="0" max="0" value="0" aria-label="Thanh tiến trình phát">
+        <span id="dock-duration" class="dock-time">0:00</span>
+      </div>
+    </div>
+    <div class="dock-utilities">
+      <button id="dock-lyrics" type="button" class="icon-circle-btn is-sm" title="Lời bài hát toàn màn hình (L)" aria-label="Mở lời bài hát toàn màn hình"><i class="glyph" style="--glyph:url(simpmusic/lyrics.svg)" aria-hidden="true"></i></button>
+      <button id="dock-queue" type="button" class="icon-circle-btn is-sm" title="Hàng chờ (Q)" aria-label="Mở hàng chờ"><i class="glyph" style="--glyph:url(simpmusic/queue.svg)" aria-hidden="true"></i></button>
+      <button id="dock-device" type="button" class="icon-circle-btn is-sm connect-trigger" data-action="open-connect" title="Thiết bị phát &amp; Handoff" aria-label="Chọn thiết bị phát"><i class="glyph" style="--glyph:url(simpmusic/devices.svg)" aria-hidden="true"></i></button>
+      <button id="dock-eq" type="button" class="icon-circle-btn is-sm" data-action="open-eq" aria-pressed="false" title="Equalizer 10 dải tần" aria-label="Mở Equalizer 10 dải tần"><i class="glyph" style="--glyph:url(simpmusic/eq.svg)" aria-hidden="true"></i></button>
+      <button id="dock-panel-toggle" type="button" class="icon-circle-btn is-sm" data-action="toggle-right-panel" aria-pressed="true" title="Đóng / mở cột Đang phát" aria-label="Đóng hoặc mở cột Đang phát"><i class="glyph" style="--glyph:url(simpmusic/panel-right.svg)" aria-hidden="true"></i></button>
+      <div class="dock-volume-group">
+        <button id="dock-mute" type="button" class="volume-mute-btn" aria-pressed="false" title="Tắt / bật tiếng (M)" aria-label="Tắt hoặc bật tiếng"></button>
+        <input id="dock-volume" class="volume-slider dock-volume-slider" type="range" min="0" max="100" step="1" value="100" aria-label="Âm lượng">
+      </div>
+    </div>
+  </footer>
   <section id="mini-bar" class="mini-player" aria-label="Trình phát nổi" hidden>
     <button id="mini-expand" type="button" class="mini-main" data-action="expand-now-sheet" aria-label="Mở trình phát đầy đủ">
       <img id="mini-cover" src="icon.png" alt="" width="44" height="44" referrerpolicy="no-referrer">
@@ -332,150 +376,262 @@
   </dialog>
   <p role="status" id="message"></p>
   <div id="nearby-drop" hidden>Thả bài để gửi sang PC</div>
-  <dialog id="lyrics-dialog" aria-labelledby="lyrics-title"><h2 id="lyrics-title">Lời bài hát</h2><button id="lyrics-close">Đóng</button></dialog>
-  <dialog id="nearby-dialog" aria-labelledby="nearby-title">
-    <h2 id="nearby-title">Thiết bị gần đây</h2>
-    <section id="nearby-pc" hidden>
-      <label>Mạng LAN <select id="nearby-ip"></select></label>
-      <button id="nearby-start">Bật nhận nhạc</button><button id="nearby-stop" hidden>Dừng nhận</button>
-      <div id="nearby-invitation" hidden><canvas id="nearby-qr" aria-label="Mã ghép đôi với PC"></canvas>
-        <p>Quét bằng VelunaMusic trên Android. Mã ghép đôi có hiệu lực 5 phút.</p>
-        <button id="nearby-copy">Sao chép mã ghép đôi</button></div>
-      <div id="nearby-confirm" hidden><p id="nearby-phone-name"></p>
-        <button id="nearby-accept">Chấp nhận</button><button id="nearby-deny">Từ chối</button></div>
-    </section>
-    <section id="nearby-phone" hidden>
-      <button id="nearby-scan">Quét QR trên PC</button>
-      <details><summary>Nhập mã ghép đôi</summary><label>Mã từ PC <input id="nearby-code" type="password" autocomplete="off"></label>
-        <button id="nearby-pair">Ghép đôi</button></details>
-      <p id="nearby-target"></p>
-      <label>Sau khi nhận <select id="nearby-action"><option value="end">Thêm cuối hàng chờ</option><option value="next">Phát tiếp theo</option><option value="now">Phát ngay</option><option value="save">Chỉ lưu file</option></select></label>
-      <label>Chọn bài <select id="nearby-tracks" multiple size="5"></select></label>
-      <button id="nearby-send">Gửi bài đã chọn</button><button id="nearby-cancel">Hủy gửi</button>
-    </section>
-    <p id="nearby-status" role="status"></p><progress hidden id="nearby-progress" max="100" value="0"></progress>
-    <button id="nearby-forget">Xóa ghép đôi</button><button id="nearby-close">Đóng</button>
-  </dialog>
-  <dialog id="dj-dialog" aria-labelledby="dj-title">
-    <h2 id="dj-title">DJ</h2>
-    <label>Album trong thư viện <select id="dj-album"><option value="">Chọn album</option></select></label>
-    <button id="dj-play-album" disabled>Áp dụng và phát album</button>
-    <button id="dj-folder">Chọn thư mục album</button>
-    <label><input id="dj-enabled" type="checkbox"> Chuyển bài tự động</label>
-    <label>Phong cách <select id="dj-style"><option value="gentle">Nhẹ nhàng</option><option value="party">Party</option><option value="album">Giữ nguyên album</option></select></label>
-    <label>Thời gian chuyển bài <select id="mix-seconds"><option value="0">Tự động</option><option value="1">1 giây</option><option value="2">2 giây</option><option value="3">3 giây</option><option value="5">5 giây</option><option value="8">8 giây</option><option value="10">10 giây</option><option value="12">12 giây</option><option value="15">15 giây</option><option value="20">20 giây</option><option value="30">30 giây</option></select></label>
-    <label>Lên kế hoạch bằng <select id="dj-provider"><option value="local">AutoMix trên máy</option><option value="openai">OpenAI</option><option value="openrouter">OpenRouter</option></select></label>
-    <fieldset id="dj-ai" hidden><legend>AI DJ</legend>
-      <label>Model <input id="dj-model" placeholder="ID model của nhà cung cấp" maxlength="126"></label>
-      <label>API key <input id="dj-key" type="password" autocomplete="off" placeholder="Nhập để lưu trên thiết bị"></label>
-      <label>Lượt gọi tối đa mỗi phiên <input id="dj-limit" type="number" min="1" max="100" value="10"></label>
-      <p>DJ gửi đặc trưng nhịp và năng lượng cho nhà cung cấp đã chọn. Chi phí tính vào API key của bạn.</p>
-      <button id="dj-forget">Xóa key đã lưu</button>
-    </fieldset>
-    <p id="dj-status" role="status"></p><button id="dj-save">Áp dụng</button><button id="dj-close">Đóng</button>
-  </dialog>
-  <dialog id="account-dialog" aria-labelledby="account-title">
-    <h2 id="account-title">Tài khoản VelunaMusic</h2>
-    <div id="cloud-actions">
-      <section id="credentials">
-        <form id="login-form">
-          <label>Email <input id="email" type="email" autocomplete="email" required></label>
-          <label>Mật khẩu <input id="password" type="password" autocomplete="current-password" required></label>
-          <button type="submit">Đăng nhập</button><button type="submit" id="signup">Tạo tài khoản</button>
-        </form>
-      </section>
-      <section id="signed-in" hidden>
-        <p id="account-email"></p><h3>Thiết bị</h3>
-        <ul id="account-devices"></ul><button id="refresh-devices">Làm mới thiết bị</button>
-        <section id="transfer" hidden>
-          <h3>Nhận phiên nghe</h3><p id="transfer-title"></p>
-          <label>File trên máy này <select id="transfer-track"></select></label>
-          <button id="accept-transfer">Nhận trên máy này</button><button id="decline-transfer">Từ chối</button>
-        </section>
-        <h3>Điều khiển từ xa</h3>
-        <label><input id="remote-listen" type="checkbox"> Cho phép điều khiển và tự nhận phiên nghe trên máy này</label>
-        <label>Máy phát <select id="remote-device"></select></label>
-        <div id="remote-controls"><button data-command="play">Phát</button><button data-command="pause">Dừng phát</button>
-          <button data-command="previous">Trước</button><button data-command="next">Sau</button>
-          <label>Vị trí <input id="remote-seek" type="range" min="0" max="0" step="1"></label>
-          <label>Âm lượng máy phát <input id="remote-volume" type="range" min="0" max="100"></label>
-          <label>Hàng chờ máy phát <select id="remote-queue"></select></label><button data-command="select">Phát bài đã chọn</button><button data-command="up">Đưa lên</button><button data-command="down">Đưa xuống</button></div>
-        <div id="remote-conflict" hidden><p>Hàng chờ đã thay đổi. Chọn lại bài và vị trí trên hàng chờ mới, hoặc bỏ thao tác cũ.</p><button id="remote-reselect">Chọn lại</button><button id="remote-discard">Bỏ thao tác</button></div>
-        <p id="remote-status" role="status"></p>
-        <h3>Đồng bộ giao diện</h3>
-        <button id="push-theme">Lưu giao diện từ máy này</button><button id="pull-theme">Nhận giao diện từ tài khoản</button>
-        <h3>Spotify</h3>
-        <p id="spotify-profile">Chưa liên kết</p><button id="spotify-link">Liên kết Spotify</button>
-        <button id="spotify-open" hidden>Mở Spotify</button><button id="spotify-unlink" hidden>Gỡ liên kết</button>
-        <p id="spotify-status" role="status"></p>
-        <details><summary>Trình duyệt chưa quay lại app</summary>
-          <label>Liên kết quay lại <input id="spotify-return-url" autocomplete="off" spellcheck="false"></label>
-          <button id="spotify-paste">Hoàn tất liên kết</button>
-        </details>
-        <details><summary>Quyền truy cập Spotify</summary>
-          <p>VelunaMusic dùng mã truy cập ngắn hạn để xác minh hồ sơ qua máy chủ của ứng dụng. Tài khoản lưu ID Spotify và tên hiển thị.</p>
-          <button id="spotify-permissions">Quản lý quyền trên Spotify</button>
-        </details>
-        <button id="logout">Đăng xuất</button>
-      </section>
+  <dialog id="lyrics-dialog" class="lyrics-theater" closedby="any" aria-labelledby="lyrics-title">
+    <div class="lyrics-theater-head">
+      <div class="lyrics-theater-track">
+        <img id="lyrics-theater-cover" src="icon.png" alt="" width="52" height="52" referrerpolicy="no-referrer">
+        <div class="lyrics-theater-meta">
+          <span class="lyrics-theater-kicker">Lời bài hát đồng bộ</span>
+          <h2 id="lyrics-title">Lời bài hát</h2>
+          <p id="lyrics-theater-artist"></p>
+        </div>
+      </div>
+      <button id="lyrics-close" type="button" class="connect-close-btn" aria-label="Đóng lời bài hát">✕</button>
     </div>
-    <p role="status" id="account-status"></p><button id="close-account">Đóng</button>
   </dialog>
-  <dialog id="prefs" aria-labelledby="prefs-title">
-    <h2 id="prefs-title">Cài đặt</h2>
-    <label>Màu nhấn <input id="color" type="color" value="#83d8ff"></label>
-    <details><summary>Âm thanh và đầu ra</summary>
-      <button id="prefs-open-eq" type="button" data-action="open-eq">Mở Equalizer 10 dải tần</button>
-      <label>Hồ sơ âm thanh <select id="sound-profile"><option value="speaker">Loa</option><option value="headphones">Tai nghe</option><option value="bluetooth">Bluetooth</option></select></label>
-      <label><input type="checkbox" id="sound-enabled"> Bật EQ cho hồ sơ này</label>
-      <label>Trầm <input id="sound-bass" type="range" min="-6" max="6" step="1"> <output id="sound-bass-value"></output></label>
-      <label>Trung <input id="sound-mid" type="range" min="-6" max="6" step="1"> <output id="sound-mid-value"></output></label>
-      <label>Cao <input id="sound-high" type="range" min="-6" max="6" step="1"> <output id="sound-high-value"></output></label>
-      <button id="sound-output" hidden>Chọn thiết bị phát Windows</button><p id="sound-status" role="status"></p>
-    </details>
-    <label>Áp dụng cho <select id="glass-scope">
-      <option value="app">Toàn ứng dụng</option><option value="header">Thanh điều hướng</option>
-      <option value="library">Thư viện</option><option value="rail">Thanh thư viện</option><option value="player">Trình phát</option>
-      <option value="dialog">Cửa sổ bật lên</option><option value="button">Nút</option>
-      <option value="input">Ô nhập và thanh trượt</option><option value="track">Hàng bài hát</option>
-      <option value="lyrics">Lời bài hát</option><option value="drop">Ô nhận bài</option><option value="playlist">Playlist</option>
-      <option value="notice">Thông báo cập nhật</option><option value="transport">Điều khiển phát</option>
-    </select></label>
-    <label>Kiểu kính <select id="glass-preset"><option value="">Tùy chỉnh</option><option value="clear">Kính trong</option><option value="frost">Kính mờ</option><option value="dark">Kính tối</option><option value="solid">Màu đặc</option></select></label>
-    <div id="glass-preset-bar" class="preset-bar" role="group" aria-label="Mẫu Liquid Glass"><button type="button" data-glass-preset="clear">Kính trong</button><button type="button" data-glass-preset="frost">Kính mờ</button><button type="button" data-glass-preset="dark">Kính tối</button><button type="button" data-glass-preset="solid">Màu đặc</button></div>
-    <label>Màu kính <input type="color" id="glass-tint"></label>
-    <label>Độ đậm <input type="range" id="glass-opacity" min="0" max="100"></label>
-    <label>Độ mờ nền <input type="range" id="glass-blur" min="0" max="30"></label>
-    <label>Độ sáng viền <input type="range" id="glass-border" min="0" max="100"></label>
-    <label>Màu chữ <input type="color" id="glass-text"></label>
-    <label>Độ sáng mặt kính <input type="range" id="glass-highlight" min="0" max="100"></label>
-    <label>Bóng đổ <input type="range" id="glass-shadow" min="0" max="100"></label>
-    <label>Bo góc <input type="range" id="glass-radius" min="0" max="42"></label>
-    <label>Cỡ chữ <input type="range" id="theme-scale" min="90" max="150" step="5"></label>
-    <div class="prefs-motion-row"><button id="motion-toggle" type="button" aria-pressed="false">Giảm chuyển động</button></div>
-    <label><input type="checkbox" id="theme-motion"> Hiệu ứng chuyển động</label>
-    <label>Mức chuyển động <select id="motion-level"><option value="full">Đầy đủ</option><option value="balanced">Cân bằng</option><option value="economy">Tiết kiệm</option><option value="reduced">Giảm chuyển động</option></select></label>
-    <label><input type="checkbox" id="dynamic-cover-bg" checked> Đổi màu nền động theo bìa đĩa</label>
-    <label><input type="checkbox" id="battery-saver" checked> Tự hạ blur/visualizer khi dùng pin</label>
-    <label id="discord-rpc-row" hidden><input type="checkbox" id="discord-rpc-enabled"> Hiển thị trạng thái trên Discord (Rich Presence)</label>
-    <label>Vị trí ảnh nền <select id="back-position"><option value="center">Giữa</option><option value="top">Trên</option><option value="bottom">Dưới</option></select></label>
-    <label>Lớp phủ ảnh nền <input type="range" id="back-shade" min="0" max="95"></label>
-    <button id="theme-inherit">Dùng lại thiết lập chung</button>
-    <div><button id="theme-undo">Hoàn tác</button><button id="theme-redo">Làm lại</button></div>
-    <label>Ảnh nền <input id="background" type="file" accept="image/*"></label>
-    <details><summary>Xuất hoặc nhập giao diện</summary><label>Dữ liệu giao diện <textarea id="theme-data" rows="4"></textarea></label>
-      <button id="theme-export">Xuất để sao chép</button><button id="theme-import">Áp dụng dữ liệu đã dán</button><p id="theme-data-status" role="status"></p></details>
-    <details><summary>Giấy phép và tác giả</summary><p>VelunaMusic dùng GPL-3.0. Biểu tượng SVG trong thư mục simpmusic được vẽ mới cho VelunaMusic; bộ đọc lời và bố cục tham khảo SimpMusic 2.6.0 của maxrave-dev và các tác giả đóng góp. Phông Poppins dùng SIL Open Font License 1.1.</p>
-      <details><summary>GPL-3.0</summary><pre id="license-gpl"></pre></details>
-      <details><summary>Material Icons · Apache 2.0</summary><pre id="license-icons"></pre></details>
-      <details><summary>Poppins · OFL 1.1</summary><pre id="license-font"></pre></details>
-    </details>
-    <details id="prefs-offline-section"><summary>Quản lý bộ nhớ Offline</summary>
-      <p id="prefs-offline-summary" role="status">Chưa có bài hát ngoại tuyến.</p>
-      <button id="prefs-offline-clear" type="button">Xóa toàn bộ nhạc đã tải về</button>
-    </details>
-    <p id="update-status" role="status"></p>
-    <button id="reset">Xóa ảnh nền</button><button id="check" type="button">Kiểm tra cập nhật</button><button id="done">Xong</button>
+  <dialog id="nearby-dialog" class="glass-modal" closedby="any" aria-labelledby="nearby-title">
+    <div class="dialog-sticky-head">
+      <h2 id="nearby-title">Thiết bị gần đây</h2>
+      <button id="nearby-close" type="button" class="connect-close-btn" aria-label="Đóng Thiết bị gần đây">✕</button>
+    </div>
+    <div class="dialog-scroll-body">
+      <section id="nearby-pc" class="prefs-section-card" hidden>
+        <label>Mạng LAN <select id="nearby-ip"></select></label>
+        <div class="dialog-inline-actions">
+          <button id="nearby-start" class="btn-accent">Bật nhận nhạc</button>
+          <button id="nearby-stop" hidden>Dừng nhận</button>
+        </div>
+        <div id="nearby-invitation" hidden><canvas id="nearby-qr" aria-label="Mã ghép đôi với PC"></canvas>
+          <p class="dialog-note">Quét bằng VelunaMusic trên Android. Mã ghép đôi có hiệu lực 5 phút.</p>
+          <button id="nearby-copy">Sao chép mã ghép đôi</button></div>
+        <div id="nearby-confirm" hidden><p id="nearby-phone-name"></p>
+          <div class="dialog-inline-actions"><button id="nearby-accept" class="btn-accent">Chấp nhận</button><button id="nearby-deny" class="is-danger-btn">Từ chối</button></div></div>
+      </section>
+      <section id="nearby-phone" class="prefs-section-card" hidden>
+        <button id="nearby-scan" class="btn-accent">Quét QR trên PC</button>
+        <details><summary>Nhập mã ghép đôi</summary><label>Mã từ PC <input id="nearby-code" type="password" autocomplete="off"></label>
+          <button id="nearby-pair">Ghép đôi</button></details>
+        <p id="nearby-target" class="dialog-note"></p>
+        <label>Sau khi nhận <select id="nearby-action"><option value="end">Thêm cuối hàng chờ</option><option value="next">Phát tiếp theo</option><option value="now">Phát ngay</option><option value="save">Chỉ lưu file</option></select></label>
+        <label>Chọn bài <select id="nearby-tracks" multiple size="5"></select></label>
+        <div class="dialog-inline-actions"><button id="nearby-send" class="btn-accent">Gửi bài đã chọn</button><button id="nearby-cancel">Hủy gửi</button></div>
+      </section>
+      <p id="nearby-status" class="dialog-status" role="status"></p>
+      <progress hidden id="nearby-progress" max="100" value="0"></progress>
+    </div>
+    <div class="dialog-sticky-foot">
+      <button id="nearby-forget" class="is-danger-btn">Xóa ghép đôi</button>
+    </div>
+  </dialog>
+  <dialog id="dj-dialog" class="glass-modal" closedby="any" aria-labelledby="dj-title">
+    <div class="dialog-sticky-head">
+      <div>
+        <h2 id="dj-title">DJ &amp; AutoMix</h2>
+        <p class="dialog-subtitle">Chuyển bài mượt không khoảng lặng &amp; hòa âm thông minh</p>
+      </div>
+      <button id="dj-close" type="button" class="connect-close-btn" aria-label="Đóng DJ">✕</button>
+    </div>
+    <div class="dialog-scroll-body">
+      <div class="prefs-section-card">
+        <h3>Nguồn phát Album</h3>
+        <label>Album trong thư viện <select id="dj-album"><option value="">Chọn album</option></select></label>
+        <div class="dialog-inline-actions">
+          <button id="dj-play-album" disabled>Áp dụng và phát album</button>
+          <button id="dj-folder">Chọn thư mục album</button>
+        </div>
+      </div>
+      <div class="prefs-section-card">
+        <h3>Hòa âm &amp; Crossfade</h3>
+        <label><span>Chuyển bài tự động (AutoMix)</span><input id="dj-enabled" type="checkbox"></label>
+        <label>Phong cách <select id="dj-style"><option value="gentle">Nhẹ nhàng</option><option value="party">Party</option><option value="album">Giữ nguyên album</option></select></label>
+        <label>Thời gian chuyển bài <select id="mix-seconds"><option value="0">Tự động</option><option value="1">1 giây</option><option value="2">2 giây</option><option value="3">3 giây</option><option value="5">5 giây</option><option value="8">8 giây</option><option value="10">10 giây</option><option value="12">12 giây</option><option value="15">15 giây</option><option value="20">20 giây</option><option value="30">30 giây</option></select></label>
+        <label>Lên kế hoạch bằng <select id="dj-provider"><option value="local">AutoMix trên máy</option><option value="openai">OpenAI</option><option value="openrouter">OpenRouter</option></select></label>
+        <fieldset id="dj-ai" hidden><legend>AI DJ</legend>
+          <label>Model <input id="dj-model" placeholder="ID model của nhà cung cấp" maxlength="126"></label>
+          <label>API key <input id="dj-key" type="password" autocomplete="off" placeholder="Nhập để lưu trên thiết bị"></label>
+          <label>Lượt gọi tối đa mỗi phiên <input id="dj-limit" type="number" min="1" max="100" value="10"></label>
+          <p class="dialog-note">DJ gửi đặc trưng nhịp và năng lượng cho nhà cung cấp đã chọn. Chi phí tính vào API key của bạn.</p>
+          <button id="dj-forget" type="button" class="is-danger-btn">Xóa key đã lưu</button>
+        </fieldset>
+      </div>
+      <p id="dj-status" class="dialog-status" role="status"></p>
+    </div>
+    <div class="dialog-sticky-foot">
+      <button id="dj-save" class="btn-accent">Áp dụng</button>
+    </div>
+  </dialog>
+  <dialog id="account-dialog" class="glass-modal" closedby="any" aria-labelledby="account-title">
+    <div class="dialog-sticky-head">
+      <div>
+        <h2 id="account-title">Tài khoản VelunaMusic</h2>
+        <p class="dialog-subtitle">Đồng bộ thiết bị, giao diện, Handoff &amp; Spotify</p>
+      </div>
+      <button id="close-account" type="button" class="connect-close-btn" aria-label="Đóng Tài khoản">✕</button>
+    </div>
+    <div class="dialog-scroll-body">
+      <div id="cloud-actions">
+        <section id="credentials" class="prefs-section-card">
+          <form id="login-form">
+            <label>Email <input id="email" type="email" autocomplete="email" required></label>
+            <label>Mật khẩu <input id="password" type="password" autocomplete="current-password" required></label>
+            <div class="dialog-inline-actions">
+              <button type="submit" class="btn-accent">Đăng nhập</button>
+              <button type="submit" id="signup">Tạo tài khoản</button>
+            </div>
+          </form>
+        </section>
+        <section id="signed-in" hidden>
+          <div class="prefs-section-card">
+            <p id="account-email" class="account-email-badge"></p>
+            <h3>Thiết bị</h3>
+            <ul id="account-devices" class="account-device-list"></ul>
+            <button id="refresh-devices">Làm mới thiết bị</button>
+            <section id="transfer" class="transfer-card" hidden>
+              <h3>Nhận phiên nghe</h3><p id="transfer-title"></p>
+              <label>File trên máy này <select id="transfer-track"></select></label>
+              <div class="dialog-inline-actions"><button id="accept-transfer" class="btn-accent">Nhận trên máy này</button><button id="decline-transfer">Từ chối</button></div>
+            </section>
+          </div>
+          <div class="prefs-section-card">
+            <h3>Điều khiển từ xa</h3>
+            <label><span>Cho phép điều khiển và tự nhận phiên nghe trên máy này</span><input id="remote-listen" type="checkbox"></label>
+            <label>Máy phát <select id="remote-device"></select></label>
+            <div id="remote-controls">
+              <div class="dialog-inline-actions">
+                <button data-command="play">Phát</button><button data-command="pause">Dừng phát</button>
+                <button data-command="previous">Trước</button><button data-command="next">Sau</button>
+              </div>
+              <label>Vị trí <input id="remote-seek" type="range" min="0" max="0" step="1"></label>
+              <label>Âm lượng máy phát <input id="remote-volume" type="range" min="0" max="100"></label>
+              <label>Hàng chờ máy phát <select id="remote-queue"></select></label>
+              <div class="dialog-inline-actions"><button data-command="select">Phát bài đã chọn</button><button data-command="up">Đưa lên</button><button data-command="down">Đưa xuống</button></div>
+            </div>
+            <div id="remote-conflict" hidden><p class="dialog-note">Hàng chờ đã thay đổi. Chọn lại bài và vị trí trên hàng chờ mới, hoặc bỏ thao tác cũ.</p><div class="dialog-inline-actions"><button id="remote-reselect">Chọn lại</button><button id="remote-discard">Bỏ thao tác</button></div></div>
+            <p id="remote-status" class="dialog-status" role="status"></p>
+          </div>
+          <div class="prefs-section-card">
+            <h3>Đồng bộ giao diện &amp; Spotify</h3>
+            <div class="dialog-inline-actions"><button id="push-theme">Lưu giao diện từ máy này</button><button id="pull-theme">Nhận giao diện từ tài khoản</button></div>
+            <p id="spotify-profile" class="dialog-note">Chưa liên kết</p>
+            <div class="dialog-inline-actions">
+              <button id="spotify-link">Liên kết Spotify</button>
+              <button id="spotify-open" hidden>Mở Spotify</button>
+              <button id="spotify-unlink" class="is-danger-btn" hidden>Gỡ liên kết</button>
+            </div>
+            <p id="spotify-status" class="dialog-status" role="status"></p>
+            <details><summary>Trình duyệt chưa quay lại app</summary>
+              <label>Liên kết quay lại <input id="spotify-return-url" autocomplete="off" spellcheck="false"></label>
+              <button id="spotify-paste">Hoàn tất liên kết</button>
+            </details>
+            <details><summary>Quyền truy cập Spotify</summary>
+              <p class="dialog-note">VelunaMusic dùng mã truy cập ngắn hạn để xác minh hồ sơ qua máy chủ của ứng dụng. Tài khoản lưu ID Spotify và tên hiển thị.</p>
+              <button id="spotify-permissions">Quản lý quyền trên Spotify</button>
+            </details>
+          </div>
+          <div class="dialog-inline-actions">
+            <button id="logout" class="is-danger-btn">Đăng xuất</button>
+          </div>
+        </section>
+      </div>
+      <p role="status" id="account-status" class="dialog-status"></p>
+    </div>
+  </dialog>
+  <dialog id="prefs" class="glass-modal prefs-sheet" closedby="any" aria-labelledby="prefs-title">
+    <div class="dialog-sticky-head">
+      <div>
+        <h2 id="prefs-title">Cài đặt</h2>
+        <p class="dialog-subtitle">Obsidian Liquid Glass, Âm thanh, Hiệu năng &amp; Hệ thống</p>
+      </div>
+      <button id="prefs-close-x" type="button" class="connect-close-btn" aria-label="Đóng Cài đặt">✕</button>
+    </div>
+    <div id="prefs-tabs" class="prefs-tabs" role="tablist" aria-label="Danh mục cài đặt">
+      <button type="button" class="prefs-tab" role="tab" data-prefs-tab="glass" aria-selected="true">Giao diện &amp; Kính</button>
+      <button type="button" class="prefs-tab" role="tab" data-prefs-tab="audio" aria-selected="false">Âm thanh</button>
+      <button type="button" class="prefs-tab" role="tab" data-prefs-tab="perf" aria-selected="false">Hiệu năng &amp; Hệ thống</button>
+      <button type="button" class="prefs-tab" role="tab" data-prefs-tab="offline" aria-selected="false">Ngoại tuyến &amp; Giới thiệu</button>
+    </div>
+    <div class="dialog-scroll-body">
+      <section class="prefs-section-card" data-prefs-cat="glass">
+        <h3>Màu sắc &amp; Vật liệu Liquid Glass</h3>
+        <label>Màu nhấn chủ đạo <input id="color" type="color" value="#38bdf8"></label>
+        <div id="glass-preset-bar" class="preset-bar" role="group" aria-label="Mẫu Liquid Glass"><button type="button" data-glass-preset="clear">Kính trong</button><button type="button" data-glass-preset="frost">Kính mờ</button><button type="button" data-glass-preset="dark">Kính tối</button><button type="button" data-glass-preset="solid">Màu đặc</button></div>
+        <label>Kiểu kính <select id="glass-preset"><option value="">Tùy chỉnh</option><option value="clear">Kính trong</option><option value="frost">Kính mờ</option><option value="dark">Kính tối</option><option value="solid">Màu đặc</option></select></label>
+        <label>Áp dụng cho <select id="glass-scope">
+          <option value="app">Toàn ứng dụng</option><option value="header">Thanh điều hướng</option>
+          <option value="library">Thư viện</option><option value="rail">Thanh thư viện</option><option value="player">Trình phát</option>
+          <option value="dialog">Cửa sổ bật lên</option><option value="button">Nút</option>
+          <option value="input">Ô nhập và thanh trượt</option><option value="track">Hàng bài hát</option>
+          <option value="lyrics">Lời bài hát</option><option value="drop">Ô nhận bài</option><option value="playlist">Playlist</option>
+          <option value="notice">Thông báo cập nhật</option><option value="transport">Điều khiển phát</option>
+        </select></label>
+        <div class="prefs-two-col">
+          <label>Màu kính <input type="color" id="glass-tint"></label>
+          <label>Màu chữ <input type="color" id="glass-text"></label>
+          <label>Độ đậm <input type="range" id="glass-opacity" min="0" max="100"></label>
+          <label>Độ mờ nền <input type="range" id="glass-blur" min="0" max="30"></label>
+          <label>Độ sáng viền <input type="range" id="glass-border" min="0" max="100"></label>
+          <label>Mặt kính <input type="range" id="glass-highlight" min="0" max="100"></label>
+          <label>Bóng đổ <input type="range" id="glass-shadow" min="0" max="100"></label>
+          <label>Bo góc <input type="range" id="glass-radius" min="0" max="42"></label>
+        </div>
+        <label>Cỡ chữ giao diện <input type="range" id="theme-scale" min="90" max="150" step="5"></label>
+        <label><span>Đổi màu nền động theo bìa đĩa</span><input type="checkbox" id="dynamic-cover-bg" checked></label>
+        <label>Ảnh nền tùy chọn <input id="background" type="file" accept="image/*"></label>
+        <label>Vị trí ảnh nền <select id="back-position"><option value="center">Giữa</option><option value="top">Trên</option><option value="bottom">Dưới</option></select></label>
+        <label>Lớp phủ ảnh nền <input type="range" id="back-shade" min="0" max="95"></label>
+        <div class="dialog-inline-actions">
+          <button id="theme-inherit" type="button">Dùng lại thiết lập chung</button>
+          <button id="theme-undo" type="button">Hoàn tác</button>
+          <button id="theme-redo" type="button">Làm lại</button>
+        </div>
+        <details><summary>Xuất hoặc nhập cấu hình giao diện</summary>
+          <label>Dữ liệu JSON <textarea id="theme-data" rows="3"></textarea></label>
+          <div class="dialog-inline-actions"><button id="theme-export" type="button">Xuất để sao chép</button><button id="theme-import" type="button">Áp dụng dữ liệu đã dán</button></div>
+          <p id="theme-data-status" class="dialog-status" role="status"></p>
+        </details>
+      </section>
+      <section class="prefs-section-card is-tab-hidden" data-prefs-cat="audio">
+        <h3>Âm thanh &amp; Đầu ra</h3>
+        <div class="dialog-inline-actions">
+          <button id="prefs-open-eq" type="button" class="btn-accent" data-action="open-eq">Mở Equalizer 10 dải tần</button>
+          <button id="sound-output" type="button" hidden>Chọn thiết bị phát Windows</button>
+        </div>
+        <details open><summary>Cấu hình nhanh theo thiết bị</summary>
+          <label>Hồ sơ âm thanh <select id="sound-profile"><option value="speaker">Loa</option><option value="headphones">Tai nghe</option><option value="bluetooth">Bluetooth</option></select></label>
+          <label><span>Bật EQ nhanh cho hồ sơ này</span><input type="checkbox" id="sound-enabled"></label>
+          <label>Trầm <input id="sound-bass" type="range" min="-6" max="6" step="1"> <output id="sound-bass-value"></output></label>
+          <label>Trung <input id="sound-mid" type="range" min="-6" max="6" step="1"> <output id="sound-mid-value"></output></label>
+          <label>Cao <input id="sound-high" type="range" min="-6" step="1" max="6"> <output id="sound-high-value"></output></label>
+          <p id="sound-status" class="dialog-status" role="status"></p>
+        </details>
+      </section>
+      <section class="prefs-section-card is-tab-hidden" data-prefs-cat="perf">
+        <h3>Hiệu năng, Chuyển động &amp; Hệ thống</h3>
+        <div class="prefs-motion-row"><button id="motion-toggle" type="button" aria-pressed="false">Giảm chuyển động</button></div>
+        <label><span>Hiệu ứng chuyển động mượt</span><input type="checkbox" id="theme-motion"></label>
+        <label>Mức chuyển động <select id="motion-level"><option value="full">Đầy đủ</option><option value="balanced">Cân bằng</option><option value="economy">Tiết kiệm</option><option value="reduced">Giảm chuyển động</option></select></label>
+        <label><span>Tự hạ blur &amp; visualizer khi dùng pin</span><input type="checkbox" id="battery-saver" checked></label>
+        <label id="discord-rpc-row" hidden><span>Hiển thị trạng thái trên Discord (Rich Presence)</span><input type="checkbox" id="discord-rpc-enabled"></label>
+      </section>
+      <section class="prefs-section-card is-tab-hidden" data-prefs-cat="offline">
+        <h3>Bộ nhớ Ngoại tuyến &amp; Bản quyền</h3>
+        <details id="prefs-offline-section" open><summary>Quản lý bộ nhớ Offline</summary>
+          <p id="prefs-offline-summary" class="dialog-note" role="status">Chưa có bài hát ngoại tuyến.</p>
+          <button id="prefs-offline-clear" type="button" class="is-danger-btn">Xóa toàn bộ nhạc đã tải về</button>
+        </details>
+        <details><summary>Giấy phép và tác giả</summary><p class="dialog-note">VelunaMusic dùng GPL-3.0. Biểu tượng SVG trong thư mục simpmusic được vẽ mới cho VelunaMusic; bộ đọc lời và bố cục tham khảo SimpMusic 2.6.0 của maxrave-dev và các tác giả đóng góp. Phông Poppins dùng SIL Open Font License 1.1.</p>
+          <details><summary>GPL-3.0</summary><pre id="license-gpl"></pre></details>
+          <details><summary>Material Icons · Apache 2.0</summary><pre id="license-icons"></pre></details>
+          <details><summary>Poppins · OFL 1.1</summary><pre id="license-font"></pre></details>
+        </details>
+      </section>
+      <p id="update-status" class="dialog-status" role="status"></p>
+    </div>
+    <div class="dialog-sticky-foot">
+      <button id="reset" type="button">Xóa ảnh nền</button>
+      <button id="check" type="button">Kiểm tra cập nhật</button>
+      <button id="done" type="button" class="btn-accent">Xong</button>
+    </div>
   </dialog>
   <dialog id="upgrade" aria-labelledby="upgrade-title">
     <h2 id="upgrade-title">Có bản cập nhật mới</h2><p id="version"></p>

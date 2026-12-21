@@ -7,16 +7,22 @@
   let timer=0, shown=null, entries=[], highlighted=-1, mediaTrack=null;
   let shuffled=localStorage.getItem("shuffle-mode")==="1", unshuffledOrder=null;
   function syncRepeatButton(){
-    if(!nowRepeat)return;
     const mode=repeat.value || "off";
-    nowRepeat.dataset.repeat=mode;
-    nowRepeat.setAttribute("aria-pressed",String(mode!=="off"));
-    nowRepeat.setAttribute("aria-label",mode==="one"?"Lặp lại một bài":mode==="all"?"Lặp lại hàng chờ":"Lặp lại: Tắt");
+    const label=mode==="one"?"Lặp lại một bài":mode==="all"?"Lặp lại hàng chờ":"Lặp lại: Tắt";
+    for(const btn of [nowRepeat, el("dock-repeat")]){
+      if(!btn)continue;
+      if(btn.dataset)btn.dataset.repeat=mode;
+      btn.setAttribute?.("aria-pressed",String(mode!=="off"));
+      btn.setAttribute?.("aria-label",label);
+    }
   }
   function syncShuffleButton(){
-    if(!nowShuffle)return;
-    nowShuffle.setAttribute("aria-pressed",String(shuffled));
-    nowShuffle.setAttribute("aria-label",shuffled?"Phát ngẫu nhiên: Bật":"Phát ngẫu nhiên: Tắt");
+    const label=shuffled?"Phát ngẫu nhiên: Bật":"Phát ngẫu nhiên: Tắt";
+    for(const btn of [nowShuffle, el("dock-shuffle")]){
+      if(!btn)continue;
+      btn.setAttribute?.("aria-pressed",String(shuffled));
+      btn.setAttribute?.("aria-label",label);
+    }
   }
   repeat.value=localStorage.getItem("repeat-mode") || "off";
   syncRepeatButton();
@@ -66,7 +72,9 @@
     msg(shuffled?"Đã bật phát ngẫu nhiên.":"Đã tắt phát ngẫu nhiên.");
   }
   if(nowShuffle)nowShuffle.onclick=()=>toggleShuffle();
+  if(el("dock-shuffle"))el("dock-shuffle").onclick=()=>toggleShuffle();
   if(nowRepeat)nowRepeat.onclick=()=>cycleRepeat();
+  if(el("dock-repeat"))el("dock-repeat").onclick=()=>cycleRepeat();
   el("shuffle-queue").onclick=()=>toggleShuffle(true);
   function planSleep(deadline,changed) {
     clearTimeout(timer);
@@ -139,8 +147,14 @@
     el("lyrics-offset").textContent=(delay>0?"+":"")+delay+" ms";
     if(save && selected){try{localStorage.setItem("lyrics-offset/"+selected,String(delay));}catch{msg("Không lưu được độ trễ của lời.");}}
   }
+  function syncTheaterHeader(){
+    if(el("lyrics-title"))el("lyrics-title").textContent=el("title")?.textContent || "Lời bài hát";
+    if(el("lyrics-theater-artist"))el("lyrics-theater-artist").textContent=el("now-artist")?.textContent || "";
+    const thCover=el("lyrics-theater-cover"), mainCover=el("cover");
+    if(thCover && mainCover?.src && thCover.src!==mainCover.src){thCover.referrerPolicy="no-referrer";thCover.src=mainCover.src;}
+  }
   function render() {
-    if(!visible() || shown===selected)return;
+    if(!visible() || shown===selected){syncTheaterHeader();return;}
     shown=selected;highlighted=activeWord=-1;lyrics.replaceChildren();
     const raw=selected && localStorage.getItem("lyrics/"+selected);
     if(selected && String(selected).startsWith("ytmusic://") && !raw) window.velunaYtm?.ensureLyrics?.(selected);
@@ -159,7 +173,7 @@
       fragment.append(line);
     }
     if(!entries.length){const empty=document.createElement("p");empty.textContent=selected?"Chọn file .lrc hoặc .txt để thêm lời cho bài này.":"Chọn một bài để xem lời.";fragment.append(empty);}
-    lyrics.append(fragment);el("lyrics-title").textContent=el("title").textContent;
+    lyrics.append(fragment);syncTheaterHeader();
   }
   function progress(time) {
     clearTimeout(wake);
@@ -209,9 +223,29 @@
   function updateOffset(delta){setOffset(delta===null?0:delay+delta,true);progress(currentTime());}
   el("lyrics-earlier").onclick=()=>updateOffset(-100);el("lyrics-later").onclick=()=>updateOffset(100);
   el("lyrics-reset").onclick=()=>updateOffset(null);
-  function expand(){if(dialog.open)return;dialog.append(reader);el("lyrics-expand").hidden=true;dialog.showModal();render();progress(currentTime());}
-  el("open-lyrics").onclick=()=>{if(!selected || !localStorage.getItem("lyrics/"+selected)){panel.open=true;el("lyrics-file").focus();}else expand();};
-  el("lyrics-expand").onclick=expand;el("lyrics-close").onclick=()=>dialog.close();
+  function expand(){
+    if(dialog.open)return;
+    syncTheaterHeader();
+    dialog.append(reader);
+    el("lyrics-expand").hidden=true;
+    if(window.velunaUtils?.openDialog)window.velunaUtils.openDialog(dialog);
+    else dialog.showModal();
+    render();
+    progress(currentTime());
+  }
+  function closeTheater(){
+    if(!dialog.open)return;
+    if(window.velunaUtils?.closeDialog)window.velunaUtils.closeDialog(dialog);
+    else dialog.close();
+  }
+  function toggleTheater(){
+    if(dialog.open){closeTheater();return false;}
+    expand();
+    return true;
+  }
+  el("open-lyrics").onclick=()=>expand();
+  if(el("dock-lyrics"))el("dock-lyrics").onclick=()=>toggleTheater();
+  el("lyrics-expand").onclick=expand;el("lyrics-close").onclick=closeTheater;
   dialog.addEventListener("close",()=>{panel.append(reader);el("lyrics-expand").hidden=false;progress(currentTime());});
   panel.addEventListener("toggle",()=>progress(currentTime()));
   document.addEventListener("visibilitychange",()=>progress(currentTime()));
@@ -286,5 +320,8 @@
   },reloadLyrics(){shown=null;bgEntriesTrack="";bgEntries=[];if(visible()){render();progress(currentTime());}else syncHaloLyricAt(currentTime());},
   isShuffled:()=>shuffled,
   toggleShuffle,
-  cycleRepeat};
+  cycleRepeat,
+  openTheater:expand,
+  closeTheater,
+  toggleTheater};
 })();

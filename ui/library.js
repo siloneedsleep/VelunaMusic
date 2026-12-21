@@ -608,19 +608,24 @@
   function showTrack() {
     const current = tracks.find(t=>t.id===selected);
     const meta = tags.get(selected);
-    el("title").textContent = current ? label(current) : "Chọn một bài hát";
+    const titleText = current ? label(current) : "Chọn một bài hát";
+    el("title").textContent = titleText;
     const ytmBadge = meta?.source === "ytmusic"
       ? ["YouTube Music", meta.recording_label, window.velunaYtm?.formatQuality?.(meta)].filter(Boolean).join(" · ")
       : "";
-    el("now-artist").textContent = current ? [meta?.artist, meta?.album, ytmBadge].filter(Boolean).join(" · ") : "";
+    const artistText = current ? [meta?.artist, meta?.album, ytmBadge].filter(Boolean).join(" · ") : "";
+    el("now-artist").textContent = artistText;
+    if (el("dock-title")) el("dock-title").textContent = titleText;
+    if (el("dock-artist")) el("dock-artist").textContent = current ? (artistText || "Đang phát") : "Thư viện cá nhân & YouTube Music";
     if (typeof updateNowBadges === "function") updateNowBadges(current, meta);
   }
   async function artwork(id) {
-    const mini = el("mini-cover");
+    const mini = el("mini-cover"), dockImg = el("dock-cover");
     coverData = null;
     cover.referrerPolicy = "no-referrer";
     cover.src = "icon.png";
     if (mini) { mini.referrerPolicy = "no-referrer"; mini.src = "icon.png"; }
+    if (dockImg) { dockImg.referrerPolicy = "no-referrer"; dockImg.src = "icon.png"; }
     window.velunaMotion?.clearCoverPalette?.();
     if (!id) return;
     const directCover = tags.get(id)?.cover || window.velunaUtils.resolveArtworkUrl(tracks.find(t => t.id === id));
@@ -629,6 +634,7 @@
       cover.referrerPolicy = "no-referrer";
       cover.src = coverData;
       if (mini) { mini.referrerPolicy = "no-referrer"; mini.src = coverData; }
+      if (dockImg) { dockImg.referrerPolicy = "no-referrer"; dockImg.src = coverData; }
       window.velunaMotion?.applyCoverPalette?.(cover);
     }
     try {
@@ -641,6 +647,7 @@
         cover.referrerPolicy = "no-referrer";
         cover.src = coverData;
         if (mini) { mini.referrerPolicy = "no-referrer"; mini.src = coverData; }
+        if (dockImg) { dockImg.referrerPolicy = "no-referrer"; dockImg.src = coverData; }
         window.velunaMotion?.applyCoverPalette?.(cover);
       }
       showTrack(); groupChoices(); drawList();
@@ -648,16 +655,24 @@
   }
   cover.onerror = () => { if (coverData) {coverData=null;cover.src="icon.png";} };
   function favoritesChanged() {
+    const isFav = !!window.velunaFavorites?.ids().has(selected);
     heart.disabled = !selected;
-    heart.setAttribute("aria-pressed", String(!!window.velunaFavorites?.ids().has(selected)));
+    heart.setAttribute("aria-pressed", String(isFav));
+    const dockFav = el("dock-favorite");
+    if (dockFav) {
+      dockFav.disabled = !selected;
+      dockFav.setAttribute?.("aria-pressed", String(isFav));
+    }
     if (view === "favorite") drawList();
   }
   heart.onclick = async () => {
     heart.disabled = true;
+    if (el("dock-favorite")) el("dock-favorite").disabled = true;
     try { await window.velunaFavorites?.toggle(tracks.find(t=>t.id===selected)); }
     catch (error) { msg(error.message || String(error)); }
     finally { favoritesChanged(); }
   };
+  if (el("dock-favorite")) el("dock-favorite").onclick = () => heart.onclick();
   const unifiedPanel = el("unified-search");
   const unifiedDetail = el("unified-detail");
   const unifiedLocalSec = el("unified-local");
@@ -1344,6 +1359,12 @@
     }
     el("group-picker").hidden=!grouped();
     el("group-label").textContent=view==="album"?"Album":"Nghệ sĩ";
+    const colEl = document.querySelector?.(".collection");
+    if (colEl?.classList && !reducedMotion()) {
+      colEl.classList.remove("is-view-entering");
+      void colEl.offsetWidth;
+      colEl.classList.add("is-view-entering");
+    }
     refresh();drawList();
   }
   buttons.forEach(button=>button.onclick=()=>select(button));

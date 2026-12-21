@@ -304,6 +304,26 @@ test("Spotify desktop keyboard shortcuts control playback, search, seek, volume,
   assert.equal(fireKey({ key: "l", altKey: true, shiftKey: true }).handled, true);
   assert.equal(doc.body.dataset.rightCollapsed, undefined);
   assert.equal(lyricsPanel.open, true);
+
+  let theaterToggled = 0;
+  let openedView = "";
+  ctx.velunaListening = { toggleTheater() { theaterToggled++; }, closeTheater() { getEl("lyrics-dialog").open = false; } };
+  ctx.velunaLibrary = { openView(v) { openedView = v; }, resetUnifiedSearch() {} };
+  assert.equal(fireKey({ key: "l" }).handled, true);
+  assert.equal(theaterToggled, 1);
+
+  assert.equal(fireKey({ key: "q" }).handled, true);
+  assert.equal(openedView, "queue");
+  assert.equal(getEl("now-playing").dataset.inspectorView, "queue");
+
+  const queryEl = getEl("query");
+  queryEl.value = "veluna";
+  let queryBlurred = 0;
+  queryEl.blur = () => { queryBlurred++; };
+  assert.equal(fireKey({ key: "Escape", target: queryEl }).handled, true);
+  assert.equal(queryEl.value, "");
+  assert.equal(fireKey({ key: "Escape", target: queryEl }).handled, true);
+  assert.equal(queryBlurred, 1);
 });
 
 test("Offline UI controls and Android/Windows offline backend hooks are present", async () => {
