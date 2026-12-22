@@ -1624,6 +1624,7 @@ bool g_hotkeyRegistered = false;
 
 std::atomic<bool> g_autoHiddenParked = false;
 std::atomic<bool> g_fullscreenOverrideVisible = false;
+std::atomic<bool> g_fullscreenHoverReveal = false;
 std::atomic<bool> g_isFullscreen = false;
 std::atomic<double> g_hotkeyUnhideUntil = 0.0;
 FILETIME g_prevIdleTime = {};
@@ -2560,6 +2561,8 @@ D2D1_COLOR_F EnsureContrastAgainstBackground(D2D1_COLOR_F candidate, D2D1_COLOR_
 }
 
 
+inline HMONITOR GetAnchorMonitorFor(int targetMonitor);
+
 bool IsForegroundFullscreen(HWND targetHwnd) {
     HWND fg = GetForegroundWindow();
     if (!fg || fg == targetHwnd || fg == GetDesktopWindow() || fg == GetShellWindow()) {
@@ -2571,26 +2574,48 @@ bool IsForegroundFullscreen(HWND targetHwnd) {
     wchar_t className[256] = {};
     GetClassNameW(fg, className, 256);
     if (wcscmp(className, L"WorkerW") == 0 || wcscmp(className, L"Progman") == 0 ||
-        wcscmp(className, L"Shell_TrayWnd") == 0) {
+        wcscmp(className, L"Shell_TrayWnd") == 0 ||
+        wcscmp(className, L"Shell_SecondaryTrayWnd") == 0 ||
+        wcscmp(className, L"NotifyIconOverflowWindow") == 0) {
+        return false;
+    }
+
+    HMONITOR hMon = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
+    HMONITOR anchorMon = GetAnchorMonitorFor(g_settings.targetMonitor);
+    if (anchorMon && hMon != anchorMon) {
+        return false;
+    }
+
+    MONITORINFO mi = { sizeof(MONITORINFO) };
+    if (!GetMonitorInfoW(hMon, &mi)) {
         return false;
     }
 
     RECT clientRect = {};
-    if (!GetClientRect(fg, &clientRect)) return false;
-    POINT pt = {0, 0};
-    ClientToScreen(fg, &pt);
-    clientRect.left += pt.x;
-    clientRect.right += pt.x;
-    clientRect.top += pt.y;
-    clientRect.bottom += pt.y;
+    if (GetClientRect(fg, &clientRect)) {
+        POINT pt = {0, 0};
+        ClientToScreen(fg, &pt);
+        clientRect.left += pt.x;
+        clientRect.right += pt.x;
+        clientRect.top += pt.y;
+        clientRect.bottom += pt.y;
 
-    HMONITOR hMon = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
-    MONITORINFO mi = { sizeof(MONITORINFO) };
-    if (GetMonitorInfoW(hMon, &mi)) {
-        if (clientRect.left <= mi.rcMonitor.left &&
-            clientRect.top <= mi.rcMonitor.top &&
-            clientRect.right >= mi.rcMonitor.right &&
-            clientRect.bottom >= mi.rcMonitor.bottom) {
+        if (clientRect.left <= mi.rcMonitor.left + 1 &&
+            clientRect.top <= mi.rcMonitor.top + 1 &&
+            clientRect.right >= mi.rcMonitor.right - 1 &&
+            clientRect.bottom >= mi.rcMonitor.bottom - 1) {
+            return true;
+        }
+    }
+
+    const LONG_PTR style = GetWindowLongPtrW(fg, GWL_STYLE);
+    if ((style & WS_CAPTION) == 0) {
+        RECT winRect = {};
+        if (GetWindowRect(fg, &winRect) &&
+            winRect.left <= mi.rcMonitor.left + 1 &&
+            winRect.top <= mi.rcMonitor.top + 1 &&
+            winRect.right >= mi.rcMonitor.right - 1 &&
+            winRect.bottom >= mi.rcMonitor.bottom - 1) {
             return true;
         }
     }
@@ -4108,6 +4133,53 @@ RECT GetIslandDockRect() {
     } else {
         r.top = std::min(y, static_cast<int>(work.top));
         r.bottom = y + dockHeight;
+    }
+    return r;
+}
+
+namespace FullscreenRevealLayout {
+    constexpr float kBaseWidth = 150.0f;
+    constexpr float kMarginX = 24.0f;
+    constexpr float kStripHeight = 8.0f;
+    constexpr double kHideGraceSeconds = 0.50;
+}
+
+RECT GetFullscreenRevealRect() {
+    RECT work = GetAnchorWorkRect();
+    HMONITOR mon = GetAnchorMonitorFor(g_settings.targetMonitor);
+    MONITORINFO mi = {sizeof(mi)};
+    const RECT bounds = GetMonitorInfoW(mon, &mi) ? mi.rcMonitor : work;
+
+    const float scale = std::max(0.5f, g_settings.sizeScale);
+    const int revealWidth = static_cast<int>(std::lround(
+        (FullscreenRevealLayout::kBaseWidth + FullscreenRevealLayout::kMarginX * 2.0f) * scale));
+    const int revealHeight = std::max(6, static_cast<int>(std::lround(
+        FullscreenRevealLayout::kStripHeight * scale)));
+
+    int x = bounds.left + (bounds.right - bounds.left - revealWidth) / 2;
+    switch (g_settings.position) {
+        case Position::TopLeft:
+        case Position::BottomLeft:
+            x = bounds.left + 16;
+            break;
+        case Position::TopRight:
+        case Position::BottomRight:
+            x = bounds.right - revealWidth - 16;
+            break;
+        default:
+            break;
+    }
+    x += g_settings.offsetX;
+
+    RECT r;
+    r.left = x;
+    r.right = x + revealWidth;
+    if (IsBottomPosition(g_settings.position)) {
+        r.bottom = bounds.bottom;
+        r.top = bounds.bottom - revealHeight;
+    } else {
+        r.top = bounds.top;
+        r.bottom = bounds.top + revealHeight;
     }
     return r;
 }
@@ -22355,18 +22427,23 @@ std::atomic<int64_t> g_lastMouseWakeCheckMs = 0;
 
 LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
     if (nCode == HC_ACTION && wParam == WM_MOUSEMOVE &&
-        g_settings.unhideOnHover &&
         g_autoHiddenParked.load(std::memory_order_relaxed)) {
-        const int64_t nowMs = static_cast<int64_t>(GetTickCount64());
-        const int64_t last = g_lastMouseWakeCheckMs.load(std::memory_order_relaxed);
-        if (nowMs - last >= 60) {
-            g_lastMouseWakeCheckMs.store(nowMs, std::memory_order_relaxed);
-            auto* info = reinterpret_cast<MSLLHOOKSTRUCT*>(lParam);
-            HWND hwnd = g_hwnd;
-            RECT dockRect = GetIslandDockRect();
-            if (hwnd && PtInRect(&dockRect, info->pt)) {
-                g_autoHiddenParked = false;
-                PostMessageW(hwnd, WM_APP_MOUSE_WAKE, 0, 0);
+        const bool inFs = g_isFullscreen.load(std::memory_order_relaxed);
+        if (inFs || g_settings.unhideOnHover) {
+            const int64_t nowMs = static_cast<int64_t>(GetTickCount64());
+            const int64_t last = g_lastMouseWakeCheckMs.load(std::memory_order_relaxed);
+            if (nowMs - last >= 60) {
+                g_lastMouseWakeCheckMs.store(nowMs, std::memory_order_relaxed);
+                auto* info = reinterpret_cast<MSLLHOOKSTRUCT*>(lParam);
+                HWND hwnd = g_hwnd;
+                const RECT hitRect = inFs ? GetFullscreenRevealRect() : GetIslandDockRect();
+                if (hwnd && PtInRect(&hitRect, info->pt)) {
+                    if (inFs) {
+                        g_fullscreenHoverReveal.store(true, std::memory_order_relaxed);
+                    }
+                    g_autoHiddenParked = false;
+                    PostMessageW(hwnd, WM_APP_MOUSE_WAKE, 0, 0);
+                }
             }
         }
     }
@@ -22375,7 +22452,7 @@ LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
 
 
 static bool MouseWakeHookWanted() {
-    return g_settings.unhideOnHover &&
+    return (g_settings.unhideOnHover || g_isFullscreen.load(std::memory_order_relaxed)) &&
            g_autoHiddenParked.load(std::memory_order_relaxed);
 }
 
@@ -24312,8 +24389,10 @@ DWORD WINAPI RenderThreadProc(void*) {
                     g_isFullscreen.store(stillFullscreen, std::memory_order_relaxed);
                     if (!stillFullscreen) {
                         g_fullscreenOverrideVisible = false;
+                        g_fullscreenHoverReveal = false;
                         g_autoHiddenParked = false;
-                    } else if (g_fullscreenOverrideVisible.load()) {
+                    } else if (g_fullscreenOverrideVisible.load() ||
+                               g_fullscreenHoverReveal.load(std::memory_order_relaxed)) {
                         g_autoHiddenParked = false;
                     }
                 } else {
@@ -24550,21 +24629,46 @@ DWORD WINAPI RenderThreadProc(void*) {
 
         static bool isFullscreen = false;
         static double lastFullscreenCheck = -1.0;
+        static double fullscreenRevealHoldUntil = 0.0;
         if (now - lastFullscreenCheck > 0.5) {
             const bool newFullscreen = g_settings.autoHideFullscreen && IsForegroundFullscreen(hwnd);
             if (isFullscreen && !newFullscreen) {
-
-
                 g_fullscreenOverrideVisible = false;
+                g_fullscreenHoverReveal = false;
+                fullscreenRevealHoldUntil = 0.0;
             }
             isFullscreen = newFullscreen;
             g_isFullscreen.store(isFullscreen, std::memory_order_relaxed);
             lastFullscreenCheck = now;
         }
 
+        bool fullscreenHoverRevealed = false;
+        if (isFullscreen) {
+            const RECT revealRect = GetFullscreenRevealRect();
+            const bool inRevealStrip = PtInRect(&revealRect, cursor) != FALSE;
+            const bool wakeFromHook = g_fullscreenHoverReveal.exchange(false, std::memory_order_relaxed);
+            const bool hoveringRevealedPill =
+                widthSpring.value > 1.0f && heightSpring.value > 1.0f && hover;
+            if (inRevealStrip || wakeFromHook || hoveringRevealedPill) {
+                fullscreenRevealHoldUntil = now + FullscreenRevealLayout::kHideGraceSeconds;
+                if (wakeFromHook) {
+                    justUnhidden = false;
+                    nudgeSpring.value = -10.0f;
+                    nudgeSpring.velocity = 0.0f;
+                    nudgeSpring.target = 0.0f;
+                }
+            }
+            fullscreenHoverRevealed = (now < fullscreenRevealHoldUntil);
+        }
+
+        const bool fullscreenSuppressed =
+            isFullscreen &&
+            !g_fullscreenOverrideVisible.load(std::memory_order_relaxed) &&
+            !fullscreenHoverRevealed;
 
         static double lastTopmostCheck = 0.0;
-        if (!isFullscreen && !g_manuallyHidden.load() && !g_autoHiddenParked.load() &&
+        if ((!isFullscreen || !fullscreenSuppressed) &&
+            !g_manuallyHidden.load() && !g_autoHiddenParked.load() &&
             now - lastTopmostCheck > 1.0) {
             EnsureTopmost(hwnd, &pillRect);
             lastTopmostCheck = now;
@@ -24660,8 +24764,6 @@ DWORD WINAPI RenderThreadProc(void*) {
             }
         }
 
-        const bool fullscreenSuppressed =
-            isFullscreen && !g_fullscreenOverrideVisible.load(std::memory_order_relaxed);
         if ((isHidden || fullscreenSuppressed) && !privacyActive && !pinned && !isHoverExpanded && !isTransientAlert) {
             primary.width = 0.0f;
             primary.height = 0.0f;
