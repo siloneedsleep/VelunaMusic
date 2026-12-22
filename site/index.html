@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#06070A">
+  <meta name="theme-color" content="#050507">
   <meta name="description" content="VelunaMusic — Trình phát YouTube Music lõi Rust siêu nhẹ cho Windows 11 với giao diện Fluent 2 Liquid Glass, đồng bộ trực tiếp HaloIsland và tự động cập nhật nền.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://veluna.siloneedsleep.xyz/">
@@ -106,7 +106,7 @@
           </span>
           <span class="spec-item">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-            <span>Rust + egui Native</span>
+            <span>Rust Core · Tauri v2</span>
           </span>
           <span class="spec-item">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>
@@ -147,15 +147,21 @@
           <div class="win-ambient" id="win-ambient" aria-hidden="true"></div>
 
           <div class="win-titlebar">
-            <div class="win-nav-btns" aria-hidden="true">
-              <span class="win-icon-btn"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg></span>
-              <span class="win-icon-btn"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></span>
+            <div class="win-left-cluster" aria-hidden="true">
+              <span class="win-brand-mini"><img src="/icon-512.png" width="20" height="20" alt=""><span>VelunaMusic</span></span>
+              <div class="win-nav-btns">
+                <span class="win-icon-btn"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg></span>
+                <span class="win-icon-btn"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></span>
+              </div>
             </div>
             <div class="win-search">
               <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
               <span data-i18n="mock_search">Tìm bài hát, album, nghệ sĩ...</span>
+              <kbd class="win-search-kbd mono" aria-hidden="true">Ctrl K</kbd>
             </div>
             <div class="win-right-cluster">
+              <span class="win-icon-btn" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="13" height="10" rx="2"/><rect x="14" y="10" width="7" height="9" rx="1.8"/></svg></span>
+              <span class="win-icon-btn is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 4v16M12 7v10M18 5v14"/></svg></span>
               <span class="win-avatar"><img src="/icon-512.png" width="20" height="20" alt=""></span>
               <div class="win-captions" aria-hidden="true">
                 <span class="cap-btn">─</span>
@@ -274,7 +280,7 @@
                 <span class="dock-time mono" id="dock-time">1:18 / 3:36</span>
                 <div class="dock-vol" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
-                  <span class="vol-bar"><i style="width:76%"></i></span>
+                  <span class="vol-bar"><i class="vol-fill"></i></span>
                 </div>
               </div>
             </div>
@@ -298,18 +304,18 @@
             </span>
             <span class="bento-tag mono">RUST NATIVE</span>
           </div>
-          <h3 data-i18n="f1_title">Lõi Rust siêu nhẹ, khởi động tức thì</h3>
-          <p data-i18n="f1_desc">Biên dịch thẳng ra mã máy x64 bằng Rust và egui thay vì nhúng trình duyệt Chromium. Tiêu thụ RAM cực thấp ngay cả khi phát nhạc hàng giờ liền.</p>
+          <h3 data-i18n="f1_title">Lõi Rust dùng chung, đóng gói Tauri v2</h3>
+          <p data-i18n="f1_desc">Lõi giải mã InnerTube, phân tích âm thanh và AutoMix viết bằng Rust dùng chung cho Windows (Tauri v2) và Android (Media3 + JNI), nhẹ hơn hẳn app nhúng nguyên nhân Chromium.</p>
           <div class="mini-metric-card">
             <div class="metric-row">
-              <span class="metric-label">VelunaMusic (Rust)</span>
-              <div class="metric-track"><div class="metric-fill fill-veluna" style="width:18%"></div></div>
-              <span class="metric-val mono">~45 MB</span>
+              <span class="metric-label">VelunaMusic (Rust + Tauri v2)</span>
+              <div class="metric-track"><div class="metric-fill fill-veluna"></div></div>
+              <span class="metric-val mono">Nhẹ · WebView2</span>
             </div>
             <div class="metric-row">
               <span class="metric-label" data-i18n="f1_compare">App Electron thông thường</span>
-              <div class="metric-track"><div class="metric-fill fill-muted" style="width:88%"></div></div>
-              <span class="metric-val mono">~420 MB</span>
+              <div class="metric-track"><div class="metric-fill fill-muted"></div></div>
+              <span class="metric-val mono">Nặng · Chromium</span>
             </div>
           </div>
         </article>
@@ -324,9 +330,9 @@
           <h3 data-i18n="f2_title">Liquid Glass &amp; DWM Mica</h3>
           <p data-i18n="f2_desc">Nền kính mờ Windows 11 nguyên bản, viền phản xạ 1px sắc nét, thanh phát nhạc nổi và ánh sáng nền tự hòa theo ảnh bìa.</p>
           <div class="mini-glass-layers" aria-hidden="true">
-            <span class="glass-layer l1">DWM Backdrop</span>
-            <span class="glass-layer l2">1px Specular Rim</span>
-            <span class="glass-layer l3">Album Wash</span>
+            <span class="glass-layer l1">Obsidian Backdrop · #050507</span>
+            <span class="glass-layer l2">1px Fresnel Specular Rim</span>
+            <span class="glass-layer l3">Dynamic Cover Ambient</span>
           </div>
         </article>
 
@@ -539,7 +545,7 @@
         </span>
         <div>
           <strong>VelunaMusic</strong>
-          <p data-i18n="footer_note">Trình phát nhạc mã nguồn mở độc lập cho Windows 11. Không trực thuộc Google hay YouTube.</p>
+          <p data-i18n="footer_note">Trình phát nhạc mã nguồn mở GPL-3.0 độc lập bởi @siloneedsleep. Chứng thư ký mã Windows miễn phí từ SignPath.io (SignPath Foundation). Không trực thuộc Google hay YouTube.</p>
         </div>
       </div>
 

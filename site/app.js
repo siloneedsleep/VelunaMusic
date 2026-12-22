@@ -30,9 +30,9 @@
       features_title: "Thiết kế riêng cho hệ sinh thái Windows 11",
       features_sub:
         "Mọi chi tiết từ lõi phát nhạc Rust, lớp kính DWM cho tới cầu nối HaloIsland đều được tối ưu để nhanh, mượt và tiết kiệm tài nguyên.",
-      f1_title: "Lõi Rust siêu nhẹ, khởi động tức thì",
+      f1_title: "Lõi Rust dùng chung, đóng gói Tauri v2",
       f1_desc:
-        "Biên dịch thẳng ra mã máy x64 bằng Rust và egui thay vì nhúng trình duyệt Chromium. Tiêu thụ RAM cực thấp ngay cả khi phát nhạc hàng giờ liền.",
+        "Lõi giải mã InnerTube, phân tích âm thanh và AutoMix viết bằng Rust dùng chung cho Windows (Tauri v2) và Android (Media3 + JNI), nhẹ hơn hẳn app nhúng nguyên nhân Chromium.",
       f1_compare: "App Electron thông thường",
       f2_title: "Liquid Glass & DWM Mica",
       f2_desc:
@@ -68,7 +68,7 @@
       asset_sha_desc: "Kiểm tra toàn vẹn tệp tải xuống",
       commits_title: "Tiến độ mới nhất trên nhánh main",
       commits_all: "Tất cả ↗",
-      footer_note: "Trình phát nhạc mã nguồn mở độc lập cho Windows 11. Không trực thuộc Google hay YouTube.",
+      footer_note: "Trình phát nhạc mã nguồn mở GPL-3.0 độc lập bởi @siloneedsleep. Chứng thư ký mã Windows miễn phí từ SignPath.io (SignPath Foundation). Không trực thuộc Google hay YouTube.",
       footer_privacy: "Quyền riêng tư",
       footer_terms: "Điều khoản",
     },
@@ -102,9 +102,9 @@
       features_title: "Built natively for Windows 11",
       features_sub:
         "From the native Rust audio engine and DWM glass backdrop to the zero-overhead HaloIsland bridge, every layer is tuned for speed and clarity.",
-      f1_title: "Native Rust core, instant startup",
+      f1_title: "Shared Rust core, Tauri v2 desktop",
       f1_desc:
-        "Compiled straight to x64 native code with Rust and egui instead of bundling Chromium. Keeps memory usage minimal even across long listening sessions.",
+        "InnerTube resolution, audio analysis, and AutoMix run in a shared Rust core across Windows (Tauri v2) and Android (Media3 + JNI) without bundling a full Chromium browser.",
       f1_compare: "Typical Electron app",
       f2_title: "Liquid Glass & DWM Mica",
       f2_desc:
@@ -140,7 +140,7 @@
       asset_sha_desc: "Verify download integrity",
       commits_title: "Recent commits on main",
       commits_all: "View all ↗",
-      footer_note: "Independent open-source music client for Windows 11. Not affiliated with Google or YouTube.",
+      footer_note: "Independent GPL-3.0 open-source music client by @siloneedsleep. Free Windows code signing provided by SignPath.io (SignPath Foundation). Not affiliated with Google or YouTube.",
       footer_privacy: "Privacy",
       footer_terms: "Terms",
     },

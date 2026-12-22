@@ -63,7 +63,12 @@ function renderRelease() {
       if (winMeta) winMeta.textContent = `Windows 11 x64 · ${sizeStr}`;
     }
 
-    if (shaAsset && shaLink) {
+    if (
+      shaAsset &&
+      shaLink &&
+      typeof shaAsset.browser_download_url === "string" &&
+      shaAsset.browser_download_url.startsWith(`https://github.com/${REPO}/releases/download/`)
+    ) {
       shaLink.href = shaAsset.browser_download_url;
     }
 
@@ -168,4 +173,4 @@ async function hydrateGitHub() {
   renderRelease();
 }
 
-hydrateGitHub();
+const __velunaReleaseReady = hydrateGitHub();

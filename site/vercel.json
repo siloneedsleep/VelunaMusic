@@ -90,14 +90,6 @@
   ],
   "rewrites": [
     {
-      "source": "/downloads/HaloIsland.wh.cpp",
-      "destination": "https://raw.githubusercontent.com/siloneedsleep/VelunaMusic/main/site/downloads/HaloIsland.wh.cpp"
-    },
-    {
-      "source": "/downloads/halo-island-en.wh.cpp",
-      "destination": "https://raw.githubusercontent.com/siloneedsleep/VelunaMusic/main/site/downloads/halo-island-en.wh.cpp"
-    },
-    {
       "destination": "/callback.html",
       "source": "/callback"
     },

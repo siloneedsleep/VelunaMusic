@@ -25,13 +25,14 @@
   </header>
   <main class="return-page glass-surface">
     <h1>Chính sách quyền riêng tư</h1>
-    <p>VelunaMusic là ứng dụng phát nhạc cục bộ chạy trực tiếp trên máy tính Windows của bạn, không thu thập dữ liệu đo từ xa (telemetry), không theo dõi thói quen nghe nhạc và không bán dữ liệu người dùng.</p>
-    <h2>1. Dữ liệu lưu trên máy</h2>
-    <p>Cài đặt giao diện, ảnh đại diện tùy chỉnh và bộ nhớ đệm phát nhạc được lưu cục bộ trong thư mục dữ liệu ứng dụng trên Windows. Bạn có thể xóa toàn bộ bất cứ lúc nào.</p>
-    <h2>2. Kết nối mạng</h2>
-    <p>Ứng dụng chỉ gửi yêu cầu trực tiếp tới YouTube Music để phát nhạc và tới GitHub API (<code>api.github.com</code>) khi kiểm tra bản cập nhật từ kho mã nguồn <code>siloneedsleep/VelunaMusic</code>.</p>
-    <h2>3. Giao tiếp HaloIsland</h2>
-    <p>Cầu nối đồng bộ với HaloIsland hoạt động hoàn toàn cục bộ trên Windows Named Pipe (<code>\\.\pipe\veluna_halo_v1</code>) và không gửi bất kỳ dữ liệu nào ra khỏi máy tính của bạn.</p>
+    <p>VelunaMusic là ứng dụng phát nhạc đa nền tảng (Windows và Android) không thu thập dữ liệu đo từ xa (telemetry), không theo dõi thói quen nghe nhạc và không bán dữ liệu người dùng.</p>
+    <h2>1. Tách biệt danh tính và lưu trữ khóa cục bộ</h2>
+    <p>Token đăng nhập dịch vụ, cookie và khóa API cá nhân chỉ lưu cục bộ trong <strong>Windows Credential Manager</strong> trên máy tính và <strong>Android Keystore</strong> trên điện thoại, tuyệt đối không tải lên máy chủ tài khoản. Các tệp nhạc cục bộ và tệp truyền qua LAN được kiểm tra toàn vẹn bằng mã băm <strong>SHA-256</strong>.</p>
+    <h2>2. Tài khoản và liên kết dịch vụ</h2>
+    <p>Khi người dùng chủ động đăng nhập tài khoản VelunaMusic (Supabase), ứng dụng chỉ đồng bộ danh sách thiết bị, thư viện, hàng chờ và giao diện. Liên kết Spotify sử dụng luồng PKCE ngắn hạn thông qua Edge Function <code>spotify-link</code> để xác minh hồ sơ mà không lưu mật khẩu dịch vụ.</p>
+    <h2>3. Ký mã và liên hệ</h2>
+    <p>Chứng thư ký mã nguồn mở miễn phí trên Windows được cung cấp bởi <a href="https://signpath.io" target="_blank" rel="noopener">SignPath.io</a> với chứng chỉ từ <a href="https://signpath.org" target="_blank" rel="noopener">SignPath Foundation</a>. Mọi câu hỏi về quyền riêng tư vui lòng gửi về <a href="mailto:truongthinhdo61@gmail.com">truongthinhdo61@gmail.com</a>.</p>
+    <p><a href="/privacy">Quyền riêng tư</a> · <a href="/terms">Điều khoản sử dụng</a></p>
   </main>
 </body>
 </html>

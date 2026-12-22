@@ -1,23 +1,30 @@
 .hub-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 18px;
 }
 
 .hub-card {
   border-radius: var(--radius-lg);
-  padding: 24px;
+  padding: 26px;
   display: flex;
   flex-direction: column;
+  transition: border-color 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
+}
+
+.hub-card:hover {
+  border-color: var(--border-hover);
+  transform: translateY(-2px);
 }
 
 .hub-title {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   margin: 0;
-  font-size: 1.2rem;
+  font-size: 1.22rem;
   font-weight: 700;
+  letter-spacing: -0.025em;
 }
 
 .hub-title svg {
@@ -26,32 +33,33 @@
 }
 
 .hub-steps {
-  margin: 16px 0 0;
-  padding: 14px 16px 14px 32px;
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  margin: 18px 0 0;
+  padding: 14px 4px 2px 22px;
+  border-top: 1px solid var(--border);
   color: var(--text-muted);
-  font-size: 0.8rem;
-  line-height: 1.55;
+  font-size: 0.81rem;
+  line-height: 1.58;
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
+.hub-steps li::marker {
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .hub-note {
-  margin-top: 16px;
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  margin-top: 18px;
+  padding: 14px 2px 0;
+  border-top: 1px solid var(--border);
   color: var(--text-muted);
-  font-size: 0.8rem;
-  line-height: 1.5;
+  font-size: 0.81rem;
+  line-height: 1.55;
 }
 
 .hub-commits {
-  margin-top: 16px;
+  margin-top: 18px;
 }
 
 @media (max-width: 960px) {
