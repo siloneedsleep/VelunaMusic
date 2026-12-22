@@ -15,6 +15,11 @@
       "source": "/downloads/VelunaMusic-PC.exe",
       "destination": "https://github.com/siloneedsleep/VelunaMusic/releases/latest/download/VelunaMusic-Windows-x64.exe",
       "permanent": false
+    },
+    {
+      "source": "/downloads/VelunaMusic-Lite-PC.exe",
+      "destination": "https://github.com/siloneedsleep/VelunaMusic/releases/latest/download/VelunaMusic-Lite-Windows-x64.exe",
+      "permanent": false
     }
   ],
   "headers": [

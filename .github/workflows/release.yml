@@ -23,19 +23,38 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Build Windows release binary
-        run: cargo build --release --locked --features custom-protocol -p velunamusic
-      - name: Package Windows artifact and SHA-256
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: apps/full/frontend/package-lock.json
+      - name: Build Full Edition frontend
+        run: |
+          npm --prefix apps/full/frontend ci
+          npm --prefix apps/full/frontend run build
+      - name: Build Windows Full & Lite release binaries
+        run: |
+          cargo build --release --locked --features custom-protocol -p velunamusic
+          cargo build --release --locked -p velunamusic-lite
+      - name: Package Windows artifacts and SHA-256
         shell: pwsh
         run: |
           $tag = $env:RELEASE_TAG
-          $versioned = "VelunaMusic-$tag-windows-x64.exe"
-          $canonical = "VelunaMusic-Windows-x64.exe"
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item "target/release/velunamusic.exe" "dist/$versioned"
-          Copy-Item "target/release/velunamusic.exe" "dist/$canonical"
-          $hash = (Get-FileHash "dist/$versioned" -Algorithm SHA256).Hash.ToLowerInvariant()
-          Set-Content -NoNewline -Path "dist/$versioned.sha256" -Value "$hash  $versioned`n"
+
+          $fullVersioned = "VelunaMusic-$tag-windows-x64.exe"
+          $fullCanonical = "VelunaMusic-Windows-x64.exe"
+          Copy-Item "target/release/velunamusic.exe" "dist/$fullVersioned"
+          Copy-Item "target/release/velunamusic.exe" "dist/$fullCanonical"
+          $fullHash = (Get-FileHash "dist/$fullVersioned" -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -NoNewline -Path "dist/$fullVersioned.sha256" -Value "$fullHash  $fullVersioned`n"
+
+          $liteVersioned = "VelunaMusic-Lite-$tag-windows-x64.exe"
+          $liteCanonical = "VelunaMusic-Lite-Windows-x64.exe"
+          Copy-Item "target/release/velunamusic-lite.exe" "dist/$liteVersioned"
+          Copy-Item "target/release/velunamusic-lite.exe" "dist/$liteCanonical"
+          $liteHash = (Get-FileHash "dist/$liteVersioned" -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -NoNewline -Path "dist/$liteVersioned.sha256" -Value "$liteHash  $liteVersioned`n"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-release
