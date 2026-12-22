@@ -1,6 +1,6 @@
 // ==WindhawkMod==
 // @id              halo-island
-// @name            HaloIsland
+// @name            HaloIsland (English)
 // @description     A GPU Liquid Glass Dynamic Island for Windows 11 with modular dashboards, VelunaMusic companion bridge, and taskbar dock.
 // @version         1.0.0
 // @author          Silo
@@ -30,7 +30,7 @@
 - **Kinetic Motion Physics**: G2 continuous superellipse corners, velocity-coupled elastic spring deformation, a triple-helix **Comet** timeline scrubber, and angular-momentum vinyl artwork (`DiscMotion`).
 - **15+ Modular Dashboards**: SMTC multi-source media switcher, 24-band WASAPI FFT visualizers (`Bars`, `Orb`, `Plasma`, `Led`), synced karaoke lyrics with disk caching and Bluetooth latency profiles, monthly calendar, `wttr.in` weather, hardware monitor (CPU, GPU, RAM, Disk, Network) + compact performance HUD, drag-and-drop File Tray shelf, Quick Lookup, Pomodoro focus timer, toast notifications, clipboard previews, Bluetooth battery alerts, volume/brightness/battery/Caps Lock HUDs, Do Not Disturb, and mic/camera privacy dots.
 - **Native VelunaMusic Companion Bridge**: Connects lazily over `\\.\pipe\veluna_halo_v1` (verified via SQOS, same-session/same-user SID, and `VelunaMusic.exe` server identity) when [VelunaMusic](https://github.com/siloneedsleep/VelunaMusic) is running—unlocking zero-network synced karaoke lyrics, **Like**, **Shuffle**, **Repeat**, and **Up Next** queue controls on the island, album-accent & avatar sync, and **Minimize-to-Island** handoff. Sleeps at 0% CPU and falls back seamlessly to Windows SMTC + LRCLIB when VelunaMusic is closed.
-- **Bilingual Interface (`English` & `Tiếng Việt`)**: Automatically follows your Windows UI language or switches explicitly via `Modules -> Interface language`.
+- **English Edition**: Clean English interface and metadata (switchable via `Modules -> Interface language`).
 
 ## Quick Interactions
 - **Hover / Click**: Expand the active dashboard (media, clock, calendar, weather, hardware monitor, file tray, or lyrics).
@@ -257,13 +257,13 @@ HaloIsland builds upon open-source concepts and MIT-licensed Windhawk mod founda
     - "120": 120 FPS
     - "144": 144 FPS
 - Modules:
-  - Language: auto
+  - Language: en
     $name: Interface language
     $description: Display language for HUD labels and context menus.
     $options:
     - auto: Automatic (follow Windows)
     - en: English
-    - vi: Vietnamese (Tiếng Việt)
+    - vi: Vietnamese
   - VelunaIntegration: true
     $name: VelunaMusic ecosystem bridge
     $description: Connect lazily to VelunaMusic via local Named Pipe for zero-latency synced lyrics, Like/Shuffle/Repeat controls, Up Next queue, custom avatar sync, and Minimize-to-Island handoff. Falls back to SMTC when closed.
@@ -1884,108 +1884,7 @@ std::wstring FormatIslandDate(const SYSTEMTIME& local, const std::wstring& custo
 
 const wchar_t* Loc(const wchar_t* key) {
     if (!key) return L"";
-    if (!IsVietnameseUi()) return key;
-    struct Row { const wchar_t* en; const wchar_t* vi; };
-    static constexpr Row kVi[] = {
-        {L"Media", L"Nhạc"},
-        {L"Calendar", L"Lịch"},
-        {L"Weather", L"Thời tiết"},
-        {L"Hardware Monitor", L"Giám sát phần cứng"},
-        {L"File Tray", L"Khay tệp"},
-        {L"Bluetooth", L"Bluetooth"},
-        {L"Copied", L"Đã sao chép"},
-        {L"Volume", L"Âm lượng"},
-        {L"Brightness", L"Độ sáng"},
-        {L"Muted", L"Đã tắt tiếng"},
-        {L"Low Battery", L"Pin yếu"},
-        {L"Charging", L"Đang sạc"},
-        {L"Connected", L"Đã kết nối"},
-        {L"Disconnected", L"Đã ngắt kết nối"},
-        {L"Do Not Disturb", L"Không làm phiền"},
-        {L"On", L"Bật"},
-        {L"Off", L"Tắt"},
-        {L"Caps Lock", L"Caps Lock"},
-        {L"Num Lock", L"Num Lock"},
-        {L"Clipboard", L"Bộ nhớ tạm"},
-        {L"Lyrics", L"Lời bài hát"},
-        {L"Fetching lyrics...", L"Đang tải lời bài hát..."},
-        {L"No lyrics found", L"Không tìm thấy lời"},
-        {L"No lyrics found for this track.", L"Không tìm thấy lời cho bài hát này."},
-        {L"No synced lyrics", L"Chưa có lời đồng bộ"},
-        {L"Drag files here", L"Kéo thả tệp vào đây"},
-        {L"Feels Like", L"Cảm giác như"},
-        {L"Humidity", L"Độ ẩm"},
-        {L"Wind", L"Gió"},
-        {L"Loading...", L"Đang tải..."},
-        {L"Locating...", L"Đang định vị..."},
-        {L"Auto", L"Tự động"},
-        {L"Media source", L"Nguồn phát"},
-        {L"Unknown", L"Không rõ"},
-        {L"Clear", L"Xóa"},
-        {L"Recent", L"Gần đây"},
-        {L"Look up", L"Tra cứu"},
-        {L"Looking up...", L"Đang tra cứu..."},
-        {L"No result found", L"Không tìm thấy kết quả"},
-        {L"Search a word or phrase", L"Tìm từ hoặc cụm từ"},
-        {L"Type a word or phrase, then press Enter", L"Nhập từ hoặc cụm từ rồi nhấn Enter"},
-        {L"Playing from %s", L"Đang phát từ %s"},
-        {L"Paused on %s", L"Đã tạm dừng tại %s"},
-        {L"Show Island", L"Hiện đảo nổi"},
-        {L"Hide Island", L"Ẩn đảo nổi"},
-        {L"Dismiss", L"Đóng"},
-        {L"Focus Timer", L"Đồng hồ tập trung"},
-        {L"Break Timer", L"Nghỉ giải lao"},
-        {L"Start 25 min Focus", L"Bắt đầu tập trung 25 phút"},
-        {L"Start 50 min Focus", L"Bắt đầu tập trung 50 phút"},
-        {L"Start 5 min Break", L"Bắt đầu nghỉ 5 phút"},
-        {L"Pause Timer", L"Tạm dừng đồng hồ"},
-        {L"Resume Timer", L"Tiếp tục đồng hồ"},
-        {L"Stop Timer", L"Dừng đồng hồ"},
-        {L"Paste from clipboard", L"Dán từ bộ nhớ tạm"},
-        {L"Clear tray", L"Xóa khay tệp"},
-        {L"Pin expanded", L"Ghim mở rộng"},
-        {L"Hide game overlay", L"Ẩn lớp phủ hiệu năng"},
-        {L"Show game overlay", L"Hiện lớp phủ hiệu năng"},
-        {L"G2 Pill", L"Viên thuốc G2"},
-        {L"Windows 11 Flyout", L"Bảng nổi Windows 11"},
-        {L"Top Notch", L"Tai thỏ cạnh trên"},
-        {L"Top Notch (unavailable at bottom)", L"Tai thỏ cạnh trên (không khả dụng ở đáy)"},
-        {L"Shape style", L"Kiểu hình dạng"},
-        {L"Expand on click", L"Mở rộng khi bấm"},
-        {L"Expand on hover", L"Mở rộng khi rê chuột"},
-        {L"Show lyrics on collapsed island", L"Hiện lời bài hát khi thu gọn"},
-        {L"Pin lyrics as first tab", L"Ghim lời bài hát làm thẻ đầu"},
-        {L"Show lyrics in media tab", L"Hiện nút lời trong thẻ nhạc"},
-        {L"Clear lyrics cache", L"Xóa bộ đệm lời bài hát"},
-        {L"Lyrics sync", L"Đồng bộ lời bài hát"},
-        {L"Speakers", L"Loa"},
-        {L"Earlier +10 ms", L"Sớm hơn +10 ms"},
-        {L"Earlier +50 ms", L"Sớm hơn +50 ms"},
-        {L"Earlier +250 ms", L"Sớm hơn +250 ms"},
-        {L"Later -10 ms", L"Trễ hơn -10 ms"},
-        {L"Later -50 ms", L"Trễ hơn -50 ms"},
-        {L"Later -250 ms", L"Trễ hơn -250 ms"},
-        {L"Reset this profile", L"Đặt lại cấu hình này"},
-        {L"100% (opaque)", L"100% (đục hoàn toàn)"},
-        {L"Theme default", L"Mặc định chủ đề"},
-        {L"Transparency", L"Độ trong suốt"},
-        {L"Custom Colors", L"Màu tùy chỉnh"},
-        {L"Theme", L"Giao diện"},
-        {L"Open Windhawk settings", L"Mở cài đặt Windhawk"},
-        {L"Obsidian (default)", L"Đá núi lửa (mặc định)"},
-        {L"Graphite", L"Than chì"},
-        {L"Slate", L"Đá phiến"},
-        {L"Nord", L"Bắc Âu (Nord)"},
-        {L"Evergreen", L"Xanh thường xuân"},
-        {L"Espresso", L"Cà phê espresso"},
-        {L"Plum", L"Mận tím"},
-        {L"Porcelain (light)", L"Sứ (sáng)"},
-        {L"Up Next", L"Tiếp theo"},
-        {L"Queue empty", L"Danh sách phát trống"},
-    };
-    for (const Row& r : kVi) {
-        if (wcscmp(key, r.en) == 0) return r.vi;
-    }
+    (void)IsVietnameseUi();
     return key;
 }
 

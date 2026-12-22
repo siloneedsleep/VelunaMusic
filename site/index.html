@@ -477,22 +477,51 @@
           </div>
 
           <p class="release-desc" data-i18n="release_card_desc">
-            Gói chạy trực tiếp cho Windows 11 x64 kèm mod Windhawk HaloIsland và mã kiểm tra SHA-256 trên GitHub Releases.
+            Hai phiên bản Windows 11 x64 dùng chung lõi Rust: Full Edition (Tauri v2 Liquid Glass + Smart Tray) và Lite Edition (Native Rust ~20 MB RAM), kèm mod HaloIsland và SHA-256.
           </p>
+
+          <div class="edition-compare">
+            <div class="edition-pill">
+              <span class="edition-badge mono">FULL · TAURI V2</span>
+              <strong data-i18n="edition_full_title">VelunaMusic Full</strong>
+              <span data-i18n="edition_full_desc">Mica kính mờ, Karaoke chữ động, EQ 10 băng tần, Smart Tray (~20 MB nền)</span>
+            </div>
+            <div class="edition-pill">
+              <span class="edition-badge edition-badge-lite mono">LITE · NATIVE RUST</span>
+              <strong data-i18n="edition_lite_title">VelunaMusic Lite</strong>
+              <span data-i18n="edition_lite_desc">Siêu nhẹ ~20 MB RAM, không WebView2, đủ YouTube Music &amp; HaloIsland IPC</span>
+            </div>
+          </div>
 
           <div class="asset-list" id="asset-list">
             <a id="asset-win-link" class="asset-row" href="/downloads/VelunaMusic-PC.exe">
               <div class="asset-info">
-                <strong id="asset-win-name">VelunaMusic PC (.exe)</strong>
-                <span class="mono" id="asset-win-meta">Windows 11 x64 · Native Rust</span>
+                <strong id="asset-win-name">VelunaMusic Full PC (.exe)</strong>
+                <span class="mono" id="asset-win-meta">Windows 11 x64 · Tauri v2 · Liquid Glass</span>
+              </div>
+              <span class="asset-dl-badge" data-i18n="asset_download">Tải về</span>
+            </a>
+
+            <a id="asset-win-lite-link" class="asset-row" href="/downloads/VelunaMusic-Lite-PC.exe">
+              <div class="asset-info">
+                <strong id="asset-win-lite-name">VelunaMusic Lite PC (.exe)</strong>
+                <span class="mono" id="asset-win-lite-meta">Windows 11 x64 · Native Rust · ~20 MB RAM</span>
               </div>
               <span class="asset-dl-badge" data-i18n="asset_download">Tải về</span>
             </a>
 
             <a id="asset-halo-pc-link" class="asset-row" href="/downloads/HaloIsland.wh.cpp" download="HaloIsland.wh.cpp">
               <div class="asset-info">
-                <strong>HaloIsland PC (.wh.cpp)</strong>
-                <span class="mono" id="asset-halo-pc-meta">Windhawk Mod · 1.0 MB · VI / EN</span>
+                <strong>HaloIsland PC — Tiếng Việt (.wh.cpp)</strong>
+                <span class="mono" id="asset-halo-pc-meta">Windhawk Mod · 1.0 MB · Tiếng Việt</span>
+              </div>
+              <span class="asset-dl-badge" data-i18n="asset_download">Tải về</span>
+            </a>
+
+            <a id="asset-halo-pc-en-link" class="asset-row" href="/downloads/halo-island-en.wh.cpp" download="halo-island-en.wh.cpp">
+              <div class="asset-info">
+                <strong>HaloIsland PC — English (.wh.cpp)</strong>
+                <span class="mono" id="asset-halo-pc-en-meta">Windhawk Mod · 1.0 MB · English</span>
               </div>
               <span class="asset-dl-badge" data-i18n="asset_download">Tải về</span>
             </a>

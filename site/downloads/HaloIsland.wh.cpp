@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              halo-island
-// @name            HaloIsland
-// @description     A GPU Liquid Glass Dynamic Island for Windows 11 with modular dashboards, VelunaMusic companion bridge, and taskbar dock.
+// @name            HaloIsland (Tiếng Việt)
+// @description     Đảo nổi Dynamic Island kính lỏng GPU cho Windows 11 với các bảng điều khiển dạng mô-đun, cầu nối VelunaMusic và neo thanh tác vụ.
 // @version         1.0.0
 // @author          Silo
 // @github          https://github.com/siloneedsleep
@@ -12,53 +12,46 @@
 
 // ==WindhawkModReadme==
 /*
-# HaloIsland
+# HaloIsland (Tiếng Việt)
 
-**HaloIsland** brings a GPU-accelerated **Liquid Glass Dynamic Island** to Windows 11, combining real-time `Windows.Graphics.Capture` chromatic refraction, **live Adaptive Glass Contrast**, G2 continuous superellipse geometry, 15+ modular desktop dashboards, taskbar docking, and a native **VelunaMusic** companion bridge inside an isolated Windhawk tool process.
+**HaloIsland** mang **Dynamic Island kính lỏng tăng tốc GPU** lên Windows 11, kết hợp khúc xạ màu thời gian thực bằng `Windows.Graphics.Capture`, **độ tương phản kính thích ứng trực tiếp**, đường cong siêu elip G2, hơn 15 bảng điều khiển dạng mô-đun, neo thanh tác vụ và cầu nối **VelunaMusic** gốc trong một tiến trình công cụ Windhawk cô lập.
 
-## Why HaloIsland Stands Out
-| Capability | HaloIsland | Typical Desktop Island Mods |
+## Điểm nổi bật của HaloIsland
+| Tính năng | HaloIsland | Các mod Dynamic Island thông thường |
 | --- | --- | --- |
-| **Process Safety** | Runs isolated in a dedicated `windhawk.exe` tool-mod process (zero `explorer.exe` injection) | Often injects into `explorer.exe` or hooks shell XAML |
-| **Backdrop Optics** | Live WGC 16-bit float Gaussian blur + 3-channel RGB edge refraction + pointer-reactive speculars | Static flat fill or single-pass DWM blur |
-| **Adaptive Legibility** | Zero-stall async GPU luminance sensing adjusts glass scrim, WCAG accent contrast, and dual-layer Fresnel rims (or switches smoothly between Dark & Light Glass) | Fixed dark/light theme that washes out over bright/dark windows |
-| **Motion Physics** | G2 superellipse corners, velocity-coupled elastic spring morphing, triple-helix Comet scrubber, `DiscMotion` vinyl spin | Linear/ease transitions and static progress bars |
-| **Companion IPC** | Lazy local Named Pipe bridge (`\\.\pipe\veluna_halo_v1`) with 0% idle CPU & automatic SMTC fallback | SMTC-only media controls |
+| **An toàn tiến trình** | Chạy cô lập trong tiến trình tool-mod riêng của `windhawk.exe` (không tiêm vào `explorer.exe`) | Thường tiêm vào `explorer.exe` hoặc hook shell XAML |
+| **Quang học kính nền** | Làm mờ Gaussian 16-bit float WGC trực tiếp + khúc xạ viền RGB 3 kênh + phản sáng theo con trỏ | Nền màu phẳng hoặc blur DWM một lớp |
+| **Độ rõ nét thích ứng** | Đo độ sáng nền GPU bất đồng bộ không gây khựng, tự cân chỉnh scrim, tương phản WCAG và viền Fresnel (hoặc tự chuyển Kính sáng/tối) | Giao diện sáng/tối cố định, dễ mờ khi đổi cửa sổ |
+| **Vật lý chuyển động** | Góc siêu elip G2, biến hình lò xo đàn hồi theo vận tốc, thanh tua Comet 3 dải xoắn, đĩa vinyl `DiscMotion` | Chuyển động tuyến tính và thanh tiến trình tĩnh |
+| **IPC đồng hành** | Cầu nối Named Pipe cục bộ (`\\.\pipe\veluna_halo_v1`) tốn 0% CPU khi rảnh & tự lùi về SMTC | Chỉ điều khiển media qua SMTC |
 
-## Core Features
-- **Real GPU Liquid Glass & Adaptive Contrast**: Captures the live desktop behind the pill via `Windows.Graphics.Capture`, applies 16-bit float Gaussian blur, aligned 3-channel RGB chromatic edge refraction, dithered anti-banding, and dual-layer Fresnel specular rims. An 8-point double-buffered non-blocking GPU luminance probe (`D3D11_MAP_FLAG_DO_NOT_WAIT`) samples the live backdrop behind the pill to keep typography, icons, accents (WCAG >= 3.0), and capsule rims sharp over any window—choose **Smart scrim & rim** (default) or **Dynamic light/dark glass** auto-polarity in *Themes*.
-- **Kinetic Motion Physics**: G2 continuous superellipse corners, velocity-coupled elastic spring deformation, a triple-helix **Comet** timeline scrubber, and angular-momentum vinyl artwork (`DiscMotion`).
-- **15+ Modular Dashboards**: SMTC multi-source media switcher, 24-band WASAPI FFT visualizers (`Bars`, `Orb`, `Plasma`, `Led`), synced karaoke lyrics with disk caching and Bluetooth latency profiles, monthly calendar, `wttr.in` weather, hardware monitor (CPU, GPU, RAM, Disk, Network) + compact performance HUD, drag-and-drop File Tray shelf, Quick Lookup, Pomodoro focus timer, toast notifications, clipboard previews, Bluetooth battery alerts, volume/brightness/battery/Caps Lock HUDs, Do Not Disturb, and mic/camera privacy dots.
-- **Native VelunaMusic Companion Bridge**: Connects lazily over `\\.\pipe\veluna_halo_v1` (verified via SQOS, same-session/same-user SID, and `VelunaMusic.exe` server identity) when [VelunaMusic](https://github.com/siloneedsleep/VelunaMusic) is running—unlocking zero-network synced karaoke lyrics, **Like**, **Shuffle**, **Repeat**, and **Up Next** queue controls on the island, album-accent & avatar sync, and **Minimize-to-Island** handoff. Sleeps at 0% CPU and falls back seamlessly to Windows SMTC + LRCLIB when VelunaMusic is closed.
-- **Bilingual Interface (`English` & `Tiếng Việt`)**: Automatically follows your Windows UI language or switches explicitly via `Modules -> Interface language`.
+## Tính năng chính
+- **Kính lỏng GPU thật & Tương phản thích ứng**: Chụp nền trực tiếp sau viên thuốc qua `Windows.Graphics.Capture`, áp dụng làm mờ Gaussian 16-bit float, khúc xạ viền RGB 3 kênh, khử sọc màu và viền phản sáng Fresnel hai lớp.
+- **Vật lý chuyển động mượt mà**: Bo góc siêu elip G2, biến hình lò xo theo vận tốc, thanh tua **Comet** và ảnh bìa đĩa vinyl xoay quán tính (`DiscMotion`).
+- **15+ bảng điều khiển mô-đun**: Trình điều khiển nhạc SMTC đa nguồn, phổ âm thanh WASAPI FFT 24 dải (`Bars`, `Orb`, `Plasma`, `Led`), lời bài hát karaoke đồng bộ kèm bộ đệm đĩa và bù trễ Bluetooth, lịch tháng, thời tiết `wttr.in`, giám sát phần cứng (CPU, GPU, RAM, Ổ đĩa, Mạng) + HUD hiệu năng gọn, Khay tệp kéo-thả, Tra cứu nhanh, đồng hồ tập trung Pomodoro, thông báo toast, xem trước clipboard, cảnh báo pin Bluetooth, HUD âm lượng/độ sáng/pin/Caps Lock, Không làm phiền và chấm riêng tư micro/camera.
+- **Cầu nối VelunaMusic gốc**: Tự kết nối qua `\\.\pipe\veluna_halo_v1` khi [VelunaMusic](https://github.com/siloneedsleep/VelunaMusic) đang chạy — mở khóa lời karaoke không tốn mạng, nút **Thích**, **Trộn bài**, **Lặp lại**, danh sách **Tiếp theo**, đồng bộ màu chủ đạo/ảnh đại diện và **Thu nhỏ vào đảo nổi**. Tự động lùi về Windows SMTC + LRCLIB khi đóng VelunaMusic.
+- **Phiên bản Tiếng Việt**: Giao diện và mô tả cài đặt hoàn toàn bằng tiếng Việt (vẫn có thể đổi sang tiếng Anh tại `Mô-đun -> Ngôn ngữ giao diện`).
 
-## Quick Interactions
-- **Hover / Click**: Expand the active dashboard (media, clock, calendar, weather, hardware monitor, file tray, or lyrics).
-- **Mouse Wheel / Swipe**: Switch smoothly between expanded dashboard tabs.
-- **Double-Click**: Pin or unpin the expanded island.
-- **Right-Click**: Quick access to themes, opacity, shape style, timers, lyrics sync offsets, and Windhawk settings.
-- **Middle-Click**: Toggle system audio mute.
-- **Hold `Ctrl` + Hover**: Make the island ghost-translucent and click-through to interact with titlebars or buttons behind it.
-- **Drag & Drop Files**: Drop files or snippets onto the island to stage them in the **File Tray** and drag them back out into any app.
-- **Default Hotkeys**: `Ctrl + Alt + D` (show/hide island) · `Ctrl + Alt + Space` (Quick Lookup).
+## Tương tác nhanh
+- **Rê chuột / Bấm**: Mở rộng bảng điều khiển đang chọn (nhạc, đồng hồ, lịch, thời tiết, giám sát phần cứng, khay tệp hoặc lời bài hát).
+- **Cuộn chuột / Vuốt**: Chuyển mượt giữa các thẻ bảng điều khiển.
+- **Bấm đúp**: Ghim hoặc bỏ ghim đảo nổi đang mở rộng.
+- **Chuột phải**: Mở nhanh menu chủ đề, độ trong suốt, kiểu hình dạng, hẹn giờ, bù trễ lời bài hát và cài đặt Windhawk.
+- **Bấm chuột giữa**: Bật/tắt tiếng hệ thống.
+- **Giữ `Ctrl` + Rê chuột**: Xuyên chuột tạm thời để bấm thanh tiêu đề hoặc nút phía sau đảo nổi.
+- **Kéo & thả tệp**: Thả tệp trực tiếp vào đảo nổi để giữ tạm trong **Khay tệp** và kéo sang ứng dụng khác.
+- **Phím tắt mặc định**: `Ctrl + Alt + D` (hiện/ẩn đảo nổi) · `Ctrl + Alt + Space` (Tra cứu nhanh).
 
-## Network & Privacy Disclosure
-HaloIsland contacts external services only for optional online features, each of which can be disabled in Settings:
-- **Weather (`https://wttr.in`)**: Sends `GET /?format=j1` (or `/<city>?format=j1`) 3 seconds after startup and every 15 minutes thereafter. When `Modules.WeatherCity` is empty, `wttr.in` infers approximate city from your IP address. Disable via **Modules -> Weather**.
-- **Synced Lyrics (`https://lrclib.net`)**: Sends the active track title and artist to `/api/get` and `/api/search` when a track changes and is not already cached locally (skipped whenever VelunaMusic provides lyrics over local IPC). Disable via **Modules -> Synced lyrics**.
-- **Quick Lookup (`https://api.dictionaryapi.dev`, `https://en.wikipedia.org`, `https://en.wiktionary.org`)**: Sends only the word/phrase you explicitly type or select when pressing the Quick Lookup hotkey (`Ctrl+Alt+Space`). Disable via **Modules -> Quick Lookup**.
+## Công bố mạng & quyền riêng tư
+HaloIsland chỉ kết nối ra ngoài cho các tính năng trực tuyến tùy chọn (đều có thể tắt trong Cài đặt):
+- **Thời tiết (`https://wttr.in`)**: Gửi `GET /?format=j1` (hoặc `/<thành-phố>?format=j1`). Tắt tại **Mô-đun -> Thời tiết**.
+- **Lời bài hát đồng bộ (`https://lrclib.net`)**: Tìm lời bài hát khi đổi bài và chưa có trong bộ đệm (bỏ qua khi VelunaMusic gửi lời qua IPC cục bộ). Tắt tại **Mô-đun -> Lời bài hát đồng bộ**.
+- **Tra cứu nhanh (`https://api.dictionaryapi.dev`, `https://en.wikipedia.org`, `https://en.wiktionary.org`)**: Chỉ gửi từ/cụm từ bạn chủ động nhập khi nhấn `Ctrl+Alt+Space`. Tắt tại **Mô-đun -> Tra cứu nhanh**.
 
-## Permissions & Notes
-- **Screen Capture Exclusion**: While GPU Liquid Glass is enabled, the HUD window sets `WDA_EXCLUDEFROMCAPTURE` so `Windows.Graphics.Capture` does not capture the island itself in a feedback loop. As a result, the island is hidden from screenshots and screen recordings (disable **Themes -> Liquid Glass optics** temporarily when recording demos).
-- **Transparency Effects**: Keep Windows *Settings -> Personalization -> Colors -> Transparency effects* enabled for DWM Acrylic fallback and glass depth.
-- **Toast Notifications**: To mirror Windows toast notifications on the island, enable *Settings -> Privacy & security -> Notifications -> Notification access* if prompted by Windows.
-- **Click-Through Safety**: The HUD window toggles `WS_EX_TRANSPARENT` dynamically outside the visible pill bounds and supports `Ctrl` hover click-through so underlying titlebars and close (`X`) buttons remain accessible at all times.
-- **Zero Explorer Injection**: HaloIsland never injects into `explorer.exe`. If you also want window minimize/restore/close animations, install `windows-animations` separately with zero conflicts.
-
-## Credits & Acknowledgments
-HaloIsland builds upon open-source concepts and MIT-licensed Windhawk mod foundations from:
-- **Himanshu (`devcode90`)** — modular Dynamic Island state architecture, SMTC/LRCLIB/WASAPI workers, and desktop utility modules (*Dynamic Island for Windows*).
-- **usho** — DirectComposition / WGC Liquid Glass refraction shaders, G2 superellipse corner math, Comet scrubber dynamics, and `DiscMotion` physics (*Island Media Controls*).
+## Ghi chú & quyền hệ thống
+- **Loại trừ khỏi quay màn hình**: Khi bật Kính lỏng GPU, cửa sổ đặt `WDA_EXCLUDEFROMCAPTURE` để tránh vòng lặp chụp chính nó. Tạm tắt **Giao diện -> Quang học kính lỏng** nếu muốn quay màn hình có đảo nổi.
+- **Hiệu ứng trong suốt**: Bật *Cài đặt Windows -> Cá nhân hóa -> Màu sắc -> Hiệu ứng trong suốt* để lớp nền Acrylic dự phòng đẹp nhất.
+- **An toàn xuyên chuột**: Cửa sổ tự bật `WS_EX_TRANSPARENT` ngoài đúng vùng hiển thị của viên thuốc để không chặn thao tác bấm hoặc kéo-thả biểu tượng ngoài Desktop.
 */
 // ==/WindhawkModReadme==
 
@@ -66,390 +59,390 @@ HaloIsland builds upon open-source concepts and MIT-licensed Windhawk mod founda
 /*
 - Appearance:
   - Position: top-center
-    $name: Island position
-    $description: Screen edge or taskbar anchor position for the island.
+    $name: Vị trí đảo nổi
+    $description: Cạnh màn hình hoặc vị trí neo thanh tác vụ cho đảo nổi.
     $options:
-    - top-center: Top center
-    - top-left: Top left
-    - top-right: Top right
-    - bottom-center: Bottom center
-    - bottom-left: Bottom left
-    - bottom-right: Bottom right
-    - taskbar-dock: Docked to taskbar
+    - top-center: Giữa trên
+    - top-left: Trái trên
+    - top-right: Phải trên
+    - bottom-center: Giữa dưới
+    - bottom-left: Trái dưới
+    - bottom-right: Phải dưới
+    - taskbar-dock: Neo vào thanh tác vụ
   - SizeScale: "1.0"
-    $name: Island scale
-    $description: Overall size multiplier for the island.
+    $name: Tỉ lệ kích thước
+    $description: Hệ số phóng to/thu nhỏ tổng thể cho đảo nổi.
     $options:
     - "0.75": 75%
     - "0.85": 85%
-    - "1.0": 100% (default)
+    - "1.0": 100% (mặc định)
     - "1.15": 115%
     - "1.3": 130%
     - "1.5": 150%
   - TargetMonitor: primary
-    $name: Target monitor
-    $description: Choose which display hosts HaloIsland.
+    $name: Màn hình hiển thị
+    $description: Chọn màn hình đặt HaloIsland.
     $options:
-    - primary: Primary monitor
-    - follow: Follow cursor
-    - "1": Monitor 1
-    - "2": Monitor 2
-    - "3": Monitor 3
+    - primary: Màn hình chính
+    - follow: Theo con trỏ chuột
+    - "1": Màn hình 1
+    - "2": Màn hình 2
+    - "3": Màn hình 3
   - AutoDpiScale: true
-    $name: Automatic DPI scaling
-    $description: Automatically scale the island to match the target monitor DPI.
+    $name: Tự động tỉ lệ theo DPI
+    $description: Tự điều chỉnh kích thước đảo nổi theo DPI của màn hình đích.
   - ShapeStyle: pill
-    $name: Island shape
-    $description: Outer silhouette style of the island.
+    $name: Kiểu hình dạng
+    $description: Hình dáng viền ngoài của đảo nổi.
     $options:
-    - pill: G2 Floating Pill (default)
-    - w11: Windows 11 Flyout
-    - notch: Top Edge Notch
+    - pill: Viên thuốc G2 (mặc định)
+    - w11: Bảng nổi Windows 11
+    - notch: Tai thỏ cạnh trên
   - OffsetX: 0
-    $name: Horizontal offset (px)
-    $description: Shift the island left (negative) or right (positive).
+    $name: Dịch ngang (px)
+    $description: Dịch đảo nổi sang trái (âm) hoặc phải (dương).
   - OffsetY: 0
-    $name: Vertical offset (px)
-    $description: Shift the island up (negative) or down (positive).
+    $name: Dịch dọc (px)
+    $description: Dịch đảo nổi lên trên (âm) hoặc xuống dưới (dương).
   - SeparateExpandedOffsetY: false
-    $name: Separate vertical offset when expanded
-    $description: Use an independent vertical offset while the island is expanded.
+    $name: Dịch dọc riêng khi mở rộng
+    $description: Dùng vị trí dịch dọc độc lập khi đảo nổi đang mở rộng.
   - OffsetYExpanded: 0
-    $name: Expanded vertical offset (px)
-    $description: Applied when Separate vertical offset when expanded is enabled.
+    $name: Dịch dọc khi mở rộng (px)
+    $description: Áp dụng khi bật Dịch dọc riêng khi mở rộng.
   - BorderMergedMode: false
-    $name: Flush screen-edge merge
-    $description: Dock flush against the top screen border without an air gap.
+    $name: Sát mép màn hình
+    $description: Neo sát cạnh trên màn hình không có khe hở.
   - FontFamily: ""
-    $name: Custom font family
-    $description: Leave empty to use Segoe UI Variable Display.
+    $name: Phông chữ tùy chỉnh
+    $description: Để trống để dùng Segoe UI Variable Display.
 - Themes:
   - ThemePreset: obsidian
-    $name: Color theme preset
-    $description: Select a built-in palette or choose Custom to use the hex colors below.
+    $name: Chủ đề màu sắc
+    $description: Chọn bảng màu dựng sẵn hoặc chọn Tùy chỉnh để dùng mã hex bên dưới.
     $options:
-    - obsidian: Obsidian (default)
-    - graphite: Graphite
-    - slate: Slate
-    - nord: Nord
-    - evergreen: Evergreen
-    - espresso: Espresso
-    - plum: Plum
-    - porcelain: Porcelain (light)
-    - custom: Custom
+    - obsidian: Đá núi lửa (mặc định)
+    - graphite: Than chì
+    - slate: Đá phiến
+    - nord: Bắc Âu (Nord)
+    - evergreen: Xanh thường xuân
+    - espresso: Cà phê espresso
+    - plum: Mận tím
+    - porcelain: Sứ (sáng)
+    - custom: Tùy chỉnh
   - LiquidGlass: true
-    $name: Liquid Glass optics (WGC + GPU)
-    $description: Enable live Windows.Graphics.Capture blur and RGB chromatic edge refraction on the GPU.
+    $name: Quang học kính lỏng (WGC + GPU)
+    $description: Bật làm mờ Windows.Graphics.Capture trực tiếp và khúc xạ viền RGB trên GPU.
   - AdaptiveGlassContrast: scrim
-    $name: Adaptive glass contrast (WGC)
-    $description: Sample real-time background luminance behind the island to preserve text legibility, WCAG accent contrast, and Fresnel rim visibility across bright and dark windows.
+    $name: Tương phản kính thích ứng (WGC)
+    $description: Đo độ sáng nền thời gian thực sau đảo nổi để giữ chữ, màu nhấn và viền Fresnel luôn rõ nét.
     $options:
-    - scrim: Smart scrim & rim (default)
-    - polarity: Dynamic light/dark glass
-    - off: Off
+    - scrim: Scrim & viền thông minh (mặc định)
+    - polarity: Tự chuyển kính sáng/tối
+    - off: Tắt
   - BackdropMaterial: acrylic
-    $name: Fallback DWM backdrop
-    $description: Used when Liquid Glass WGC capture is disabled or unavailable.
+    $name: Lớp nền DWM dự phòng
+    $description: Dùng khi tắt hoặc không hỗ trợ WGC Liquid Glass.
     $options:
-    - none: Solid (no blur)
+    - none: Nền đặc (không làm mờ)
     - blur: DWM Blur
     - acrylic: DWM Acrylic
   - BackdropTint: 55
-    $name: Backdrop tint strength (%)
-    $description: Tint intensity over the translucent glass backdrop (0-100).
+    $name: Cường độ sắc nền (%)
+    $description: Độ đậm lớp màu phủ trên nền kính mờ (0-100).
   - BackdropFillOpacity: 45
-    $name: Surface fill opacity (%)
-    $description: Base fill opacity of the island glass layer (0-100).
+    $name: Độ đục bề mặt (%)
+    $description: Độ đục cơ bản của lớp kính đảo nổi (0-100).
   - PillOpacity: 96
-    $name: Overall island opacity (%)
-    $description: Master opacity of the island shell (35-100).
+    $name: Độ đục tổng thể (%)
+    $description: Độ đục chung của toàn bộ đảo nổi (35-100).
   - TintIntensity: 72
-    $name: Album color wash intensity (%)
-    $description: Strength of the dynamic color wash extracted from album artwork (0-100).
+    $name: Cường độ nhuộm màu ảnh bìa (%)
+    $description: Độ mạnh lớp màu động trích xuất từ ảnh bìa album (0-100).
   - AccentMode: auto
-    $name: Accent color source
-    $description: Source for active icons, visualizers, and progress highlights.
+    $name: Nguồn màu nhấn
+    $description: Nguồn màu cho biểu tượng đang bật, sóng nhạc và thanh tiến trình.
     $options:
-    - auto: Automatic from artwork
-    - system: Windows accent color
-    - custom: Custom hex color
+    - auto: Tự động từ ảnh bìa
+    - system: Màu nhấn Windows
+    - custom: Mã màu hex tùy chỉnh
   - CustomAccentHex: "#4CC9F0"
-    $name: Custom accent hex
-    $description: Hex color used when Accent color source is set to Custom.
+    $name: Mã màu nhấn tùy chỉnh
+    $description: Mã hex dùng khi Nguồn màu nhấn đặt là Tùy chỉnh.
   - MaterialDepth: true
-    $name: Surface depth sheen
-    $description: Render subtle top-down specular depth shading across the glass surface.
+    $name: Ánh bóng chiều sâu bề mặt
+    $description: Vẽ lớp phản sáng nhẹ từ trên xuống trên mặt kính.
   - DropShadow: true
-    $name: Soft ambient shadow
-    $description: Render a multi-pass soft drop shadow beneath the island.
+    $name: Bóng đổ mềm xung quanh
+    $description: Vẽ bóng đổ mềm nhiều lớp bên dưới đảo nổi.
   - AccentBloom: 100
-    $name: Accent glow bloom (%)
-    $description: Intensity multiplier for ambient accent lighting (0-200).
+    $name: Độ tỏa sáng màu nhấn (%)
+    $description: Hệ số cường độ ánh sáng màu nhấn (0-200).
   - TextScale: 100
-    $name: Typography scale (%)
-    $description: Scale text independently from the island geometry (70-160).
+    $name: Tỉ lệ cỡ chữ (%)
+    $description: Thay đổi cỡ chữ độc lập với kích thước đảo nổi (70-160).
   - ContourBorder: default
-    $name: Fresnel rim border
-    $description: Outer specular rim style around the island contour.
+    $name: Viền phản sáng Fresnel
+    $description: Kiểu viền sáng bao quanh đảo nổi.
     $options:
-    - default: Default Fresnel rim
-    - auto: Tint with active accent
-    - borderless: Borderless
+    - default: Viền Fresnel mặc định
+    - auto: Nhuộm theo màu nhấn
+    - borderless: Không viền
   - PillBgColor: "#08080A"
-    $name: Custom background hex
-    $description: Background hex color when using the Custom theme preset.
+    $name: Mã màu nền tùy chỉnh
+    $description: Mã màu nền khi dùng chủ đề Tùy chỉnh.
   - TextPrimaryColor: "#FFFFFF"
-    $name: Custom primary text hex
-    $description: Primary text hex color when using the Custom theme preset.
+    $name: Mã màu chữ chính tùy chỉnh
+    $description: Mã màu chữ chính khi dùng chủ đề Tùy chỉnh.
   - TextSecondaryColor: "#9B9BA5"
-    $name: Custom secondary text hex
-    $description: Secondary text hex color when using the Custom theme preset.
+    $name: Mã màu chữ phụ tùy chỉnh
+    $description: Mã màu chữ phụ khi dùng chủ đề Tùy chỉnh.
   - ContourBorderHex: "#1E1E22"
-    $name: Custom border hex
-    $description: Rim border hex color when using the Custom theme preset.
+    $name: Mã màu viền tùy chỉnh
+    $description: Mã màu viền khi dùng chủ đề Tùy chỉnh.
   - ClockAccentGlow: true
-    $name: Idle clock glow
-    $description: Render a subtle ambient glow behind the idle clock pill.
+    $name: Ánh sáng đồng hồ khi rảnh
+    $description: Vẽ quầng sáng dịu nhẹ sau viên thuốc đồng hồ khi rảnh.
 - Behavior:
   - AlwaysOnTop: true
-    $name: Always on top
-    $description: Keep the island above standard desktop windows.
+    $name: Luôn nằm trên cùng
+    $description: Giữ đảo nổi phía trên các cửa sổ thông thường.
   - ExpandOnHover: true
-    $name: Expand on mouse hover
-    $description: Automatically expand the active dashboard when hovering the pill.
+    $name: Mở rộng khi rê chuột
+    $description: Tự mở rộng bảng điều khiển khi rê chuột vào viên thuốc.
   - AutoHideIdleSeconds: "0"
-    $name: Auto-hide after inactivity
-    $description: Hide the island after idle seconds (0 = always visible, -1 = event-only mode).
+    $name: Tự ẩn khi không tương tác
+    $description: Ẩn đảo nổi sau số giây rảnh (0 = luôn hiện, -1 = chỉ hiện khi có sự kiện).
     $options:
-    - "0": Always visible
-    - "5": After 5 seconds
-    - "10": After 10 seconds
-    - "30": After 30 seconds
-    - "-1": Event-only (hide when idle)
+    - "0": Luôn hiển thị
+    - "5": Sau 5 giây
+    - "10": Sau 10 giây
+    - "30": Sau 30 giây
+    - "-1": Chỉ hiện khi có sự kiện
   - UnhideOnHover: true
-    $name: Wake on anchor edge hover
-    $description: Reveal the hidden island when moving the cursor to its anchor edge.
+    $name: Hiện lại khi rê chuột vào cạnh neo
+    $description: Hiện đảo nổi đang ẩn khi đưa con trỏ về vùng neo.
   - AutoHideFullscreen: true
-    $name: Auto-hide in fullscreen apps
-    $description: Hide the island and pause WGC capture while a fullscreen app or game is active.
+    $name: Tự ẩn trong ứng dụng toàn màn hình
+    $description: Thu gọn đảo nổi và tạm dừng WGC khi mở video/game toàn màn hình; rê sát cạnh trên để hiện lại.
   - AnimationStyle: default
-    $name: Spring physics profile
-    $description: Elasticity profile used for island morphing transitions.
+    $name: Kiểu vật lý lò xo
+    $description: Đặc tính đàn hồi cho hiệu ứng chuyển động biến hình.
     $options:
-    - smooth: Smooth (critically damped)
-    - default: Balanced (default)
-    - bouncy: Bouncy
-    - snappy: Snappy
+    - smooth: Mượt mà
+    - default: Cân bằng (mặc định)
+    - bouncy: Nảy đàn hồi
+    - snappy: Nhanh nhạy
   - AnimationSpeed: "1.0"
-    $name: Animation speed multiplier
-    $description: Speed factor for all spring morphing animations.
+    $name: Tốc độ hiệu ứng
+    $description: Hệ số tốc độ cho mọi chuyển động lò xo.
     $options:
-    - "0.75": Slow (75%)
-    - "1.0": Normal (100%)
-    - "1.25": Fast (125%)
-    - "1.5": Very fast (150%)
+    - "0.75": Chậm (75%)
+    - "1.0": Bình thường (100%)
+    - "1.25": Nhanh (125%)
+    - "1.5": Rất nhanh (150%)
   - TargetFps: "0"
-    $name: Target frame rate
-    $description: Match the monitor refresh rate automatically or cap to a fixed FPS.
+    $name: Tốc độ khung hình mục tiêu
+    $description: Tự khớp tần số quét màn hình hoặc giới hạn FPS cố định.
     $options:
-    - "0": Automatic (match display Hz)
+    - "0": Tự động (khớp Hz màn hình)
     - "60": 60 FPS
     - "120": 120 FPS
     - "144": 144 FPS
 - Modules:
-  - Language: auto
-    $name: Interface language
-    $description: Display language for HUD labels and context menus.
+  - Language: vi
+    $name: Ngôn ngữ giao diện
+    $description: Ngôn ngữ hiển thị cho nhãn HUD và menu chuột phải.
     $options:
-    - auto: Automatic (follow Windows)
+    - auto: Tự động (theo Windows)
     - en: English
-    - vi: Vietnamese (Tiếng Việt)
+    - vi: Tiếng Việt
   - VelunaIntegration: true
-    $name: VelunaMusic ecosystem bridge
-    $description: Connect lazily to VelunaMusic via local Named Pipe for zero-latency synced lyrics, Like/Shuffle/Repeat controls, Up Next queue, custom avatar sync, and Minimize-to-Island handoff. Falls back to SMTC when closed.
+    $name: Cầu nối VelunaMusic
+    $description: Kết nối cục bộ với VelunaMusic qua Named Pipe để nhận lời karaoke không độ trễ, nút Thích/Trộn/Lặp, hàng đợi Tiếp theo, ảnh đại diện và Thu nhỏ vào đảo nổi. Tự lùi về SMTC khi đóng ứng dụng.
   - Media: true
-    $name: Media controller (SMTC)
-    $description: Display now-playing artwork, transport controls, and multi-source switcher.
+    $name: Điều khiển nhạc (SMTC)
+    $description: Hiển thị ảnh bìa, nút phát/chuyển bài và đổi nguồn phát.
   - MediaAutoExpand: false
-    $name: Auto-expand on track change
-    $description: Briefly expand the media dashboard when a new track starts playing.
+    $name: Tự mở rộng khi đổi bài
+    $description: Mở rộng nhanh bảng nhạc mỗi khi chuyển sang bài mới.
   - MediaExpandBlocklist: ""
-    $name: Auto-expand keyword blocklist
-    $description: Comma-separated keywords (e.g. tiktok, shorts) excluded from track-change auto-expand.
+    $name: Từ khóa chặn tự mở rộng
+    $description: Danh sách từ khóa cách nhau bằng dấu phẩy (vd. tiktok, shorts) để bỏ qua tự mở rộng.
   - ExpandedMediaAnim: true
-    $name: Expanded track-change transitions
-    $description: Animate title slide and album artwork flip when tracks change.
+    $name: Hiệu ứng chuyển bài khi mở rộng
+    $description: Hiệu ứng trượt tiêu đề và lật ảnh bìa khi đổi bài.
   - PillCoverAnim: true
-    $name: Spinning vinyl artwork (DiscMotion)
-    $description: Spin the collapsed circular album cover with angular momentum on play, pause, and skip.
+    $name: Đĩa vinyl xoay (DiscMotion)
+    $description: Xoay ảnh bìa tròn theo quán tính khi phát, tạm dừng hoặc chuyển bài.
   - ProgressStyle: slim
-    $name: Media scrubber style
-    $description: Visual style for the expanded media timeline scrubber.
+    $name: Kiểu thanh tua nhạc
+    $description: Phong cách thanh tiến trình trong bảng nhạc mở rộng.
     $options:
-    - slim: Liquid Glass Comet (default)
-    - wavy: Smooth wave
-    - squiggle: Squiggle wave
-    - bar: Clean bar
+    - slim: Liquid Glass Comet (mặc định)
+    - wavy: Sóng mượt
+    - squiggle: Sóng lượn
+    - bar: Thanh phẳng
   - SpectrumStyle: bars
-    $name: Audio spectrum visualizer
-    $description: Real-time 24-band WASAPI loopback visualizer style.
+    $name: Kiểu phổ âm thanh
+    $description: Bộ hiển thị tần số WASAPI 24 dải thời gian thực.
     $options:
-    - bars: Spectrum bars
-    - orb: Radial orb
-    - plasma: Dual plasma wave
-    - led: Peak-hold LED matrix
+    - bars: Cột phổ
+    - orb: Quả cầu
+    - plasma: Sóng plasma đôi
+    - led: Ma trận LED
   - Lyrics: true
-    $name: Synced lyrics (VelunaMusic / LRCLIB)
-    $description: Enable live synced lyrics tab and automatic LRCLIB fallback lookup.
+    $name: Lời bài hát đồng bộ (VelunaMusic / LRCLIB)
+    $description: Bật thẻ lời bài hát đồng bộ trực tiếp và tự tìm LRCLIB dự phòng.
   - LyricsVisualizer: true
-    $name: Lyrics background visualizer
-    $description: Render audio-reactive ambient glow behind the lyrics view.
+    $name: Hiệu ứng nền lời bài hát
+    $description: Hiển thị ánh sáng phản ứng theo nhạc phía sau lời bài hát.
   - KaraokeLyrics: true
-    $name: Karaoke word sweep
-    $description: Animate a smooth progressive highlight across the active lyric line.
+    $name: Quét chữ karaoke
+    $description: Chạy hiệu ứng tô sáng từng nhịp trên câu lời đang phát.
   - KaraokeLetterGlow: true
-    $name: Karaoke active line glow
-    $description: Add subtle accent bloom around the currently sung line.
+    $name: Phát sáng câu lời đang hát
+    $description: Thêm quầng sáng màu nhấn quanh dòng lời hiện tại.
   - LyricsNeighborLinesVisible: true
-    $name: Show neighboring lyric lines
-    $description: Display previous and upcoming lines dimmed around the current line.
+    $name: Hiện các dòng lời lân cận
+    $description: Hiển thị mờ câu trước và câu sắp tới quanh dòng hiện tại.
   - LyricsOffsetMs: 0
-    $name: Lyrics timing offset - Speakers (ms)
-    $description: Fine-tune lyric timing when outputting to wired speakers or headphones.
+    $name: Bù trễ lời bài hát - Loa (ms)
+    $description: Tinh chỉnh độ khớp lời khi nghe qua loa hoặc tai nghe có dây.
   - LyricsOffsetBluetoothMs: 0
-    $name: Lyrics timing offset - Bluetooth (ms)
-    $description: Fine-tune lyric timing when outputting to Bluetooth audio devices.
+    $name: Bù trễ lời bài hát - Bluetooth (ms)
+    $description: Tinh chỉnh độ khớp lời khi nghe qua thiết bị Bluetooth.
   - LyricsCache: true
-    $name: Disk cache for LRCLIB lyrics
-    $description: Cache fetched .lrc files locally for instant subsequent playback.
+    $name: Bộ đệm đĩa cho lời LRCLIB
+    $description: Lưu tệp .lrc trên máy để tải tức thì ở những lần phát sau.
   - LyricsCacheMaxMB: "25"
-    $name: Lyrics disk cache limit (MB)
-    $description: Maximum disk space used for cached lyrics (0 = disable disk cache).
+    $name: Giới hạn bộ đệm lời (MB)
+    $description: Dung lượng tối đa cho bộ đệm lời bài hát (0 = tắt bộ đệm đĩa).
   - MediaTabLyrics: false
-    $name: Immersive lyrics toggle in media tab
-    $description: Show a quick button in the media card to morph into inline immersive lyrics.
+    $name: Nút lời bài hát ngay trong thẻ nhạc
+    $description: Hiện nút chuyển nhanh sang lời bài hát ngay trong thẻ điều khiển nhạc.
   - Clipboard: true
-    $name: Clipboard toast preview
-    $description: Briefly preview copied text or images on the island.
+    $name: Xem trước bộ nhớ tạm (Clipboard)
+    $description: Hiện bản xem trước ngắn khi sao chép văn bản hoặc ảnh.
   - StatusCountdownProgress: false
-    $name: Transient alert countdown bar
-    $description: Show a slim remaining-time progress bar on temporary alert pills.
+    $name: Thanh đếm ngược trên thông báo tạm
+    $description: Hiện thanh thời gian còn lại mảnh trên các thẻ thông báo tạm thời.
   - Volume: true
-    $name: Volume HUD
-    $description: Display an animated volume pill when system audio level changes.
+    $name: HUD Âm lượng
+    $description: Hiển thị thanh âm lượng mượt mà khi thay đổi âm lượng hệ thống.
   - Brightness: true
-    $name: Brightness HUD
-    $description: Display a brightness pill when panel brightness changes.
+    $name: HUD Độ sáng
+    $description: Hiển thị thanh độ sáng khi thay đổi độ sáng màn hình.
   - Battery: true
-    $name: Battery & charging alerts
-    $description: Notify when power is plugged in or battery drops to low thresholds.
+    $name: Cảnh báo pin & sạc
+    $description: Thông báo khi cắm sạc hoặc pin xuống thấp.
   - Progress: true
-    $name: Task progress ring
-    $description: Display progress percentage indicators when active.
+    $name: Vòng tiến trình tác vụ
+    $description: Hiển thị phần trăm tiến trình khi có tác vụ đang chạy.
   - CapsLock: true
-    $name: Caps Lock / Num Lock indicator
-    $description: Show a compact state pill when toggling Caps Lock or Num Lock.
+    $name: Chỉ báo Caps Lock / Num Lock
+    $description: Hiện nhãn gọn khi bật/tắt Caps Lock hoặc Num Lock.
   - Timer: true
-    $name: Pomodoro focus timer
-    $description: Enable 25/50-minute focus and 5-minute break timers from the context menu.
+    $name: Đồng hồ tập trung Pomodoro
+    $description: Bật hẹn giờ tập trung 25/50 phút và nghỉ 5 phút từ menu chuột phải.
   - QuickLookup: true
-    $name: Quick Lookup (Dictionary & Wikipedia)
-    $description: Open an inline lookup search card via keyboard shortcut.
+    $name: Tra cứu nhanh (Từ điển & Wikipedia)
+    $description: Mở thẻ tra cứu nhanh bằng phím tắt.
   - BluetoothIndicator: true
-    $name: Bluetooth connection alerts
-    $description: Show a pill when Bluetooth headphones, mice, or keyboards connect or disconnect.
+    $name: Thông báo kết nối Bluetooth
+    $description: Hiện đảo nổi khi tai nghe, chuột hoặc bàn phím Bluetooth kết nối/ngắt.
   - BluetoothShowBattery: true
-    $name: Show Bluetooth battery level
-    $description: Read and display Bluetooth device battery percentage when reported.
+    $name: Hiện phần trăm pin Bluetooth
+    $description: Đọc và hiển thị pin thiết bị Bluetooth nếu được hỗ trợ.
   - DoNotDisturbIndicator: true
-    $name: Do Not Disturb indicator
-    $description: Show an alert when Windows Focus / Quiet Hours state changes.
+    $name: Chỉ báo Không làm phiền
+    $description: Thông báo khi trạng thái Focus / Không làm phiền của Windows thay đổi.
   - NotificationRespectDnD: true
-    $name: Suppress toast mirroring during Do Not Disturb
-    $description: Silence island notification popups while Windows Do Not Disturb is active.
+    $name: Tắt thông báo khi bật Không làm phiền
+    $description: Ẩn thông báo trên đảo nổi khi Windows đang ở chế độ Không làm phiền.
   - Weather: true
-    $name: Weather dashboard (wttr.in)
-    $description: Show live temperature in the idle strip and an expanded forecast tab.
+    $name: Bảng thời tiết (wttr.in)
+    $description: Hiện nhiệt độ hiện tại trên thanh rảnh và thẻ dự báo chi tiết.
   - WeatherCity: ""
-    $name: Weather city
-    $description: Leave empty for automatic IP location or enter a city name (e.g. London, Hanoi).
+    $name: Thành phố thời tiết
+    $description: Để trống để tự định vị theo IP hoặc nhập tên thành phố (vd. Hanoi, Saigon).
   - WeatherFahrenheit: false
-    $name: Use Fahrenheit (F)
-    $description: Display weather temperatures in Fahrenheit instead of Celsius.
+    $name: Dùng độ F (Fahrenheit)
+    $description: Hiển thị nhiệt độ theo độ F thay vì độ C.
   - HardwareMonitor: true
-    $name: Hardware Monitor tab (CPU/GPU/RAM/Net)
-    $description: Enable the real-time system telemetry dashboard tab.
+    $name: Thẻ Giám sát phần cứng (CPU/GPU/RAM/Mạng)
+    $description: Bật thẻ theo dõi thông số hệ thống thời gian thực.
   - GameOverlay: false
-    $name: Compact performance HUD
-    $description: Replace the idle strip with a live FPS, CPU, GPU, RAM, and Disk strip.
+    $name: HUD hiệu năng siêu gọn
+    $description: Thay thanh rảnh bằng dải FPS, CPU, GPU, RAM và Ổ đĩa trực tiếp.
   - ShowMetricText: true
-    $name: Show metric labels
-    $description: Display metric names alongside numeric values in the performance HUD.
+    $name: Hiện tên thông số
+    $description: Hiển thị nhãn tên bên cạnh giá trị số trong HUD hiệu năng.
   - GameOverlayShowFps: true
-    $name: Show FPS in performance HUD
+    $name: Hiện FPS trong HUD hiệu năng
   - GameOverlayShowCpu: true
-    $name: Show CPU in performance HUD
+    $name: Hiện CPU trong HUD hiệu năng
   - GameOverlayShowGpu: true
-    $name: Show GPU in performance HUD
+    $name: Hiện GPU trong HUD hiệu năng
   - GameOverlayShowRam: true
-    $name: Show RAM in performance HUD
+    $name: Hiện RAM trong HUD hiệu năng
   - GameOverlayShowDisk: true
-    $name: Show Disk in performance HUD
+    $name: Hiện Ổ đĩa trong HUD hiệu năng
   - GameOverlayCompact: false
-    $name: Ultra-compact performance HUD layout
+    $name: Bố cục HUD hiệu năng siêu gọn
   - FileTrayModule: true
-    $name: Drag-and-drop File Tray shelf
-    $description: Drop or paste files and snippets onto the island to stage and drag them into other apps.
+    $name: Khay tệp kéo-thả
+    $description: Kéo thả hoặc dán tệp vào đảo nổi để giữ tạm và kéo sang ứng dụng khác.
   - FileTrayMaxItems: 10
-    $name: Maximum File Tray items
-    $description: Maximum number of staged items kept in the tray (1-25).
+    $name: Số tệp tối đa trong khay
+    $description: Số mục tối đa được lưu trong Khay tệp (1-25).
   - FileTrayPersist: true
-    $name: Persist File Tray across restarts
-    $description: Restore staged File Tray paths when Explorer restarts.
+    $name: Lưu Khay tệp khi khởi động lại
+    $description: Khôi phục danh sách tệp khi Explorer khởi động lại.
   - CalendarAccent: accent
-    $name: Monthly calendar highlight color
+    $name: Màu nổi bật của lịch tháng
     $options:
-    - accent: Active island accent
-    - red: Classic red
-    - system: Windows accent color
+    - accent: Theo màu nhấn đảo nổi
+    - red: Đỏ cổ điển
+    - system: Màu nhấn Windows
   - ShowSeconds: false
-    $name: Show seconds on clock
+    $name: Hiện giây trên đồng hồ
   - ClockFormat: system
-    $name: Clock time format
+    $name: Định dạng giờ
     $options:
-    - system: Follow Windows locale
-    - 24h: 24-hour
-    - 12h: 12-hour (AM/PM)
+    - system: Theo ngôn ngữ Windows
+    - 24h: 24 giờ
+    - 12h: 12 giờ (AM/PM)
   - DateFormat: ""
-    $name: Custom date format pattern
-    $description: Leave empty for locale default or specify a Win32 date pattern (e.g. dd/MM/yyyy).
+    $name: Định dạng ngày tùy chỉnh
+    $description: Để trống theo mặc định hệ thống hoặc nhập mẫu ngày Win32 (vd. dd/MM/yyyy).
   - DateFirst: false
-    $name: Show date before time
+    $name: Hiện ngày trước giờ
   - FirstDayOfWeek: system
-    $name: Calendar first day of week
+    $name: Ngày đầu tuần trong lịch
     $options:
-    - system: Follow Windows locale
-    - monday: Monday
-    - sunday: Sunday
+    - system: Theo Windows
+    - monday: Thứ Hai
+    - sunday: Chủ Nhật
   - MediaPillClock: false
-    $name: Show clock inside collapsed media pill
+    $name: Hiện đồng hồ trong thẻ nhạc thu gọn
 - Indicators:
   - PrivacyDots: true
-    $name: Microphone & camera privacy dots
-    $description: Display active privacy indicator dots when an app uses the mic or webcam.
+    $name: Chấm riêng tư micro & camera
+    $description: Hiển thị chấm báo khi ứng dụng đang dùng micro hoặc webcam.
   - PrivacyDotsMic: true
-    $name: Show microphone activity dot
+    $name: Hiện chấm micro đang dùng
   - PrivacyDotsCam: true
-    $name: Show camera activity dot
+    $name: Hiện chấm camera đang dùng
   - PrivacyDotsMicHex: "#FF9500"
-    $name: Microphone dot hex color
+    $name: Mã màu chấm micro
   - PrivacyDotsCamHex: "#34C759"
-    $name: Camera dot hex color
+    $name: Mã màu chấm camera
 - Shortcuts:
   - HideShowEnabled: true
-    $name: Enable show/hide island hotkey
+    $name: Bật phím tắt hiện/ẩn đảo nổi
   - HideShowModifiers: ctrl_alt
-    $name: Show/hide hotkey modifiers
+    $name: Phím tổ hợp hiện/ẩn
     $options:
     - ctrl_alt: Ctrl + Alt
     - ctrl_shift: Ctrl + Shift
@@ -457,9 +450,9 @@ HaloIsland builds upon open-source concepts and MIT-licensed Windhawk mod founda
     - win_alt: Win + Alt
     - ctrl_alt_shift: Ctrl + Alt + Shift
   - HideShowKey: D
-    $name: Show/hide hotkey key
+    $name: Phím chính hiện/ẩn
   - LookupModifiers: ctrl_alt
-    $name: Quick Lookup hotkey modifiers
+    $name: Phím tổ hợp Tra cứu nhanh
     $options:
     - ctrl_alt: Ctrl + Alt
     - ctrl_shift: Ctrl + Shift
@@ -467,7 +460,7 @@ HaloIsland builds upon open-source concepts and MIT-licensed Windhawk mod founda
     - win_alt: Win + Alt
     - ctrl_alt_shift: Ctrl + Alt + Shift
   - LookupKey: Space
-    $name: Quick Lookup hotkey key
+    $name: Phím chính Tra cứu nhanh
 */
 // ==/WindhawkModSettings==
 
