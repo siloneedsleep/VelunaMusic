@@ -1,5 +1,6 @@
 pub mod cipher;
 pub mod client;
+pub mod lyrics;
 pub mod models;
 pub mod parser;
 pub mod stream;
@@ -7,14 +8,17 @@ pub mod stream;
 use cipher::CipherEngine;
 use client::{InnerTubeClient, InnerTubeClientKind};
 use models::{
-    AlbumDetail, ArtistDetail, HomeResponse, LyricsResult, SearchFilter, SearchResponse,
-    StreamInfo, YtmError,
+    AlbumDetail, ArtistDetail, ExploreResponse, HomeResponse, LyricsResult, PlaylistDetail,
+    SearchFilter, SearchResponse, StreamInfo, UpNextResponse, YtmAccountStatus, YtmError,
 };
 use parser::{
-    fetch_lyrics, parse_album_detail, parse_artist_detail, parse_home_response,
-    parse_search_response,
+    fetch_lyrics, parse_account_status, parse_album_detail, parse_artist_detail,
+    parse_explore_response, parse_home_response, parse_playlist_continuation,
+    parse_playlist_detail, parse_search_response, parse_search_suggestions,
+    parse_up_next_response, swap_album_videos_for_songs,
 };
 use serde_json::json;
+use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 use stream::StreamResolver;
 use tokio::runtime::Runtime;
@@ -23,7 +27,6 @@ pub struct YtMusicService {
     client: InnerTubeClient,
     cipher: CipherEngine,
     stream: StreamResolver,
-    direct_cache: std::sync::RwLock<std::collections::HashMap<String, StreamInfo>>,
 }
 
 impl Default for YtMusicService {
@@ -38,8 +41,61 @@ impl YtMusicService {
             client: InnerTubeClient::new(),
             cipher: CipherEngine::new(),
             stream: StreamResolver::new(),
-            direct_cache: Default::default(),
         }
+    }
+
+    pub fn client(&self) -> &InnerTubeClient {
+        &self.client
+    }
+
+    pub fn set_cache_dir(&self, dir: PathBuf) {
+        lyrics::set_lyrics_cache_dir(dir);
+    }
+
+    pub fn set_cookies(&self, raw_cookies: &str) -> bool {
+        self.client.set_cookies(raw_cookies)
+    }
+
+    pub fn clear_cookies(&self) {
+        self.client.clear_cookies();
+    }
+
+    pub fn has_auth_cookies(&self) -> bool {
+        self.client.has_auth_cookies()
+    }
+
+    pub fn cookie_header(&self) -> Option<String> {
+        self.client.cookie_header()
+    }
+
+    pub async fn get_account_status(&self) -> YtmAccountStatus {
+        if !self.client.has_auth_cookies() {
+            return YtmAccountStatus::default();
+        }
+        match self
+            .client
+            .post_innertube_signed_in("account/account_menu", json!({}))
+            .await
+        {
+            Ok(raw) => parse_account_status(&raw, true),
+            Err(_) => YtmAccountStatus {
+                signed_in: true,
+                account_name: Some("Tài khoản YouTube Music".into()),
+                ..Default::default()
+            },
+        }
+    }
+
+    pub async fn set_song_like(&self, video_id: &str, like: bool) -> Result<(), YtmError> {
+        if !valid_video_id(video_id) {
+            return Err(YtmError::Protocol("Invalid video ID".into()));
+        }
+        let endpoint = if like { "like/like" } else { "like/removelike" };
+        let _ = self
+            .client
+            .post_innertube_signed_in(endpoint, json!({ "target": { "videoId": video_id } }))
+            .await?;
+        Ok(())
     }
 
     pub async fn direct_stream(
@@ -50,33 +106,12 @@ impl YtMusicService {
         if !valid_video_id(video_id) {
             return Err(YtmError::Protocol("Invalid video ID".into()));
         }
-        if !refresh {
-            if let Some(info) = self.direct_cache.read().ok().and_then(|cache| {
-                cache
-                    .get(video_id)
-                    .filter(|s| s.expires_at > stream::now_epoch_sec() + 120)
-                    .cloned()
-            }) {
-                return Ok(info);
-            }
+        if refresh {
+            self.stream.invalidate(video_id);
         }
-        let player = self
-            .client
-            .post_innertube(
-                InnerTubeClientKind::WebRemix,
-                "player",
-                json!({"videoId":video_id}),
-            )
-            .await?;
-        let info = stream::direct_audio(video_id, &player)?;
-        if let Ok(mut cache) = self.direct_cache.write() {
-            cache.retain(|_, value| value.expires_at > stream::now_epoch_sec() + 120);
-            if cache.len() >= 128 {
-                cache.clear();
-            }
-            cache.insert(video_id.to_owned(), info.clone());
-        }
-        Ok(info)
+        self.stream
+            .resolve_stream(&self.client, &self.cipher, video_id, refresh)
+            .await
     }
 
     pub async fn visitor_id(&self) -> String {
@@ -88,6 +123,37 @@ impl YtMusicService {
         query: &str,
         filter: SearchFilter,
     ) -> Result<SearchResponse, YtmError> {
+        self.search_page(query, filter, None).await
+    }
+
+    pub async fn search_page(
+        &self,
+        query: &str,
+        filter: SearchFilter,
+        continuation: Option<&str>,
+    ) -> Result<SearchResponse, YtmError> {
+        if let Some(tok) = continuation.map(str::trim).filter(|s| !s.is_empty()) {
+            let raw = self
+                .client
+                .post_innertube(
+                    InnerTubeClientKind::WebRemix,
+                    "search",
+                    json!({ "continuation": tok }),
+                )
+                .await?;
+            let (more_tracks, next_tok) = parse_playlist_continuation(&raw);
+            return Ok(SearchResponse {
+                query: query.to_string(),
+                top_result: None,
+                tracks: more_tracks,
+                videos: Vec::new(),
+                albums: Vec::new(),
+                playlists: Vec::new(),
+                artists: Vec::new(),
+                continuation: next_tok,
+            });
+        }
+
         let mut payload = json!({ "query": query });
         if let Some(params) = filter.params() {
             if let Some(obj) = payload.as_object_mut() {
@@ -99,6 +165,22 @@ impl YtMusicService {
             .post_innertube(InnerTubeClientKind::WebRemix, "search", payload)
             .await?;
         Ok(parse_search_response(query, &raw))
+    }
+
+    pub async fn search_suggestions(&self, query: &str) -> Result<Vec<String>, YtmError> {
+        let trimmed = query.trim();
+        if trimmed.is_empty() {
+            return Ok(Vec::new());
+        }
+        let raw = self
+            .client
+            .post_innertube(
+                InnerTubeClientKind::WebRemix,
+                "music/get_search_suggestions",
+                json!({ "input": trimmed }),
+            )
+            .await?;
+        Ok(parse_search_suggestions(&raw))
     }
 
     pub async fn resolve_stream(
@@ -127,7 +209,101 @@ impl YtMusicService {
                 json!({ "browseId": browse_id }),
             )
             .await?;
-        parse_album_detail(browse_id, &raw)
+        let mut album = parse_album_detail(browse_id, &raw)?;
+        if let Some(ref olak) = album
+            .playlist_id
+            .clone()
+            .filter(|id| id.starts_with("OLAK"))
+        {
+            if let Ok(vr_next) = self
+                .client
+                .post_innertube(
+                    InnerTubeClientKind::AndroidVr,
+                    "next",
+                    json!({ "playlistId": olak }),
+                )
+                .await
+            {
+                swap_album_videos_for_songs(&mut album, &vr_next);
+            }
+        }
+        Ok(album)
+    }
+
+    pub async fn get_playlist(
+        &self,
+        playlist_or_browse_id: &str,
+        continuation: Option<&str>,
+    ) -> Result<PlaylistDetail, YtmError> {
+        let trimmed = playlist_or_browse_id.trim();
+        if let Some(tok) = continuation.map(str::trim).filter(|s| !s.is_empty()) {
+            let raw = self
+                .client
+                .post_innertube(
+                    InnerTubeClientKind::WebRemix,
+                    "browse",
+                    json!({ "continuation": tok }),
+                )
+                .await?;
+            let (tracks, next) = parse_playlist_continuation(&raw);
+            return Ok(PlaylistDetail {
+                browse_id: trimmed.to_string(),
+                playlist_id: trimmed.strip_prefix("VL").unwrap_or(trimmed).to_string(),
+                mix_playlist_id: None,
+                title: String::new(),
+                subtitle: String::new(),
+                author: None,
+                description: None,
+                track_count: tracks.len(),
+                duration_text: None,
+                thumbnails: Vec::new(),
+                thumbnail: String::new(),
+                owned: false,
+                tracks,
+                continuation: next,
+            });
+        }
+
+        let browse_id = if trimmed == "FEmusic_liked_videos"
+            || trimmed.starts_with("VL")
+            || trimmed.starts_with("MPREb_")
+        {
+            trimmed.to_string()
+        } else {
+            format!("VL{trimmed}")
+        };
+
+        let raw = self
+            .client
+            .post_innertube(
+                InnerTubeClientKind::WebRemix,
+                "browse",
+                json!({ "browseId": browse_id }),
+            )
+            .await?;
+        let mut pl = parse_playlist_detail(&browse_id, &raw)?;
+
+        if pl.tracks.len() < 100 {
+            if let Some(tok) = pl.continuation.take() {
+                if let Ok(more_raw) = self
+                    .client
+                    .post_innertube(
+                        InnerTubeClientKind::WebRemix,
+                        "browse",
+                        json!({ "continuation": tok }),
+                    )
+                    .await
+                {
+                    let (more, next) = parse_playlist_continuation(&more_raw);
+                    if !more.is_empty() {
+                        pl.tracks.extend(more);
+                        pl.track_count = pl.track_count.max(pl.tracks.len());
+                    }
+                    pl.continuation = next;
+                }
+            }
+        }
+        Ok(pl)
     }
 
     pub async fn get_artist(&self, browse_id: &str) -> Result<ArtistDetail, YtmError> {
@@ -140,6 +316,115 @@ impl YtMusicService {
             )
             .await?;
         parse_artist_detail(browse_id, &raw)
+    }
+
+    pub async fn get_explore(&self) -> Result<ExploreResponse, YtmError> {
+        let (explore_res, moods_res, charts_res) = tokio::join!(
+            self.client.post_innertube(
+                InnerTubeClientKind::WebRemix,
+                "browse",
+                json!({ "browseId": "FEmusic_explore" })
+            ),
+            self.client.post_innertube(
+                InnerTubeClientKind::WebRemix,
+                "browse",
+                json!({ "browseId": "FEmusic_moods_and_genres" })
+            ),
+            self.client.post_innertube(
+                InnerTubeClientKind::WebRemix,
+                "browse",
+                json!({
+                    "browseId": "FEmusic_charts",
+                    "params": "sgYPRkVtdXNpY19leHBsb3Jl",
+                    "formData": { "selectedValues": ["VN"] }
+                })
+            )
+        );
+        if explore_res.is_err() && moods_res.is_err() && charts_res.is_err() {
+            return Err(explore_res.unwrap_err());
+        }
+        Ok(parse_explore_response(
+            explore_res.ok().as_ref(),
+            moods_res.ok().as_ref(),
+            charts_res.ok().as_ref(),
+        ))
+    }
+
+    pub async fn get_mood_category(
+        &self,
+        browse_id: &str,
+        params: Option<&str>,
+    ) -> Result<HomeResponse, YtmError> {
+        let bid = if browse_id.trim().is_empty() {
+            "FEmusic_moods_and_genres_category"
+        } else {
+            browse_id.trim()
+        };
+        let mut body = json!({ "browseId": bid });
+        if let Some(p) = params.map(str::trim).filter(|s| !s.is_empty()) {
+            body["params"] = json!(p);
+        }
+        let raw = self
+            .client
+            .post_innertube(InnerTubeClientKind::WebRemix, "browse", body)
+            .await?;
+        Ok(parse_home_response(&raw))
+    }
+
+    pub async fn get_up_next(
+        &self,
+        video_id: Option<&str>,
+        playlist_id: Option<&str>,
+        radio: bool,
+        continuation: Option<&str>,
+    ) -> Result<UpNextResponse, YtmError> {
+        let body = if let Some(tok) = continuation.map(str::trim).filter(|s| !s.is_empty()) {
+            json!({
+                "continuation": tok,
+                "enablePersistentPlaylistPanel": true,
+                "isAudioOnly": true
+            })
+        } else if let Some(pid) = playlist_id.map(str::trim).filter(|s| !s.is_empty()) {
+            let mut b = json!({
+                "playlistId": pid.strip_prefix("VL").unwrap_or(pid),
+                "enablePersistentPlaylistPanel": true,
+                "isAudioOnly": true
+            });
+            if let Some(vid) = video_id.map(str::trim).filter(|s| valid_video_id(s)) {
+                b["videoId"] = json!(vid);
+            }
+            if radio {
+                b["params"] = json!("wAEB");
+            }
+            b
+        } else if let Some(vid) = video_id.map(str::trim).filter(|s| valid_video_id(s)) {
+            if radio {
+                json!({
+                    "videoId": vid,
+                    "playlistId": format!("RDAMVM{vid}"),
+                    "params": "wAEB8gECeAE%3D",
+                    "enablePersistentPlaylistPanel": true,
+                    "isAudioOnly": true,
+                    "tunerSettingValue": "AUTOMIX_SETTING_NORMAL"
+                })
+            } else {
+                json!({
+                    "videoId": vid,
+                    "enablePersistentPlaylistPanel": true,
+                    "isAudioOnly": true
+                })
+            }
+        } else {
+            return Err(YtmError::Protocol(
+                "Missing videoId or playlistId for Up Next".into(),
+            ));
+        };
+
+        let raw = self
+            .client
+            .post_innertube(InnerTubeClientKind::WebRemix, "next", body)
+            .await?;
+        Ok(parse_up_next_response(&raw))
     }
 
     pub async fn get_home(&self, params: Option<&str>) -> Result<HomeResponse, YtmError> {
@@ -314,13 +599,13 @@ mod tests {
             let head_resp = svc
                 .client
                 .http()
-                .head(&stream.url)
+                .get(format!("{}&range=0-0", stream.url))
                 .header("User-Agent", InnerTubeClientKind::VisionOs.user_agent())
                 .send()
                 .await
                 .map_err(reqwest::Error::without_url)
-                .expect("stream HEAD failed");
-            assert_eq!(head_resp.status().as_u16(), 200);
+                .expect("stream range probe failed");
+            assert!(matches!(head_resp.status().as_u16(), 200 | 206));
 
             let refreshed = svc
                 .refresh_stream(&first.video_id)

@@ -13,9 +13,14 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
-tokio = { version = "1", features = ["net", "sync"] }
+bytes = "1"
+crossbeam-channel = "0.5"
+tokio = { version = "1", features = ["net", "sync", "io-util", "time", "rt", "macros"] }
 tauri = { version = "2", features = ["protocol-asset", "tray-icon"] }
 rfd = "0.15"
+rodio = { version = "0.23.0", default-features = false, features = ["playback", "symphonia-aac", "symphonia-isomp4", "symphonia-mp3", "symphonia-flac", "symphonia-wav", "symphonia-vorbis"] }
+rusty-opus = "1.0.2"
+symphonia = { version = "0.5.5", default-features = false, features = ["mkv", "ogg", "aac"] }
 veluna-core = { path = "../core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -32,5 +37,5 @@ qrcode = { version = "0.14", default-features = false }
 rcgen = "0.13"
 rustls = { version = "0.23", default-features = false, features = ["std", "ring", "tls12"] }
 tempfile = "3"
-windows = { version = "0.62", features = ["Foundation", "Media", "Storage", "Storage_Streams", "Win32_Foundation", "Win32_System_WinRT"] }
+windows = { version = "0.62", features = ["Foundation", "Media", "Storage", "Storage_Streams", "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_System_WinRT"] }
 windows-sys = { version = "0.61", features = ["Win32_Security_Credentials", "Win32_Foundation"] }

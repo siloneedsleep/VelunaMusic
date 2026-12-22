@@ -126,6 +126,9 @@ impl SmtcState {
             if let Some(event_args) = args.as_ref() {
                 if let Ok(button) = event_args.Button() {
                     if let Some(action) = button_to_action(button) {
+                        if let Some(engine) = app_handle.try_state::<std::sync::Arc<crate::audio::AudioEngine>>() {
+                            engine.handle_external_command(action, None, None);
+                        }
                         let _ = app_handle.emit("veluna-smtc-command", action);
                         if let Some(win) = app_handle.get_webview_window("main") {
                             let _ = win.eval(format!("window.onVelunaSmtcCommand?.({action:?})"));

@@ -1,15 +1,14 @@
-use crate::ytmusic::client::{InnerTubeClient, InnerTubeClientKind};
+use crate::ytmusic::client::InnerTubeClient;
 use crate::ytmusic::models::{
-    AlbumDetail, AlbumRef, ArtistDetail, ArtistRef, HomeItem, HomeItemKind, HomeMoodChip,
-    HomeResponse, HomeShelf, LyricLine, LyricWord, LyricsResult, RecordingKind, SearchResponse,
-    YtmAlbumSummary, YtmArtistSummary, YtmError, YtmPlaylistSummary, YtmTrack,
+    AlbumDetail, AlbumRef, ArtistDetail, ArtistRef, ExploreResponse, HomeItem, HomeItemKind,
+    HomeMoodChip, HomeResponse, HomeShelf, LyricLine, LyricWord, LyricsResult, PlaylistDetail,
+    RecordingKind, SearchResponse, UpNextResponse, YtmAccountStatus, YtmAlbumSummary,
+    YtmArtistSummary, YtmError, YtmPlaylistSummary, YtmTrack,
 };
 use regex::Regex;
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::collections::HashSet;
 use std::sync::OnceLock;
-
-const SIMPMUSIC_LYRICS_UA: &str = "SimpMusicLyrics/1.0";
 
 pub fn classify_recording_kind(
     title: &str,
@@ -107,19 +106,32 @@ pub fn upgrade_thumbnail_url(raw: &str) -> String {
     if trimmed.is_empty() {
         return String::new();
     }
+    let normalized = if trimmed.starts_with("//") {
+        format!("https:{trimmed}")
+    } else {
+        trimmed.to_string()
+    };
     static SQUARE_SIZE_RE: OnceLock<Regex> = OnceLock::new();
+    static S_SIZE_RE: OnceLock<Regex> = OnceLock::new();
     let re = SQUARE_SIZE_RE
         .get_or_init(|| Regex::new(r"=w(\d+)-h(\d+)(-[^&?]*)?$").expect("thumb size re"));
-    if trimmed.contains("lh3.googleusercontent.com") {
-        if let Some(caps) = re.captures(trimmed) {
+    let s_re = S_SIZE_RE
+        .get_or_init(|| Regex::new(r"=s(\d+)(-[^&?]*)?$").expect("thumb s size re"));
+    if normalized.contains("lh3.googleusercontent.com") {
+        if let Some(caps) = re.captures(&normalized) {
             let w = caps[1].parse::<u32>().unwrap_or(0);
             let h = caps[2].parse::<u32>().unwrap_or(0);
             if w > 0 && w == h && w < 544 {
-                return re.replace(trimmed, "=w544-h544-l90-rj").into_owned();
+                return re.replace(&normalized, "=w544-h544-l90-rj").into_owned();
+            }
+        } else if let Some(caps) = s_re.captures(&normalized) {
+            let s = caps[1].parse::<u32>().unwrap_or(0);
+            if s > 0 && s < 544 {
+                return s_re.replace(&normalized, "=w544-h544-l90-rj").into_owned();
             }
         }
     }
-    trimmed.to_string()
+    normalized
 }
 
 pub fn default_video_thumbnails(video_id: &str) -> Vec<String> {
@@ -130,53 +142,75 @@ pub fn default_video_thumbnails(video_id: &str) -> Vec<String> {
     ]
 }
 
-pub fn best_thumbnail(val: Option<&Value>) -> String {
-    let Some(v) = val else {
-        return String::new();
-    };
-    let arr = v
-        .get("musicThumbnailRenderer")
+fn extract_thumbnail_array(val: Option<&Value>) -> Option<&Vec<Value>> {
+    let v = val?;
+    v.get("musicThumbnailRenderer")
         .and_then(|r| r.get("thumbnail"))
         .and_then(|t| t.get("thumbnails"))
+        .or_else(|| {
+            v.get("croppedSquareThumbnailRenderer")
+                .and_then(|r| r.get("thumbnail"))
+                .and_then(|t| t.get("thumbnails"))
+        })
         .or_else(|| v.get("thumbnail").and_then(|t| t.get("thumbnails")))
         .or_else(|| v.get("thumbnails"))
-        .and_then(|t| t.as_array());
-    let Some(list) = arr else {
+        .and_then(|t| t.as_array())
+}
+
+pub fn best_thumbnail(val: Option<&Value>) -> String {
+    let Some(list) = extract_thumbnail_array(val) else {
         return String::new();
     };
     let best = list
         .iter()
-        .filter_map(|item| {
+        .enumerate()
+        .filter_map(|(idx, item)| {
             let url = item.get("url").and_then(|u| u.as_str())?;
             let width = item.get("width").and_then(|w| w.as_u64()).unwrap_or(0);
-            Some((width, url))
+            Some((width, idx, url))
         })
-        .max_by_key(|(w, _)| *w)
-        .map(|(_, url)| url)
+        .max_by_key(|(w, idx, _)| (*w, *idx))
+        .map(|(_, _, url)| url)
         .unwrap_or("");
     upgrade_thumbnail_url(best)
 }
 
 fn thumbnails_from(val: Option<&Value>) -> Vec<String> {
-    let Some(v) = val else {
+    let Some(list) = extract_thumbnail_array(val) else {
         return Vec::new();
     };
-    let arr = v
-        .get("musicThumbnailRenderer")
-        .and_then(|r| r.get("thumbnail"))
-        .and_then(|t| t.get("thumbnails"))
-        .or_else(|| v.get("thumbnails"))
-        .and_then(|t| t.as_array());
-    let Some(list) = arr else {
-        return Vec::new();
-    };
-    list.iter()
-        .filter_map(|item| {
-            item.get("url")
-                .and_then(|u| u.as_str())
-                .map(|s| s.to_string())
+    let mut scored: Vec<(u64, usize, String)> = list
+        .iter()
+        .enumerate()
+        .filter_map(|(idx, item)| {
+            let url = item.get("url").and_then(|u| u.as_str())?;
+            let upgraded = upgrade_thumbnail_url(url);
+            if upgraded.is_empty() {
+                return None;
+            }
+            let width = item.get("width").and_then(|w| w.as_u64()).unwrap_or(0);
+            Some((width, idx, upgraded))
         })
-        .collect()
+        .collect();
+    scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
+    let mut seen = HashSet::new();
+    let mut out = Vec::with_capacity(scored.len());
+    for (_, _, url) in scored {
+        if seen.insert(url.clone()) {
+            out.push(url);
+        }
+    }
+    out
+}
+
+fn primary_thumbnail(thumbnails: &[String], video_id: Option<&str>) -> String {
+    if let Some(first) = thumbnails.iter().find(|u| !u.trim().is_empty()) {
+        return upgrade_thumbnail_url(first);
+    }
+    if let Some(vid) = video_id.filter(|v| !v.trim().is_empty()) {
+        return format!("https://i.ytimg.com/vi/{vid}/hqdefault.jpg");
+    }
+    String::new()
 }
 
 fn has_explicit_badge(item: &Value) -> bool {
@@ -272,6 +306,13 @@ fn build_track(fields: TrackFields<'_>) -> YtmTrack {
     let recording_kind = classify_recording_kind(&title, subtitle_for_kind, live_badge, video_type);
     let recording_label = recording_kind.label_vi().to_string();
     let uri = format!("ytmusic://{}", video_id);
+    let thumbnails = if thumbnails.is_empty() && !video_id.is_empty() {
+        default_video_thumbnails(&video_id)
+    } else {
+        thumbnails
+    };
+    let thumbnail = primary_thumbnail(&thumbnails, Some(&video_id));
+    let artwork_url = thumbnail.clone();
     YtmTrack {
         video_id,
         title,
@@ -281,6 +322,8 @@ fn build_track(fields: TrackFields<'_>) -> YtmTrack {
         duration_sec,
         duration_text,
         thumbnails,
+        thumbnail,
+        artwork_url,
         is_explicit,
         recording_kind,
         recording_label,
@@ -532,13 +575,18 @@ fn parse_responsive_album(item: &Value) -> Option<YtmAlbumSummary> {
         .and_then(|w| w.get("playlistId"))
         .and_then(|v| v.as_str())
         .map(|s| s.to_string());
+    let thumbnails = thumbnails_from(item.get("thumbnail"));
+    let thumbnail = primary_thumbnail(&thumbnails, None);
+    let artwork_url = thumbnail.clone();
     Some(YtmAlbumSummary {
         browse_id,
         playlist_id,
         title,
         artists,
         year,
-        thumbnails: thumbnails_from(item.get("thumbnail")),
+        thumbnails,
+        thumbnail,
+        artwork_url,
         is_explicit: has_explicit_badge(item),
     })
 }
@@ -596,6 +644,8 @@ fn parse_responsive_playlist(item: &Value) -> Option<YtmPlaylistSummary> {
     } else {
         vec![thumb]
     };
+    let thumbnail = primary_thumbnail(&thumbnails, None);
+    let artwork_url = thumbnail.clone();
     Some(YtmPlaylistSummary {
         browse_id,
         playlist_id,
@@ -607,6 +657,8 @@ fn parse_responsive_playlist(item: &Value) -> Option<YtmPlaylistSummary> {
         },
         track_count_text,
         thumbnails,
+        thumbnail,
+        artwork_url,
     })
 }
 
@@ -625,11 +677,16 @@ fn parse_responsive_artist(item: &Value) -> Option<YtmArtistSummary> {
     let subscribers = runs.into_iter().map(|r| r.0).find(|t| {
         t.to_ascii_lowercase().contains("subscriber") || t.to_ascii_lowercase().contains("listener")
     });
+    let thumbnails = thumbnails_from(item.get("thumbnail"));
+    let thumbnail = primary_thumbnail(&thumbnails, None);
+    let artwork_url = thumbnail.clone();
     Some(YtmArtistSummary {
         browse_id,
         name,
         subscribers,
-        thumbnails: thumbnails_from(item.get("thumbnail")),
+        thumbnails,
+        thumbnail,
+        artwork_url,
     })
 }
 
@@ -639,6 +696,7 @@ pub fn parse_search_response(query: &str, root: &Value) -> SearchResponse {
     let mut albums = Vec::new();
     let mut playlists = Vec::new();
     let mut artists = Vec::new();
+    let mut top_result: Option<HomeItem> = None;
 
     let mut seen_track_ids = HashSet::new();
     let mut seen_video_ids = HashSet::new();
@@ -675,6 +733,24 @@ pub fn parse_search_response(query: &str, root: &Value) -> SearchResponse {
                     .or_else(|| card.get("thumbnailRenderer")),
             );
             if let Some(vid) = vid_opt {
+                if top_result.is_none() && !card_title.is_empty() {
+                    let thumb = primary_thumbnail(&thumbs, Some(&vid));
+                    let kind = classify_recording_kind(&card_title, &card_sub, false, vtype_opt.as_deref());
+                    top_result = Some(HomeItem {
+                        id: vid.clone(),
+                        title: card_title.clone(),
+                        subtitle: card_sub.clone(),
+                        artist: card_sub.clone(),
+                        artwork_url: thumb.clone(),
+                        thumbnail: thumb,
+                        item_type: HomeItemKind::Song,
+                        video_id: Some(vid.clone()),
+                        browse_id: None,
+                        playlist_id: None,
+                        recording_kind: Some(kind),
+                        recording_label: Some(kind.label_vi().to_string()),
+                    });
+                }
                 if seen_track_ids.insert(vid.clone()) {
                     let sub_runs = card
                         .get("subtitle")
@@ -711,12 +787,16 @@ pub fn parse_search_response(query: &str, root: &Value) -> SearchResponse {
                     tracks.push(tr);
                 }
             } else if let Some(bid) = bid_opt {
+                let thumbnail = primary_thumbnail(&thumbs, None);
+                let artwork_url = thumbnail.clone();
                 if bid.starts_with("UC") && seen_artist_ids.insert(bid.clone()) {
                     artists.push(YtmArtistSummary {
                         browse_id: bid,
                         name: card_title,
                         subscribers: Some(card_sub),
                         thumbnails: thumbs,
+                        thumbnail,
+                        artwork_url,
                     });
                 } else if (bid.starts_with("MPREb_") || bid.starts_with("OLAK5uy_"))
                     && seen_album_ids.insert(bid.clone())
@@ -728,6 +808,8 @@ pub fn parse_search_response(query: &str, root: &Value) -> SearchResponse {
                         artists: Vec::new(),
                         year: None,
                         thumbnails: thumbs,
+                        thumbnail,
+                        artwork_url,
                         is_explicit: false,
                     });
                 } else if (bid.starts_with("VL") || bid.starts_with("RDCLAK") || bid.starts_with("PL"))
@@ -741,6 +823,8 @@ pub fn parse_search_response(query: &str, root: &Value) -> SearchResponse {
                         author: if card_sub.is_empty() { None } else { Some(card_sub) },
                         track_count_text: None,
                         thumbnails: thumbs,
+                        thumbnail,
+                        artwork_url,
                     });
                 }
             }
@@ -812,13 +896,21 @@ pub fn parse_search_response(query: &str, root: &Value) -> SearchResponse {
         }
     }
 
+    let continuation = root
+        .pointer("/contents/tabbedSearchResultsRenderer/tabs/0/tabRenderer/content/sectionListRenderer/contents/0/musicShelfRenderer/continuations/0/nextContinuationData/continuation")
+        .or_else(|| root.pointer("/continuationContents/musicShelfContinuation/continuations/0/nextContinuationData/continuation"))
+        .and_then(Value::as_str)
+        .map(str::to_string);
+
     SearchResponse {
         query: query.to_string(),
+        top_result,
         tracks,
         videos,
         albums,
         playlists,
         artists,
+        continuation,
     }
 }
 
@@ -974,10 +1066,18 @@ pub fn parse_album_detail(browse_id: &str, root: &Value) -> Result<AlbumDetail, 
         }
     }
 
+    let mix_playlist_id = extract_header_mix_playlist_id(header_node);
+    let continuation = two_col
+        .and_then(|tc| tc.pointer("/secondaryContents/sectionListRenderer/contents/0/musicPlaylistShelfRenderer"))
+        .or_else(|| two_col.and_then(|tc| tc.pointer("/secondaryContents/sectionListRenderer/contents/0/musicShelfRenderer")))
+        .and_then(extract_shelf_continuation);
+
     Ok(AlbumDetail {
         browse_id: browse_id.to_string(),
         playlist_id,
+        mix_playlist_id,
         title,
+        subtitle: subtitle_text,
         artists,
         year,
         description,
@@ -985,6 +1085,7 @@ pub fn parse_album_detail(browse_id: &str, root: &Value) -> Result<AlbumDetail, 
         duration_text,
         thumbnails,
         tracks,
+        continuation,
     })
 }
 
@@ -1015,13 +1116,18 @@ fn parse_two_row_album(item: &Value) -> Option<YtmAlbumSummary> {
         .and_then(|w| w.get("playlistId"))
         .and_then(|v| v.as_str())
         .map(|s| s.to_string());
+    let thumbnails = thumbnails_from(item.get("thumbnailRenderer"));
+    let thumbnail = primary_thumbnail(&thumbnails, None);
+    let artwork_url = thumbnail.clone();
     Some(YtmAlbumSummary {
         browse_id,
         playlist_id,
         title,
         artists: Vec::new(),
         year,
-        thumbnails: thumbnails_from(item.get("thumbnailRenderer")),
+        thumbnails,
+        thumbnail,
+        artwork_url,
         is_explicit: false,
     })
 }
@@ -1122,14 +1228,28 @@ pub fn parse_artist_detail(browse_id: &str, root: &Value) -> Result<ArtistDetail
         .unwrap_or_default();
 
     let mut top_songs = Vec::new();
+    let mut top_playlist_id = None;
     let mut albums = Vec::new();
     let mut singles = Vec::new();
+    let mut playlists = Vec::new();
     let mut videos = Vec::new();
     let mut live_performances = Vec::new();
+    let mut related_artists = Vec::new();
     let mut extra_desc = None;
+    let mix_playlist_id = header
+        .pointer("/startRadioButton/buttonRenderer/navigationEndpoint/watchPlaylistEndpoint/playlistId")
+        .or_else(|| header.pointer("/startRadioButton/buttonRenderer/navigationEndpoint/watchEndpoint/playlistId"))
+        .and_then(Value::as_str)
+        .map(str::to_string);
 
     for sec in sections {
         if let Some(shelf) = sec.get("musicShelfRenderer") {
+            if top_playlist_id.is_none() {
+                top_playlist_id = shelf
+                    .pointer("/bottomEndpoint/browseEndpoint/browseId")
+                    .and_then(Value::as_str)
+                    .map(|b| b.strip_prefix("VL").unwrap_or(b).to_string());
+            }
             if let Some(rows) = shelf.get("contents").and_then(|c| c.as_array()) {
                 for row in rows {
                     if let Some(item) = row.get("musicResponsiveListItemRenderer") {
@@ -1176,6 +1296,15 @@ pub fn parse_artist_detail(browse_id: &str, root: &Value) -> Result<ArtistDetail
                         if let Some(tr) = parse_two_row_track(two_row, &artist_ref) {
                             videos.push(tr);
                         }
+                    } else if shelf_title.contains("fan")
+                        || shelf_title.contains("similar")
+                        || shelf_title.contains("related")
+                    {
+                        if let Some(rel) = parse_two_row_artist_summary(two_row) {
+                            related_artists.push(rel);
+                        }
+                    } else if let Some(pl) = parse_two_row_playlist_summary(two_row) {
+                        playlists.push(pl);
                     }
                 }
             }
@@ -1197,11 +1326,15 @@ pub fn parse_artist_detail(browse_id: &str, root: &Value) -> Result<ArtistDetail
         subscribers,
         views,
         thumbnails,
+        mix_playlist_id,
+        top_playlist_id,
         top_songs,
         albums,
         singles,
+        playlists,
         videos,
         live_performances,
+        related_artists,
     })
 }
 
@@ -1265,6 +1398,7 @@ pub fn parse_lrc_lines(
                         start_ms: w_ms,
                         end_ms: w_ms + 300,
                         text: word_text,
+                        bg: false,
                     });
                 }
             }
@@ -1283,6 +1417,10 @@ pub fn parse_lrc_lines(
                 end_ms: ts + 4000,
                 text: clean_text.clone(),
                 words: words.clone(),
+                romanization: None,
+                translation: None,
+                agent: None,
+                instrumental: false,
             });
         }
     }
@@ -1308,40 +1446,6 @@ fn captures_to_ms(min_s: &str, sec_s: &str, frac_s: Option<&str>) -> Option<u64>
     Some(mins * 60_000 + secs * 1000 + frac_ms)
 }
 
-fn is_predominantly_latin(s: &str) -> bool {
-    let mut alpha = 0usize;
-    let mut latin = 0usize;
-    for ch in s.chars() {
-        if ch.is_alphabetic() {
-            alpha += 1;
-            if ch.is_ascii_alphabetic() {
-                latin += 1;
-            }
-        }
-    }
-    alpha > 0 && latin * 2 >= alpha
-}
-
-fn script_compatible(title: Option<&str>, lyrics: &str) -> bool {
-    let Some(t) = title else {
-        return true;
-    };
-    if !is_predominantly_latin(t) {
-        return true;
-    }
-    let mut alpha = 0usize;
-    let mut latin = 0usize;
-    for ch in lyrics.chars() {
-        if ch.is_alphabetic() {
-            alpha += 1;
-            if ch.is_ascii_alphabetic() {
-                latin += 1;
-            }
-        }
-    }
-    alpha == 0 || latin * 5 >= alpha
-}
-
 pub async fn fetch_lyrics(
     client: &InnerTubeClient,
     video_id: &str,
@@ -1349,315 +1453,521 @@ pub async fn fetch_lyrics(
     artist_opt: Option<&str>,
     duration_opt: Option<u64>,
 ) -> Result<LyricsResult, YtmError> {
-    let mut resolved_title = title_opt.map(clean_track_title).filter(|s| !s.is_empty());
-    let mut resolved_artist = artist_opt
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty());
-    let mut resolved_dur = duration_opt;
+    crate::ytmusic::lyrics::fetch_multi_provider_lyrics(
+        client,
+        video_id,
+        title_opt,
+        artist_opt,
+        duration_opt,
+    )
+    .await
+}
 
-    let mut fallback_simp: Option<LyricsResult> = None;
+fn extract_header_mix_playlist_id(header_node: &Value) -> Option<String> {
+    header_node
+        .get("buttons")
+        .and_then(Value::as_array)?
+        .iter()
+        .flat_map(|b| {
+            b.pointer("/menuRenderer/items")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+        })
+        .find_map(|item| {
+            let pid = item
+                .pointer("/menuNavigationItemRenderer/navigationEndpoint/watchPlaylistEndpoint/playlistId")
+                .and_then(Value::as_str)?;
+            pid.starts_with("RD").then(|| pid.to_string())
+        })
+}
 
-    if let Ok(resp) = client
-        .http()
-        .get(format!("https://api-lyrics.simpmusic.org/v1/{}", video_id))
-        .header("User-Agent", SIMPMUSIC_LYRICS_UA)
-        .send()
-        .await
+fn extract_shelf_continuation(shelf: &Value) -> Option<String> {
+    if let Some(tok) = shelf
+        .pointer("/continuations/0/nextContinuationData/continuation")
+        .and_then(Value::as_str)
     {
-        if resp.status().is_success() {
-            if let Ok(json) = resp.json::<Value>().await {
-                if let Some(items) = json.get("data").and_then(|d| d.as_array()) {
-                    if let Some(res) = pick_best_simpmusic_lyrics(
-                        video_id,
-                        items,
-                        resolved_title.as_deref(),
-                        resolved_dur,
-                    ) {
-                        if res.has_time_sync
-                            && script_compatible(resolved_title.as_deref(), &res.plain_lyrics)
-                        {
-                            return Ok(res);
-                        }
-                        fallback_simp = Some(res);
+        return Some(tok.to_string());
+    }
+    shelf
+        .get("contents")
+        .and_then(Value::as_array)?
+        .iter()
+        .find_map(|item| {
+            item.pointer("/continuationItemRenderer/continuationEndpoint/continuationCommand/token")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+        })
+}
+
+fn parse_two_row_artist_summary(item: &Value) -> Option<YtmArtistSummary> {
+    let (_, bid_opt, _) = extract_nav_id(item.get("navigationEndpoint"));
+    let browse_id = bid_opt.filter(|id| id.starts_with("UC"))?;
+    let name = runs_text(item.get("title"));
+    if name.is_empty() {
+        return None;
+    }
+    let subscribers = Some(runs_text(item.get("subtitle"))).filter(|s| !s.is_empty());
+    let thumbnails = thumbnails_from(item.get("thumbnailRenderer"));
+    let thumbnail = primary_thumbnail(&thumbnails, None);
+    let artwork_url = thumbnail.clone();
+    Some(YtmArtistSummary {
+        browse_id,
+        name,
+        subscribers,
+        thumbnails,
+        thumbnail,
+        artwork_url,
+    })
+}
+
+fn parse_two_row_playlist_summary(item: &Value) -> Option<YtmPlaylistSummary> {
+    let nav = item.get("navigationEndpoint");
+    let (_, bid_opt, _) = extract_nav_id(nav);
+    let playlist_id = extract_watch_playlist_id(nav);
+    let browse_id = bid_opt.or_else(|| playlist_id.as_ref().map(|p| format!("VL{p}")))?;
+    if !browse_id.starts_with("VL") && !browse_id.starts_with("RD") && !browse_id.starts_with("PL") {
+        return None;
+    }
+    let title = runs_text(item.get("title"));
+    if title.is_empty() {
+        return None;
+    }
+    let author = Some(runs_text(item.get("subtitle"))).filter(|s| !s.is_empty());
+    let thumbnails = thumbnails_from(item.get("thumbnailRenderer"));
+    let thumbnail = primary_thumbnail(&thumbnails, None);
+    let artwork_url = thumbnail.clone();
+    let pid = playlist_id.or_else(|| Some(browse_id.strip_prefix("VL").unwrap_or(&browse_id).to_string()));
+    Some(YtmPlaylistSummary {
+        browse_id,
+        playlist_id: pid,
+        title,
+        author,
+        track_count_text: None,
+        thumbnails,
+        thumbnail,
+        artwork_url,
+    })
+}
+
+pub fn swap_album_videos_for_songs(album: &mut AlbumDetail, vr_next: &Value) {
+    let Some(contents) = vr_next
+        .pointer("/contents/singleColumnWatchNextResults/playlist/playlist/contents")
+        .and_then(Value::as_array)
+    else {
+        return;
+    };
+    let title_ok = vr_next
+        .pointer("/contents/singleColumnWatchNextResults/playlist/playlist/title")
+        .and_then(Value::as_str)
+        .is_some_and(|t| t.starts_with("Album"));
+    if !title_ok || contents.len() != album.tracks.len() {
+        return;
+    }
+    let norm = |s: &str| -> String {
+        let base = s.split(['(', '[']).next().unwrap_or(s);
+        base.chars()
+            .filter(|c| c.is_alphanumeric())
+            .flat_map(char::to_lowercase)
+            .collect()
+    };
+    for (track, item) in album.tracks.iter_mut().zip(contents.iter()) {
+        let r = &item["playlistPanelVideoRenderer"];
+        let Some(vid) = r["videoId"].as_str() else {
+            continue;
+        };
+        let vr_title = runs_text(r.get("title"));
+        if vid != track.video_id && !vr_title.is_empty() && norm(&track.title) == norm(&vr_title) {
+            track.video_id = vid.to_string();
+            track.uri = format!("ytmusic://{vid}");
+            if let Some(len_txt) = Some(runs_text(r.get("lengthText"))).filter(|s| !s.is_empty()) {
+                track.duration_sec = parse_duration_sec(&len_txt).or(track.duration_sec);
+                track.duration_text = Some(len_txt);
+            }
+        }
+    }
+}
+
+pub fn parse_playlist_detail(browse_id: &str, root: &Value) -> Result<PlaylistDetail, YtmError> {
+    if browse_id == "FEmusic_liked_videos" {
+        let shelf = root
+            .pointer("/contents/singleColumnBrowseResultsRenderer/tabs/0/tabRenderer/content/sectionListRenderer/contents")
+            .and_then(Value::as_array)
+            .and_then(|arr| arr.iter().find_map(|s| s.get("musicShelfRenderer")));
+        let mut tracks = Vec::new();
+        if let Some(rows) = shelf.and_then(|s| s.get("contents")).and_then(Value::as_array) {
+            for row in rows {
+                if let Some(item) = row.get("musicResponsiveListItemRenderer") {
+                    if item["musicItemRendererDisplayPolicy"].as_str()
+                        == Some("MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT")
+                    {
+                        continue;
+                    }
+                    if let Some((tr, _)) = parse_responsive_track(item, &[], None, &[]) {
+                        tracks.push(tr);
                     }
                 }
             }
         }
+        let continuation = shelf.and_then(extract_shelf_continuation);
+        let thumb = tracks.first().map(|t| t.thumbnail.clone()).unwrap_or_default();
+        return Ok(PlaylistDetail {
+            browse_id: browse_id.to_string(),
+            playlist_id: "LM".to_string(),
+            mix_playlist_id: None,
+            title: "Bài hát đã thích".to_string(),
+            subtitle: "YouTube Music".to_string(),
+            author: None,
+            description: None,
+            track_count: tracks.len(),
+            duration_text: None,
+            thumbnails: if thumb.is_empty() { Vec::new() } else { vec![thumb.clone()] },
+            thumbnail: thumb,
+            owned: true,
+            tracks,
+            continuation,
+        });
     }
 
-    if resolved_title.is_none() || resolved_artist.is_none() {
-        if let Ok(player) = client
-            .post_innertube(
-                InnerTubeClientKind::VisionOs,
-                "player",
-                json!({ "videoId": video_id, "contentCheckOk": true, "racyCheckOk": true }),
-            )
-            .await
-        {
-            if resolved_title.is_none() {
-                resolved_title = player
-                    .get("videoDetails")
-                    .and_then(|d| d.get("title"))
-                    .and_then(|v| v.as_str())
-                    .map(clean_track_title);
-            }
-            if resolved_artist.is_none() {
-                resolved_artist = player
-                    .get("videoDetails")
-                    .and_then(|d| d.get("author"))
-                    .and_then(|v| v.as_str())
-                    .map(|s| s.trim().trim_end_matches(" - Topic").to_string());
-            }
-            if resolved_dur.is_none() {
-                resolved_dur = player
-                    .get("videoDetails")
-                    .and_then(|d| d.get("lengthSeconds"))
-                    .and_then(|v| {
-                        v.as_str()
-                            .and_then(|s| s.parse::<u64>().ok())
-                            .or_else(|| v.as_u64())
-                    });
-            }
-        }
-    }
+    let detail = parse_album_detail(browse_id, root)?;
+    let two_col = root.pointer("/contents/twoColumnBrowseResultsRenderer");
+    let owned = two_col
+        .and_then(|tc| {
+            tc.pointer("/tabs/0/tabRenderer/content/sectionListRenderer/contents/0/musicEditablePlaylistDetailHeaderRenderer")
+        })
+        .is_some();
+    let author = detail.artists.first().map(|a| a.name.clone()).or_else(|| {
+        two_col
+            .and_then(|tc| tc.pointer("/tabs/0/tabRenderer/content/sectionListRenderer/contents/0/musicResponsiveHeaderRenderer/facepile/avatarStackViewModel/text/content"))
+            .and_then(Value::as_str)
+            .map(str::to_string)
+    });
+    let playlist_id = browse_id
+        .strip_prefix("VL")
+        .unwrap_or(browse_id)
+        .to_string();
+    let thumbnail = primary_thumbnail(&detail.thumbnails, None);
+    Ok(PlaylistDetail {
+        browse_id: browse_id.to_string(),
+        playlist_id,
+        mix_playlist_id: detail.mix_playlist_id,
+        title: detail.title,
+        subtitle: detail.subtitle,
+        author,
+        description: detail.description,
+        track_count: detail.track_count,
+        duration_text: detail.duration_text,
+        thumbnails: detail.thumbnails,
+        thumbnail,
+        owned,
+        tracks: detail.tracks,
+        continuation: detail.continuation,
+    })
+}
 
-    if let Some(title) = resolved_title.as_deref() {
-        let mut lrc_url = format!(
-            "https://lrclib.net/api/search?track_name={}",
-            urlencoding::encode(title)
-        );
-        if let Some(artist) = resolved_artist.as_deref() {
-            lrc_url.push_str(&format!("&artist_name={}", urlencoding::encode(artist)));
-        }
-        if let Ok(resp) = client
-            .http()
-            .get(&lrc_url)
-            .header("User-Agent", "VelunaMusic/1.0")
-            .send()
-            .await
-        {
-            if resp.status().is_success() {
-                if let Ok(items) = resp.json::<Vec<Value>>().await {
-                    if let Some(res) = pick_best_lrclib_lyrics(video_id, &items, resolved_dur) {
-                        if res.has_time_sync {
-                            return Ok(res);
-                        }
-                        if fallback_simp.is_none() {
-                            fallback_simp = Some(res);
-                        }
-                    }
-                }
+pub fn parse_playlist_continuation(root: &Value) -> (Vec<YtmTrack>, Option<String>) {
+    let appended = root
+        .pointer("/onResponseReceivedActions/0/appendContinuationItemsAction/continuationItems")
+        .and_then(Value::as_array);
+    let shelf = root
+        .pointer("/continuationContents/musicPlaylistShelfContinuation")
+        .or_else(|| root.pointer("/continuationContents/musicShelfContinuation"));
+    let rows = appended.or_else(|| shelf.and_then(|s| s.get("contents")).and_then(Value::as_array));
+
+    let mut tracks = Vec::new();
+    let mut token = shelf.and_then(extract_shelf_continuation);
+    if let Some(items) = rows {
+        for row in items {
+            if token.is_none() {
+                token = row
+                    .pointer("/continuationItemRenderer/continuationEndpoint/continuationCommand/token")
+                    .and_then(Value::as_str)
+                    .map(str::to_string);
             }
-        }
-    }
-
-    if let Some(simp) = fallback_simp {
-        return Ok(simp);
-    }
-
-    if let Ok(next_json) = client
-        .post_innertube(
-            InnerTubeClientKind::WebRemix,
-            "next",
-            json!({ "videoId": video_id }),
-        )
-        .await
-    {
-        if let Some(tabs) = next_json
-            .get("contents")
-            .and_then(|c| c.get("singleColumnMusicWatchNextResultsRenderer"))
-            .and_then(|s| s.get("tabbedRenderer"))
-            .and_then(|t| t.get("watchNextTabbedResultsRenderer"))
-            .and_then(|w| w.get("tabs"))
-            .and_then(|a| a.as_array())
-        {
-            let lyrics_browse_id = tabs.iter().find_map(|tab| {
-                tab.get("tabRenderer")
-                    .and_then(|r| r.get("endpoint"))
-                    .and_then(|e| e.get("browseEndpoint"))
-                    .and_then(|b| b.get("browseId"))
-                    .and_then(|id| id.as_str())
-                    .filter(|id| id.starts_with("MPLYt_"))
-                    .map(|s| s.to_string())
-            });
-
-            if let Some(browse_id) = lyrics_browse_id {
-                if let Ok(lyr_json) = client
-                    .post_innertube(
-                        InnerTubeClientKind::WebRemix,
-                        "browse",
-                        json!({ "browseId": browse_id }),
-                    )
-                    .await
+            if let Some(item) = row.get("musicResponsiveListItemRenderer") {
+                if item["musicItemRendererDisplayPolicy"].as_str()
+                    == Some("MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT")
                 {
-                    let plain = lyr_json
-                        .get("contents")
-                        .and_then(|c| c.get("sectionListRenderer"))
-                        .and_then(|s| s.get("contents"))
-                        .and_then(|a| a.as_array())
-                        .and_then(|a| a.first())
-                        .and_then(|f| f.get("musicDescriptionShelfRenderer"))
-                        .map(|d| runs_text(d.get("description")))
-                        .unwrap_or_default();
+                    continue;
+                }
+                if let Some((tr, _)) = parse_responsive_track(item, &[], None, &[]) {
+                    tracks.push(tr);
+                }
+            }
+        }
+    }
+    (tracks, token)
+}
 
-                    if !plain.trim().is_empty() {
-                        return Ok(LyricsResult {
-                            video_id: video_id.to_string(),
-                            source_provider: "ytmusic".to_string(),
-                            has_time_sync: false,
-                            has_word_sync: false,
-                            synced_lrc: None,
-                            plain_lyrics: plain,
-                            lines: Vec::new(),
-                        });
+pub fn parse_up_next_response(root: &Value) -> UpNextResponse {
+    let tabs = root
+        .pointer("/contents/singleColumnMusicWatchNextResultsRenderer/tabbedRenderer/watchNextTabbedResultsRenderer/tabs")
+        .and_then(Value::as_array);
+    let lyrics_browse_id = tabs.and_then(|arr| {
+        arr.iter().find_map(|tab| {
+            tab.pointer("/tabRenderer/endpoint/browseEndpoint/browseId")
+                .and_then(Value::as_str)
+                .filter(|id| id.starts_with("MPLYt_"))
+                .map(str::to_string)
+        })
+    });
+
+    let panel = root
+        .pointer("/contents/singleColumnMusicWatchNextResultsRenderer/tabbedRenderer/watchNextTabbedResultsRenderer/tabs/0/tabRenderer/content/musicQueueRenderer/content/playlistPanelRenderer")
+        .or_else(|| root.pointer("/continuationContents/playlistPanelContinuation"));
+
+    let mut tracks = Vec::new();
+    let mut seen = HashSet::new();
+    if let Some(contents) = panel.and_then(|p| p.get("contents")).and_then(Value::as_array) {
+        for entry in contents {
+            let renderer = entry
+                .pointer("/playlistPanelVideoWrapperRenderer/primaryRenderer/playlistPanelVideoRenderer")
+                .or_else(|| entry.get("playlistPanelVideoRenderer"));
+            let Some(r) = renderer else {
+                continue;
+            };
+            let Some(video_id) = r["videoId"].as_str().filter(|id| crate::ytmusic::valid_video_id(id)) else {
+                continue;
+            };
+            if !seen.insert(video_id.to_string()) {
+                continue;
+            }
+            let title = runs_text(r.get("title"));
+            if title.is_empty() {
+                continue;
+            }
+            let byline_runs = r
+                .get("longBylineText")
+                .or_else(|| r.get("shortBylineText"))
+                .and_then(|b| b.get("runs"))
+                .and_then(Value::as_array)
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|run| {
+                            Some((
+                                run.get("text")?.as_str()?.to_string(),
+                                run.pointer("/navigationEndpoint/browseEndpoint/browseId")
+                                    .and_then(Value::as_str)
+                                    .map(str::to_string),
+                            ))
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default();
+            let byline_text = runs_text(r.get("longBylineText").or_else(|| r.get("shortBylineText")));
+            let (artists, album, _) = split_artists_and_album(&byline_runs);
+            let dur_text = Some(runs_text(r.get("lengthText"))).filter(|s| !s.is_empty());
+            let thumbs = thumbnails_from(r.get("thumbnail"));
+            let is_explicit = has_explicit_badge(r);
+            let vtype = r
+                .pointer("/navigationEndpoint/watchEndpoint/watchEndpointMusicSupportedConfigs/watchEndpointMusicConfig/musicVideoType")
+                .and_then(Value::as_str);
+            tracks.push(build_track(TrackFields {
+                video_id: video_id.to_string(),
+                title,
+                artists,
+                album,
+                duration_text: dur_text,
+                subtitle_for_kind: &byline_text,
+                thumbnails: thumbs,
+                is_explicit,
+                live_badge: false,
+                video_type: vtype,
+            }));
+        }
+    }
+
+    let continuation = panel
+        .and_then(|p| p.pointer("/continuations/0/nextRadioContinuationData/continuation"))
+        .or_else(|| panel.and_then(|p| p.pointer("/continuations/0/nextContinuationData/continuation")))
+        .and_then(Value::as_str)
+        .map(str::to_string);
+
+    UpNextResponse {
+        tracks,
+        continuation,
+        lyrics_browse_id,
+    }
+}
+
+pub fn parse_search_suggestions(root: &Value) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut seen = HashSet::new();
+    if let Some(sections) = root.get("contents").and_then(Value::as_array) {
+        for sec in sections {
+            let Some(items) = sec
+                .pointer("/searchSuggestionsSectionRenderer/contents")
+                .and_then(Value::as_array)
+            else {
+                continue;
+            };
+            for item in items {
+                let query = item
+                    .pointer("/searchSuggestionRenderer/navigationEndpoint/searchEndpoint/query")
+                    .or_else(|| {
+                        item.pointer("/historySuggestionRenderer/navigationEndpoint/searchEndpoint/query")
+                    })
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|q| !q.is_empty());
+                if let Some(q) = query {
+                    if seen.insert(q.to_lowercase()) {
+                        out.push(q.to_string());
                     }
                 }
             }
         }
     }
-
-    Err(YtmError::NotFound(format!(
-        "Lyrics not found for {}",
-        video_id
-    )))
+    out
 }
 
-fn pick_best_simpmusic_lyrics(
-    video_id: &str,
-    items: &[Value],
-    title: Option<&str>,
-    target_dur: Option<u64>,
-) -> Option<LyricsResult> {
-    let mut best: Option<(i64, LyricsResult)> = None;
-    for item in items {
-        let synced = item
-            .get("syncedLyrics")
-            .and_then(|v| v.as_str())
-            .map(|s| s.to_string())
-            .filter(|s| !s.trim().is_empty());
-        let rich = item
-            .get("richSyncLyrics")
-            .and_then(|v| v.as_str())
-            .map(|s| s.to_string())
-            .filter(|s| !s.trim().is_empty());
-        let plain = item
-            .get("plainLyric")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string();
-        let (lines, has_word_sync) = parse_lrc_lines(synced.as_deref(), rich.as_deref());
-        let has_time_sync = !lines.is_empty();
-        if !has_time_sync && plain.trim().is_empty() {
-            continue;
-        }
-        let vote = item.get("vote").and_then(|v| v.as_i64()).unwrap_or(0);
-        let dur = item.get("durationSeconds").and_then(|v| v.as_u64());
-        let mut score = vote * 10;
-        if has_time_sync {
-            score += 500;
-        }
-        if has_word_sync {
-            score += 100;
-        }
-        let check_text = synced.as_deref().unwrap_or(&plain);
-        if script_compatible(title, check_text) {
-            score += 300;
-        }
-        if let (Some(td), Some(d)) = (target_dur, dur) {
-            let diff = td.abs_diff(d);
-            if diff <= 5 {
-                score += 100;
-            } else if diff > 25 {
-                score -= 100;
+pub fn parse_explore_response(
+    explore_root: Option<&Value>,
+    moods_root: Option<&Value>,
+    charts_root: Option<&Value>,
+) -> ExploreResponse {
+    let mut moods: Vec<HomeMoodChip> = Vec::new();
+    let mut seen_moods = HashSet::new();
+    let mut shelves: Vec<HomeShelf> = Vec::new();
+    let mut top_songs: Vec<YtmTrack> = Vec::new();
+    let mut new_albums: Vec<YtmAlbumSummary> = Vec::new();
+    let mut trending_playlists: Vec<YtmPlaylistSummary> = Vec::new();
+
+    if let Some(ex) = explore_root {
+        let parsed = parse_home_response(ex);
+        for c in parsed.chips {
+            if seen_moods.insert((c.label.clone(), c.params.clone())) {
+                moods.push(c);
             }
         }
-        let plain_out = if plain.trim().is_empty() {
-            lines
-                .iter()
-                .map(|l| l.text.as_str())
-                .collect::<Vec<_>>()
-                .join("\n")
-        } else {
-            plain
-        };
-        let candidate = LyricsResult {
-            video_id: video_id.to_string(),
-            source_provider: "simpmusic".to_string(),
-            has_time_sync,
-            has_word_sync,
-            synced_lrc: synced.or(rich),
-            plain_lyrics: plain_out,
-            lines,
-        };
-        if best.as_ref().is_none_or(|(b_score, _)| score > *b_score) {
-            best = Some((score, candidate));
+        for shelf in parsed.shelves {
+            for item in &shelf.items {
+                if item.item_type == HomeItemKind::Album {
+                    if let Some(ref bid) = item.browse_id {
+                        if !new_albums.iter().any(|a| &a.browse_id == bid) {
+                            new_albums.push(YtmAlbumSummary {
+                                browse_id: bid.clone(),
+                                playlist_id: item.playlist_id.clone(),
+                                title: item.title.clone(),
+                                artists: vec![ArtistRef {
+                                    id: None,
+                                    name: item.artist.clone(),
+                                }],
+                                year: None,
+                                thumbnails: vec![item.thumbnail.clone()],
+                                thumbnail: item.thumbnail.clone(),
+                                artwork_url: item.artwork_url.clone(),
+                                is_explicit: false,
+                            });
+                        }
+                    }
+                }
+            }
+            shelves.push(shelf);
         }
     }
-    best.map(|(_, r)| r)
-}
 
-fn pick_best_lrclib_lyrics(
-    video_id: &str,
-    items: &[Value],
-    target_dur: Option<u64>,
-) -> Option<LyricsResult> {
-    let mut best: Option<(i64, LyricsResult)> = None;
-    for item in items {
-        let synced = item
-            .get("syncedLyrics")
-            .and_then(|v| v.as_str())
-            .map(|s| s.to_string())
-            .filter(|s| !s.trim().is_empty());
-        let plain = item
-            .get("plainLyrics")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string();
-        let (lines, has_word_sync) = parse_lrc_lines(synced.as_deref(), None);
-        let has_time_sync = !lines.is_empty();
-        if !has_time_sync && plain.trim().is_empty() {
-            continue;
-        }
-        let dur = item
-            .get("duration")
-            .and_then(|v| v.as_f64())
-            .map(|d| d.round() as u64);
-        let mut score = if has_time_sync { 500 } else { 100 };
-        if let (Some(td), Some(d)) = (target_dur, dur) {
-            let diff = td.abs_diff(d);
-            if diff <= 5 {
-                score += 200;
-            } else if diff <= 15 {
-                score += 80;
-            } else if diff > 30 {
-                score -= 200;
+    if let Some(md) = moods_root {
+        let parsed = parse_home_response(md);
+        for c in parsed.chips {
+            if seen_moods.insert((c.label.clone(), c.params.clone())) {
+                moods.push(c);
             }
         }
-        let plain_out = if plain.trim().is_empty() {
-            lines
-                .iter()
-                .map(|l| l.text.as_str())
-                .collect::<Vec<_>>()
-                .join("\n")
-        } else {
-            plain
-        };
-        let candidate = LyricsResult {
-            video_id: video_id.to_string(),
-            source_provider: "lrclib".to_string(),
-            has_time_sync,
-            has_word_sync,
-            synced_lrc: synced,
-            plain_lyrics: plain_out,
-            lines,
-        };
-        if best.as_ref().is_none_or(|(b_score, _)| score > *b_score) {
-            best = Some((score, candidate));
+    }
+
+    if let Some(ch) = charts_root {
+        let parsed = parse_home_response(ch);
+        for shelf in parsed.shelves {
+            for item in &shelf.items {
+                match item.item_type {
+                    HomeItemKind::Song | HomeItemKind::Video => {
+                        if let Some(ref vid) = item.video_id {
+                            if !top_songs.iter().any(|t| &t.video_id == vid) {
+                                let kind = item.recording_kind.unwrap_or(RecordingKind::Original);
+                                top_songs.push(YtmTrack {
+                                    video_id: vid.clone(),
+                                    title: item.title.clone(),
+                                    artists: vec![ArtistRef {
+                                        id: None,
+                                        name: item.artist.clone(),
+                                    }],
+                                    artist_text: item.artist.clone(),
+                                    album: None,
+                                    duration_sec: None,
+                                    duration_text: None,
+                                    thumbnails: vec![item.thumbnail.clone()],
+                                    thumbnail: item.thumbnail.clone(),
+                                    artwork_url: item.artwork_url.clone(),
+                                    is_explicit: false,
+                                    recording_kind: kind,
+                                    recording_label: kind.label_vi().to_string(),
+                                    source: "ytmusic".to_string(),
+                                    uri: format!("ytmusic://{vid}"),
+                                });
+                            }
+                        }
+                    }
+                    HomeItemKind::Playlist => {
+                        if let Some(ref bid) = item.browse_id {
+                            if !trending_playlists.iter().any(|p| &p.browse_id == bid) {
+                                trending_playlists.push(YtmPlaylistSummary {
+                                    browse_id: bid.clone(),
+                                    playlist_id: item.playlist_id.clone(),
+                                    title: item.title.clone(),
+                                    author: Some(item.artist.clone()).filter(|s| !s.is_empty()),
+                                    track_count_text: None,
+                                    thumbnails: vec![item.thumbnail.clone()],
+                                    thumbnail: item.thumbnail.clone(),
+                                    artwork_url: item.artwork_url.clone(),
+                                });
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if !shelves.iter().any(|s| s.title == shelf.title) {
+                shelves.push(shelf);
+            }
         }
     }
-    best.map(|(_, r)| r)
+
+    ExploreResponse {
+        moods,
+        shelves,
+        top_songs,
+        new_albums,
+        trending_playlists,
+    }
 }
 
+pub fn parse_account_status(root: &Value, signed_in: bool) -> YtmAccountStatus {
+    fn find_header<'a>(v: &'a Value) -> Option<&'a Value> {
+        match v {
+            Value::Object(m) => m
+                .get("activeAccountHeaderRenderer")
+                .or_else(|| m.values().find_map(find_header)),
+            Value::Array(a) => a.iter().find_map(find_header),
+            _ => None,
+        }
+    }
+    let Some(hdr) = find_header(root) else {
+        return YtmAccountStatus {
+            signed_in,
+            ..Default::default()
+        };
+    };
+    let account_name = Some(runs_text(hdr.get("accountName"))).filter(|s| !s.is_empty());
+    let account_handle = Some(runs_text(hdr.get("channelHandle"))).filter(|s| !s.is_empty());
+    let avatar_url = Some(best_thumbnail(hdr.get("accountPhoto"))).filter(|s| !s.is_empty());
+    YtmAccountStatus {
+        signed_in,
+        account_name,
+        account_handle,
+        avatar_url,
+    }
+}
 fn extract_browse_page_type(nav: Option<&Value>) -> Option<String> {
     nav?
         .get("browseEndpoint")?
@@ -1794,10 +2104,14 @@ fn parse_home_two_row_item(item: &Value, shelf_title_lower: &str) -> Option<Home
     let page_type = extract_browse_page_type(nav);
     let playlist_id = extract_watch_playlist_id(nav).or_else(|| extract_watch_playlist_id(overlay_nav));
     let video_type = nav_vtype.or(ov_vtype);
-    let thumbnail = best_thumbnail(item.get("thumbnailRenderer").or_else(|| item.get("thumbnail")));
+    let mut thumbnail = best_thumbnail(item.get("thumbnailRenderer").or_else(|| item.get("thumbnail")));
     let artist = home_artist_from_subtitle(item, &subtitle);
 
     if let Some(vid) = nav_vid {
+        if thumbnail.is_empty() {
+            thumbnail = format!("https://i.ytimg.com/vi/{vid}/hqdefault.jpg");
+        }
+        let artwork_url = thumbnail.clone();
         let is_video = shelf_title_lower.contains("video")
             || matches!(
                 video_type.as_deref(),
@@ -1810,6 +2124,7 @@ fn parse_home_two_row_item(item: &Value, shelf_title_lower: &str) -> Option<Home
             subtitle,
             artist,
             thumbnail,
+            artwork_url,
             item_type: if is_video {
                 HomeItemKind::Video
             } else {
@@ -1839,12 +2154,14 @@ fn parse_home_two_row_item(item: &Value, shelf_title_lower: &str) -> Option<Home
         } else {
             return None;
         };
+        let artwork_url = thumbnail.clone();
         return Some(HomeItem {
             id: bid.clone(),
             title,
             subtitle,
             artist,
             thumbnail,
+            artwork_url,
             item_type,
             video_id: None,
             browse_id: Some(bid),
@@ -1860,12 +2177,14 @@ fn parse_home_two_row_item(item: &Value, shelf_title_lower: &str) -> Option<Home
         } else {
             format!("VL{pid}")
         };
+        let artwork_url = thumbnail.clone();
         return Some(HomeItem {
             id: bid.clone(),
             title,
             subtitle,
             artist,
             thumbnail,
+            artwork_url,
             item_type: HomeItemKind::Playlist,
             video_id: None,
             browse_id: Some(bid),
@@ -1876,6 +2195,10 @@ fn parse_home_two_row_item(item: &Value, shelf_title_lower: &str) -> Option<Home
     }
 
     if let Some(vid) = ov_vid {
+        if thumbnail.is_empty() {
+            thumbnail = format!("https://i.ytimg.com/vi/{vid}/hqdefault.jpg");
+        }
+        let artwork_url = thumbnail.clone();
         let is_video = shelf_title_lower.contains("video")
             || matches!(
                 video_type.as_deref(),
@@ -1888,6 +2211,7 @@ fn parse_home_two_row_item(item: &Value, shelf_title_lower: &str) -> Option<Home
             subtitle,
             artist,
             thumbnail,
+            artwork_url,
             item_type: if is_video {
                 HomeItemKind::Video
             } else {
@@ -1923,13 +2247,18 @@ fn parse_home_responsive_item(item: &Value, shelf_title_lower: &str) -> Option<H
         if let Some(dur) = &tr.duration_text {
             sub_parts.push(dur.clone());
         }
-        let thumbnail = best_thumbnail(item.get("thumbnail"));
+        let mut thumbnail = best_thumbnail(item.get("thumbnail"));
+        if thumbnail.is_empty() {
+            thumbnail = tr.thumbnail.clone();
+        }
+        let artwork_url = thumbnail.clone();
         return Some(HomeItem {
             id: tr.video_id.clone(),
             title: tr.title,
             subtitle: sub_parts.join(" · "),
             artist: tr.artist_text,
             thumbnail,
+            artwork_url,
             item_type: if is_video {
                 HomeItemKind::Video
             } else {
@@ -1971,12 +2300,15 @@ fn parse_home_responsive_item(item: &Value, shelf_title_lower: &str) -> Option<H
         .collect::<Vec<_>>()
         .join("");
     let artist = subtitle.trim().to_string();
+    let thumbnail = best_thumbnail(item.get("thumbnail"));
+    let artwork_url = thumbnail.clone();
     Some(HomeItem {
         id: bid.clone(),
         title,
         subtitle,
         artist,
-        thumbnail: best_thumbnail(item.get("thumbnail")),
+        thumbnail,
+        artwork_url,
         item_type,
         video_id: None,
         browse_id: Some(bid),
@@ -2141,6 +2473,7 @@ pub fn parse_home_response(root: &Value) -> HomeResponse {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn recording_kind_distinguishes_variants() {
@@ -2443,6 +2776,12 @@ mod tests {
             song.thumbnail,
             "https://lh3.googleusercontent.com/demo=w544-h544-l90-rj"
         );
+        assert_eq!(song.artwork_url, song.thumbnail);
+        let song_json = serde_json::to_value(song).expect("serialize home item");
+        assert_eq!(
+            song_json.get("artworkUrl").and_then(|v| v.as_str()),
+            Some("https://lh3.googleusercontent.com/demo=w544-h544-l90-rj")
+        );
 
         assert_eq!(home.shelves[1].title, "Featured playlists");
         assert_eq!(home.shelves[1].items.len(), 2);
@@ -2613,6 +2952,19 @@ mod tests {
         assert_eq!(
             res.playlists[0].thumbnails[0],
             "https://lh3.googleusercontent.com/pl=w544-h544-l90-rj"
+        );
+        assert_eq!(
+            res.playlists[0].thumbnail,
+            "https://lh3.googleusercontent.com/pl=w544-h544-l90-rj"
+        );
+        assert_eq!(
+            res.playlists[0].artwork_url,
+            "https://lh3.googleusercontent.com/pl=w544-h544-l90-rj"
+        );
+        let pl_json = serde_json::to_value(&res.playlists[0]).expect("serialize playlist");
+        assert_eq!(
+            pl_json.get("artworkUrl").and_then(|v| v.as_str()),
+            Some("https://lh3.googleusercontent.com/pl=w544-h544-l90-rj")
         );
     }
 }

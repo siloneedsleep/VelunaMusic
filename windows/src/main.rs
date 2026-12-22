@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod audio;
 mod discord_rpc;
+mod halo_ipc;
 mod nearby;
 mod offline;
 mod smtc;
@@ -9,6 +11,7 @@ mod ytmusic;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::path::PathBuf;
+use std::sync::Arc;
 use tauri::Manager;
 use tauri_plugin_deep_link::DeepLinkExt;
 
@@ -404,12 +407,51 @@ fn compact_player(
 fn hide_to_tray(window: tauri::WebviewWindow) -> Result<(), String> {
     window.hide().map_err(|e| e.to_string())
 }
+#[cfg(target_os = "windows")]
+fn apply_dark_window_chrome(window: &tauri::WebviewWindow) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Graphics::Dwm::{
+        DwmSetWindowAttribute, DWMWA_CAPTION_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE,
+        DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DWM_WINDOW_CORNER_PREFERENCE,
+    };
+    let Ok(raw) = window.hwnd() else {
+        return;
+    };
+    let hwnd = HWND(raw.0);
+    let dark = windows::core::BOOL::from(true);
+    let round: DWM_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND;
+    let obsidian_caption: u32 = 0x0008_0606;
+    unsafe {
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_USE_IMMERSIVE_DARK_MODE,
+            &dark as *const _ as *const _,
+            std::mem::size_of_val(&dark) as u32,
+        );
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            &round as *const _ as *const _,
+            std::mem::size_of_val(&round) as u32,
+        );
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_CAPTION_COLOR,
+            &obsidian_caption as *const _ as *const _,
+            std::mem::size_of_val(&obsidian_caption) as u32,
+        );
+    }
+}
+
 fn main() {
+    let audio_engine = Arc::new(audio::AudioEngine::new());
     tauri::Builder::default()
+        .manage(Arc::clone(&audio_engine))
         .manage(nearby::Nearby::default())
         .manage(PlayerWindow::default())
         .manage(smtc::SmtcState::default())
         .manage(discord_rpc::DiscordRpc::default())
+        .manage(halo_ipc::HaloIpcState::default())
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(win) = app.get_webview_window("main") {
                 let _ = win.show();
@@ -442,7 +484,10 @@ fn main() {
                             let _ = win.set_focus();
                         }
                         "play" => {
-                            let _ = win.eval("document.getElementById('play').click()");
+                            if let Some(eng) = app.try_state::<Arc<audio::AudioEngine>>() {
+                                eng.toggle_play();
+                            }
+                            let _ = win.eval("window.onVelunaSmtcCommand?.('play_pause')");
                         }
                         _ => (),
                     }
@@ -455,22 +500,76 @@ fn main() {
                     let _ = win.eval("window.dispatchEvent(new Event('spotify-return'))");
                 }
             });
+            if let Ok(data_dir) = app.path().app_data_dir() {
+                veluna_core::ytmusic::shared_service().set_cache_dir(data_dir);
+            }
+            if let Ok(saved_cookie) = vault::read_local("ytm-cookie") {
+                if !saved_cookie.trim().is_empty() {
+                    veluna_core::ytmusic::shared_service().set_cookies(&saved_cookie);
+                }
+            }
+            let engine = app.state::<Arc<audio::AudioEngine>>().inner().clone();
+            engine.attach_app(app.handle().clone());
+            engine.start_progress_loop();
             if let Some(win) = app.get_webview_window("main") {
+                #[cfg(target_os = "windows")]
+                apply_dark_window_chrome(&win);
                 let smtc_state = app.state::<smtc::SmtcState>();
                 let _ = smtc_state.attach(app.handle(), &win);
             }
+            app.state::<halo_ipc::HaloIpcState>().start(app.handle());
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if window.label() == "main" {
+                if let tauri::WindowEvent::Resized(_) | tauri::WindowEvent::Focused(_) = event {
+                    if let Ok(minimized) = window.is_minimized() {
+                        window
+                            .app_handle()
+                            .state::<halo_ipc::HaloIpcState>()
+                            .update_window_minimized(minimized);
+                    }
+                }
+            }
         })
         .invoke_handler({
             let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
                 ytmusic::ytmusic_home,
+                ytmusic::ytm_explore,
+                ytmusic::ytm_mood_category,
                 ytmusic::ytmusic_search,
                 ytmusic::ytm_search,
+                ytmusic::ytm_search_suggestions,
                 ytmusic::ytm_album,
+                ytmusic::ytm_playlist,
                 ytmusic::ytm_artist,
+                ytmusic::ytm_up_next,
                 ytmusic::ytm_lyrics,
                 ytmusic::ytm_stream,
                 ytmusic::ytm_refresh_stream,
+                ytmusic::ytm_set_cookies,
+                ytmusic::ytm_clear_cookies,
+                ytmusic::ytm_account_status,
+                ytmusic::ytm_set_like,
+                audio::audio_play_track,
+                audio::audio_toggle_play,
+                audio::audio_pause,
+                audio::audio_resume,
+                audio::audio_seek,
+                audio::audio_next,
+                audio::audio_prev,
+                audio::audio_set_volume,
+                audio::audio_set_repeat,
+                audio::audio_set_shuffle,
+                audio::audio_set_autoplay,
+                audio::audio_set_liked,
+                audio::audio_set_accent,
+                audio::audio_set_eq,
+                audio::audio_enqueue,
+                audio::audio_remove_queue_item,
+                audio::audio_move_queue_item,
+                audio::audio_play_queue_index,
+                audio::audio_get_state,
                 save_online_tracks,
                 library,
                 add_music,
@@ -494,6 +593,10 @@ fn main() {
                 smtc::smtc_update,
                 discord_rpc::discord_rpc_set_enabled,
                 discord_rpc::discord_rpc_update,
+                halo_ipc::halo_sync_track,
+                halo_ipc::halo_sync_lyric,
+                halo_ipc::halo_sync_queue,
+                halo_ipc::halo_crossfade_trigger,
                 offline::offline_list,
                 offline::offline_download,
                 offline::offline_delete,

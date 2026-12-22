@@ -123,6 +123,10 @@ pub struct YtmTrack {
     pub duration_sec: Option<u64>,
     pub duration_text: Option<String>,
     pub thumbnails: Vec<String>,
+    #[serde(default)]
+    pub thumbnail: String,
+    #[serde(rename = "artworkUrl", default)]
+    pub artwork_url: String,
     pub is_explicit: bool,
     pub recording_kind: RecordingKind,
     pub recording_label: String,
@@ -138,6 +142,10 @@ pub struct YtmAlbumSummary {
     pub artists: Vec<ArtistRef>,
     pub year: Option<String>,
     pub thumbnails: Vec<String>,
+    #[serde(default)]
+    pub thumbnail: String,
+    #[serde(rename = "artworkUrl", default)]
+    pub artwork_url: String,
     pub is_explicit: bool,
 }
 
@@ -147,6 +155,10 @@ pub struct YtmArtistSummary {
     pub name: String,
     pub subscribers: Option<String>,
     pub thumbnails: Vec<String>,
+    #[serde(default)]
+    pub thumbnail: String,
+    #[serde(rename = "artworkUrl", default)]
+    pub artwork_url: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -157,24 +169,36 @@ pub struct YtmPlaylistSummary {
     pub author: Option<String>,
     pub track_count_text: Option<String>,
     pub thumbnails: Vec<String>,
+    #[serde(default)]
+    pub thumbnail: String,
+    #[serde(rename = "artworkUrl", default)]
+    pub artwork_url: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SearchResponse {
     pub query: String,
+    #[serde(default)]
+    pub top_result: Option<HomeItem>,
     pub tracks: Vec<YtmTrack>,
     pub videos: Vec<YtmTrack>,
     pub albums: Vec<YtmAlbumSummary>,
     #[serde(default)]
     pub playlists: Vec<YtmPlaylistSummary>,
     pub artists: Vec<YtmArtistSummary>,
+    #[serde(default)]
+    pub continuation: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AlbumDetail {
     pub browse_id: String,
     pub playlist_id: Option<String>,
+    #[serde(default)]
+    pub mix_playlist_id: Option<String>,
     pub title: String,
+    #[serde(default)]
+    pub subtitle: String,
     pub artists: Vec<ArtistRef>,
     pub year: Option<String>,
     pub description: Option<String>,
@@ -182,6 +206,26 @@ pub struct AlbumDetail {
     pub duration_text: Option<String>,
     pub thumbnails: Vec<String>,
     pub tracks: Vec<YtmTrack>,
+    #[serde(default)]
+    pub continuation: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlaylistDetail {
+    pub browse_id: String,
+    pub playlist_id: String,
+    pub mix_playlist_id: Option<String>,
+    pub title: String,
+    pub subtitle: String,
+    pub author: Option<String>,
+    pub description: Option<String>,
+    pub track_count: usize,
+    pub duration_text: Option<String>,
+    pub thumbnails: Vec<String>,
+    pub thumbnail: String,
+    pub owned: bool,
+    pub tracks: Vec<YtmTrack>,
+    pub continuation: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -192,17 +236,29 @@ pub struct ArtistDetail {
     pub subscribers: Option<String>,
     pub views: Option<String>,
     pub thumbnails: Vec<String>,
+    #[serde(default)]
+    pub mix_playlist_id: Option<String>,
+    #[serde(default)]
+    pub top_playlist_id: Option<String>,
     pub top_songs: Vec<YtmTrack>,
     pub albums: Vec<YtmAlbumSummary>,
     pub singles: Vec<YtmAlbumSummary>,
+    #[serde(default)]
+    pub playlists: Vec<YtmPlaylistSummary>,
     pub videos: Vec<YtmTrack>,
     pub live_performances: Vec<YtmTrack>,
+    #[serde(default)]
+    pub related_artists: Vec<YtmArtistSummary>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StreamInfo {
     pub video_id: String,
     pub url: String,
+    #[serde(default)]
+    pub fallback_url: Option<String>,
+    #[serde(default)]
+    pub hls_segments: Vec<String>,
     pub codec: String,
     pub container: String,
     pub mime_type: String,
@@ -225,6 +281,8 @@ pub struct LyricWord {
     pub start_ms: u64,
     pub end_ms: u64,
     pub text: String,
+    #[serde(default)]
+    pub bg: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -233,6 +291,14 @@ pub struct LyricLine {
     pub end_ms: u64,
     pub text: String,
     pub words: Vec<LyricWord>,
+    #[serde(default)]
+    pub romanization: Option<String>,
+    #[serde(default)]
+    pub translation: Option<String>,
+    #[serde(default)]
+    pub agent: Option<String>,
+    #[serde(default)]
+    pub instrumental: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -244,6 +310,10 @@ pub struct LyricsResult {
     pub synced_lrc: Option<String>,
     pub plain_lyrics: String,
     pub lines: Vec<LyricLine>,
+    #[serde(default)]
+    pub songwriters: Vec<String>,
+    #[serde(default)]
+    pub language: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -253,6 +323,7 @@ pub enum HomeItemKind {
     Playlist,
     Album,
     Video,
+    Artist,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -270,6 +341,8 @@ pub struct HomeItem {
     pub subtitle: String,
     pub artist: String,
     pub thumbnail: String,
+    #[serde(rename = "artworkUrl", default)]
+    pub artwork_url: String,
     #[serde(rename = "type")]
     pub item_type: HomeItemKind,
     pub video_id: Option<String>,
@@ -290,4 +363,28 @@ pub struct HomeResponse {
     pub chips: Vec<HomeMoodChip>,
     pub shelves: Vec<HomeShelf>,
     pub continuation: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExploreResponse {
+    pub moods: Vec<HomeMoodChip>,
+    pub shelves: Vec<HomeShelf>,
+    pub top_songs: Vec<YtmTrack>,
+    pub new_albums: Vec<YtmAlbumSummary>,
+    pub trending_playlists: Vec<YtmPlaylistSummary>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UpNextResponse {
+    pub tracks: Vec<YtmTrack>,
+    pub continuation: Option<String>,
+    pub lyrics_browse_id: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct YtmAccountStatus {
+    pub signed_in: bool,
+    pub account_name: Option<String>,
+    pub account_handle: Option<String>,
+    pub avatar_url: Option<String>,
 }

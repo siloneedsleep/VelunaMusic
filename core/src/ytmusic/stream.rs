@@ -1,10 +1,13 @@
 use crate::ytmusic::cipher::{extract_query_param_raw, CipherEngine};
 use crate::ytmusic::client::{InnerTubeClient, InnerTubeClientKind};
 use crate::ytmusic::models::{StreamInfo, YtmError};
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::RwLock;
 use std::time::{SystemTime, UNIX_EPOCH};
+
+const YOUTUBE_TARGET_LUFS: f64 = -14.0;
 
 pub struct StreamResolver {
     cache: RwLock<HashMap<String, StreamInfo>>,
@@ -50,25 +53,41 @@ impl StreamResolver {
             }
         }
 
-        let sts = cipher
-            .ensure_player_context(client)
-            .await
-            .map(|c| c.sts)
-            .unwrap_or(20773);
-
         let clients = [
             InnerTubeClientKind::VisionOs,
+            InnerTubeClientKind::IosProducer,
+            InnerTubeClientKind::WebRemix,
             InnerTubeClientKind::TvHtml5,
             InnerTubeClientKind::AndroidMusic,
-            InnerTubeClientKind::WebRemix,
             InnerTubeClientKind::Android,
         ];
 
         let mut last_err = format!("No playable audio stream found for {}", video_id);
+        let mut cached_sts: Option<u64> = None;
 
         for kind in clients {
-            let payload = match kind {
-                InnerTubeClientKind::WebRemix | InnerTubeClientKind::TvHtml5 => json!({
+            let needs_sts = matches!(
+                kind,
+                InnerTubeClientKind::WebRemix | InnerTubeClientKind::TvHtml5
+            );
+            let sts = if needs_sts {
+                if let Some(s) = cached_sts {
+                    s
+                } else {
+                    let s = cipher
+                        .ensure_player_context(client)
+                        .await
+                        .map(|c| c.sts)
+                        .unwrap_or(20773);
+                    cached_sts = Some(s);
+                    s
+                }
+            } else {
+                0
+            };
+
+            let payload = if needs_sts {
+                json!({
                     "videoId": video_id,
                     "contentCheckOk": true,
                     "racyCheckOk": true,
@@ -78,12 +97,13 @@ impl StreamResolver {
                             "signatureTimestamp": sts
                         }
                     }
-                }),
-                _ => json!({
+                })
+            } else {
+                json!({
                     "videoId": video_id,
                     "contentCheckOk": true,
                     "racyCheckOk": true
-                }),
+                })
             };
 
             let player = match client.post_innertube(kind, "player", payload).await {
@@ -118,25 +138,37 @@ impl StreamResolver {
                 .get("videoDetails")
                 .and_then(|d| d.get("author"))
                 .and_then(|v| v.as_str())
-                .map(|s| s.to_string());
+                .map(|s| s.trim_end_matches(" - Topic").to_string());
+
+            let player_loudness = extract_player_loudness_db(&player);
 
             let Some(streaming) = player.get("streamingData") else {
                 last_err = format!("{}: missing streamingData", kind.as_str());
                 continue;
             };
 
-            let mut raw_formats = Vec::new();
-            if let Some(arr) = streaming.get("adaptiveFormats").and_then(|a| a.as_array()) {
-                for fmt in arr {
-                    let mime = fmt.get("mimeType").and_then(|v| v.as_str()).unwrap_or("");
-                    if mime.starts_with("audio/") {
-                        raw_formats.push(fmt);
-                    }
-                }
-            }
+            let raw_formats: Vec<&Value> = streaming
+                .get("adaptiveFormats")
+                .and_then(|a| a.as_array())
+                .map(|arr| {
+                    arr.iter()
+                        .filter(|fmt| {
+                            fmt.get("mimeType")
+                                .and_then(|v| v.as_str())
+                                .is_some_and(|m| m.starts_with("audio/"))
+                                && fmt.get("drmFamilies").is_none()
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+
+            let has_original_dub_tag = raw_formats.iter().any(|f| is_original_audio_track(f));
 
             let mut candidates = Vec::new();
             for fmt in raw_formats {
+                if has_original_dub_tag && !is_original_audio_track(fmt) {
+                    continue;
+                }
                 let itag = fmt.get("itag").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
                 let mime_type = fmt
                     .get("mimeType")
@@ -157,8 +189,16 @@ impl StreamResolver {
                     .and_then(|v| v.as_u64())
                     .unwrap_or(2) as u8;
                 let content_length = parse_num_field(fmt.get("contentLength"));
-                let duration_ms = parse_num_field(fmt.get("approxDurationMs"));
-                let loudness_db = fmt.get("loudnessDb").and_then(|v| v.as_f64());
+                let duration_ms = parse_num_field(fmt.get("approxDurationMs")).or_else(|| {
+                    player
+                        .get("videoDetails")
+                        .and_then(|d| parse_num_field(d.get("lengthSeconds")))
+                        .map(|s| s * 1000)
+                });
+                let loudness_db = fmt
+                    .get("loudnessDb")
+                    .and_then(|v| v.as_f64())
+                    .or(player_loudness);
 
                 let direct_url = fmt.get("url").and_then(|v| v.as_str());
                 let sig_cipher = fmt
@@ -171,13 +211,22 @@ impl StreamResolver {
                         kind,
                         InnerTubeClientKind::WebRemix | InnerTubeClientKind::TvHtml5
                     );
-                let Ok(url) = cipher
-                    .deobfuscate_url(client, direct_url, sig_cipher, decode_n_param)
-                    .await
-                else {
-                    continue;
+                let url = if !decode_n_param {
+                    let Some(u) = direct_url else {
+                        continue;
+                    };
+                    u.to_string()
+                } else {
+                    let Ok(u) = cipher
+                        .deobfuscate_url(client, direct_url, sig_cipher, decode_n_param)
+                        .await
+                    else {
+                        continue;
+                    };
+                    u
                 };
 
+                let fallback_url = second_googlevideo_host(&url);
                 let expires_at = parse_expires_at(&url);
                 let rank = codec_rank(itag, &mime_type, &codec);
 
@@ -188,6 +237,8 @@ impl StreamResolver {
                     StreamInfo {
                         video_id: video_id.to_string(),
                         url,
+                        fallback_url,
+                        hls_segments: Vec::new(),
                         codec,
                         container,
                         mime_type,
@@ -213,40 +264,56 @@ impl StreamResolver {
                     .then_with(|| b.2.cmp(&a.2))
             });
 
-            for (_, _, _, info) in candidates.into_iter().take(4) {
+            for (_, _, _, mut info) in candidates.into_iter().take(4) {
                 if verify_stream_reachable(client, &info.url, kind.user_agent()).await {
                     if let Ok(mut guard) = self.cache.write() {
                         guard.insert(video_id.to_string(), info.clone());
                     }
                     return Ok(info);
                 }
+                if let Some(ref second) = info.fallback_url.clone() {
+                    if verify_stream_reachable(client, second, kind.user_agent()).await {
+                        info.url = second.clone();
+                        info.fallback_url = None;
+                        if let Ok(mut guard) = self.cache.write() {
+                            guard.insert(video_id.to_string(), info.clone());
+                        }
+                        return Ok(info);
+                    }
+                }
             }
 
             if let Some(hls_url) = streaming.get("hlsManifestUrl").and_then(|v| v.as_str()) {
-                if verify_stream_reachable(client, hls_url, kind.user_agent()).await {
-                    let info = StreamInfo {
-                        video_id: video_id.to_string(),
-                        url: hls_url.to_string(),
-                        codec: "aac".to_string(),
-                        container: "hls".to_string(),
-                        mime_type: "application/x-mpegURL".to_string(),
-                        itag: 0,
-                        bitrate: 128000,
-                        bitrate_kbps: 128,
-                        sample_rate: 44100,
-                        channels: 2,
-                        content_length: None,
-                        duration_ms: None,
-                        loudness_db: None,
-                        expires_at: parse_expires_at(hls_url),
-                        client_used: kind.as_str().to_string(),
-                        title,
-                        author,
-                    };
-                    if let Ok(mut guard) = self.cache.write() {
-                        guard.insert(video_id.to_string(), info.clone());
+                if let Ok((segments, hls_dur_ms)) =
+                    resolve_hls_audio_segments(client, hls_url, kind.user_agent()).await
+                {
+                    if !segments.is_empty() {
+                        let info = StreamInfo {
+                            video_id: video_id.to_string(),
+                            url: hls_url.to_string(),
+                            fallback_url: None,
+                            hls_segments: segments,
+                            codec: "mp4a.40.2".to_string(),
+                            container: "hls".to_string(),
+                            mime_type: "application/x-mpegURL".to_string(),
+                            itag: 234,
+                            bitrate: 136_000,
+                            bitrate_kbps: 136,
+                            sample_rate: 44100,
+                            channels: 2,
+                            content_length: None,
+                            duration_ms: (hls_dur_ms > 0).then_some(hls_dur_ms),
+                            loudness_db: player_loudness,
+                            expires_at: parse_expires_at(hls_url),
+                            client_used: kind.as_str().to_string(),
+                            title,
+                            author,
+                        };
+                        if let Ok(mut guard) = self.cache.write() {
+                            guard.insert(video_id.to_string(), info.clone());
+                        }
+                        return Ok(info);
                     }
-                    return Ok(info);
                 }
             }
 
@@ -257,24 +324,172 @@ impl StreamResolver {
     }
 }
 
-async fn verify_stream_reachable(client: &InnerTubeClient, url: &str, user_agent: &str) -> bool {
-    if let Ok(resp) = client
+/// Checks YouTube's `xtags` protobuf (`\x05acont\x12\x08original`) so multi-language
+/// dubbed tracks pick the original audio track instead of an auto-dubbed track.
+pub fn is_original_audio_track(fmt: &Value) -> bool {
+    if fmt["audioTrack"]["audioIsDefault"].as_bool() == Some(true) {
+        return true;
+    }
+    let Some(xtags) = extract_xtags_str(fmt) else {
+        return false;
+    };
+    const NEEDLE: &[u8] = b"\x05acont\x12\x08original";
+    URL_SAFE_NO_PAD
+        .decode(xtags.trim_end_matches('='))
+        .ok()
+        .is_some_and(|b| b.windows(NEEDLE.len()).any(|w| w == NEEDLE))
+}
+
+fn extract_xtags_str(fmt: &Value) -> Option<&str> {
+    if let Some(u) = fmt["url"].as_str() {
+        for part in u.split(['?', '&']) {
+            if let Some(v) = part.strip_prefix("xtags=") {
+                return Some(v);
+            }
+        }
+        let mut segments = u.split('/');
+        while let Some(k) = segments.next() {
+            if k == "xtags" {
+                return segments.next();
+            }
+        }
+    }
+    None
+}
+
+pub fn extract_player_loudness_db(player: &Value) -> Option<f64> {
+    let audio_cfg = &player["playerConfig"]["audioConfig"];
+    audio_cfg["loudnessDb"].as_f64().or_else(|| {
+        audio_cfg["trackAbsoluteLoudnessLkfs"]
+            .as_f64()
+            .map(|lkfs| lkfs - YOUTUBE_TARGET_LUFS)
+    })
+}
+
+/// Builds the failover GoogleVideo CDN URL from `mn=sn-first,sn-second` & `fvip`
+/// (ported from `ytm-rs/src/stream.rs::second_host`).
+pub fn second_googlevideo_host(raw_url: &str) -> Option<String> {
+    let parsed = url::Url::parse(raw_url).ok()?;
+    let host = parsed.host_str()?;
+    let (rr_prefix, rest) = host.split_once("---sn-")?;
+    if !rr_prefix.starts_with("rr") || !rr_prefix[2..].bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let current_sn = format!("sn-{}", rest.strip_suffix(".googlevideo.com")?);
+
+    let (mn, fvip) = if let Some(q_mn) = extract_query_param_raw(raw_url, "mn") {
+        let q_fvip = extract_query_param_raw(raw_url, "fvip")?;
+        (q_mn, q_fvip)
+    } else {
+        let mut segs = parsed.path().split('/');
+        let (mut p_mn, mut p_fvip) = (None, None);
+        while let Some(k) = segs.next() {
+            match k {
+                "mn" => {
+                    p_mn = segs.next().map(|v| {
+                        urlencoding::decode(v)
+                            .map(|c| c.into_owned())
+                            .unwrap_or_else(|_| v.to_string())
+                    })
+                }
+                "fvip" => p_fvip = segs.next().map(str::to_string),
+                _ => {}
+            }
+        }
+        (p_mn?, p_fvip?)
+    };
+
+    if !fvip.bytes().all(|b| b.is_ascii_digit()) || fvip.is_empty() {
+        return None;
+    }
+    let (first_sn, second_sn) = mn.split_once(',')?;
+    if first_sn != current_sn
+        || !second_sn.starts_with("sn-")
+        || !second_sn
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+    {
+        return None;
+    }
+    let new_host = format!("rr{fvip}---{second_sn}.googlevideo.com");
+    let mut updated = parsed;
+    updated.set_host(Some(&new_host)).ok()?;
+    Some(updated.into())
+}
+
+async fn resolve_hls_audio_segments(
+    client: &InnerTubeClient,
+    manifest_url: &str,
+    user_agent: &str,
+) -> Result<(Vec<String>, u64), YtmError> {
+    let master = client
         .http()
-        .head(url)
+        .get(manifest_url)
         .header("User-Agent", user_agent)
         .send()
-        .await
-    {
-        if resp.status().as_u16() == 200 || resp.status().as_u16() == 206 {
-            return true;
+        .await?
+        .error_for_status()?
+        .text()
+        .await?;
+
+    let mut playlist_url = None;
+    for line in master.lines() {
+        let Some(attrs) = line.strip_prefix("#EXT-X-MEDIA:") else {
+            continue;
+        };
+        if !attrs.contains("TYPE=AUDIO") || !attrs.contains("/itag/234/") {
+            continue;
+        }
+        let is_default = attrs.contains("DEFAULT=YES") || playlist_url.is_none();
+        if is_default {
+            if let Some(uri_part) = attrs.split("URI=\"").nth(1) {
+                if let Some(u) = uri_part.split('"').next() {
+                    playlist_url = Some(u.to_string());
+                    if attrs.contains("DEFAULT=YES") {
+                        break;
+                    }
+                }
+            }
         }
     }
 
+    let Some(pl_url) = playlist_url else {
+        return Err(YtmError::NotFound("No itag 234 HLS audio stream".into()));
+    };
+
+    let media_m3u8 = client
+        .http()
+        .get(&pl_url)
+        .header("User-Agent", user_agent)
+        .send()
+        .await?
+        .error_for_status()?
+        .text()
+        .await?;
+
+    let mut segments = Vec::new();
+    let mut total_sec = 0.0f64;
+    let mut pending_dur = None;
+    for line in media_m3u8.lines().map(str::trim) {
+        if let Some(rest) = line.strip_prefix("#EXTINF:") {
+            let num = rest.split(',').next().unwrap_or("0");
+            pending_dur = num.parse::<f64>().ok();
+        } else if !line.is_empty() && !line.starts_with('#') {
+            if let Some(d) = pending_dur.take() {
+                total_sec += d;
+                segments.push(line.to_string());
+            }
+        }
+    }
+    Ok((segments, (total_sec * 1000.0).round() as u64))
+}
+
+async fn verify_stream_reachable(client: &InnerTubeClient, url: &str, user_agent: &str) -> bool {
+    let separator = if url.contains('?') { '&' } else { '?' };
     if let Ok(resp) = client
         .http()
-        .get(url)
+        .get(format!("{}{}range=0-0", url, separator))
         .header("User-Agent", user_agent)
-        .header("Range", "bytes=0-16383")
         .send()
         .await
     {
@@ -284,21 +499,24 @@ async fn verify_stream_reachable(client: &InnerTubeClient, url: &str, user_agent
         }
     }
 
-    let separator = if url.contains('?') { '&' } else { '?' };
     if let Ok(resp) = client
         .http()
-        .get(format!("{}{}range=0-16383", url, separator))
+        .get(url)
         .header("User-Agent", user_agent)
+        .header("Range", "bytes=0-1023")
         .send()
         .await
     {
         let code = resp.status().as_u16();
-        return code == 200 || code == 206;
+        if code == 200 || code == 206 {
+            return true;
+        }
     }
 
     false
 }
 
+#[allow(dead_code)]
 pub(super) fn direct_audio(id: &str, player: &Value) -> Result<StreamInfo, YtmError> {
     let unavailable = || YtmError::NotFound("Open this track in the YouTube player".into());
     if player
@@ -312,8 +530,10 @@ pub(super) fn direct_audio(id: &str, player: &Value) -> Result<StreamInfo, YtmEr
         .pointer("/streamingData/adaptiveFormats")
         .and_then(Value::as_array)
         .ok_or_else(unavailable)?;
+    let has_original = formats.iter().any(is_original_audio_track);
     let (fmt, url, mime) = formats
         .iter()
+        .filter(|fmt| !has_original || is_original_audio_track(fmt))
         .filter_map(|fmt| {
             let mime = fmt["mimeType"].as_str()?;
             let url = url::Url::parse(fmt["url"].as_str()?).ok()?;
@@ -326,16 +546,27 @@ pub(super) fn direct_audio(id: &str, player: &Value) -> Result<StreamInfo, YtmEr
                 && fmt.get("drmFamilies").is_none())
             .then_some((fmt, url, mime))
         })
-        .max_by_key(|(fmt, _, _)| parse_num_field(fmt.get("bitrate")).unwrap_or(0))
+        .max_by_key(|(fmt, _, mime)| {
+            let itag = fmt["itag"].as_u64().unwrap_or(0) as u32;
+            let (_, codec) = parse_mime_type(mime);
+            (
+                codec_rank(itag, mime, &codec),
+                parse_num_field(fmt.get("bitrate")).unwrap_or(0),
+            )
+        })
         .ok_or_else(unavailable)?;
     let (container, codec) = parse_mime_type(mime);
     let bitrate = parse_num_field(fmt.get("averageBitrate"))
         .or_else(|| parse_num_field(fmt.get("bitrate")))
         .unwrap_or(0);
+    let raw_url: String = url.into();
+    let fallback_url = second_googlevideo_host(&raw_url);
     Ok(StreamInfo {
         video_id: id.into(),
-        expires_at: parse_expires_at(url.as_str()),
-        url: url.into(),
+        expires_at: parse_expires_at(&raw_url),
+        url: raw_url,
+        fallback_url,
+        hls_segments: Vec::new(),
         codec,
         container,
         mime_type: mime.into(),
@@ -346,8 +577,10 @@ pub(super) fn direct_audio(id: &str, player: &Value) -> Result<StreamInfo, YtmEr
         channels: fmt["audioChannels"].as_u64().unwrap_or(0) as u8,
         content_length: parse_num_field(fmt.get("contentLength")),
         duration_ms: parse_num_field(fmt.get("approxDurationMs")),
-        loudness_db: fmt["loudnessDb"].as_f64(),
-        client_used: "WEB_REMIX".into(),
+        loudness_db: fmt["loudnessDb"]
+            .as_f64()
+            .or_else(|| extract_player_loudness_db(player)),
+        client_used: "VISIONOS".into(),
         title: player
             .pointer("/videoDetails/title")
             .and_then(Value::as_str)
@@ -402,7 +635,8 @@ pub fn parse_mime_type(mime: &str) -> (String, String) {
         "opus".to_string()
     } else {
         "mp4a.40.2".to_string()
-    };
+    }
+    ;
 
     (container, codec)
 }
@@ -444,13 +678,53 @@ mod tests {
     #[test]
     fn desktop_direct_audio_requires_playability_and_a_provider_media_url() {
         let mut player = json!({"playabilityStatus":{"status":"OK"},"streamingData":{"adaptiveFormats":[
-            {"mimeType":"audio/webm; codecs=\"opus\"","bitrate":140000,"audioSampleRate":"48000","url":"https://music.googlevideo.com/file"},
+            {"mimeType":"audio/webm; codecs=\"opus\"","itag":251,"bitrate":140000,"audioSampleRate":"48000","url":"https://music.googlevideo.com/file"},
             {"mimeType":"audio/mp4","bitrate":500000,"url":"https://googlevideo.com.example.org/file"}
         ]}});
         let info = direct_audio("abcdefghijk", &player).unwrap();
         assert_eq!((info.bitrate_kbps, info.sample_rate), (140, 48000));
         player["playabilityStatus"]["status"] = json!("UNPLAYABLE");
         assert!(direct_audio("abcdefghijk", &player).is_err());
+    }
+
+    #[test]
+    fn xtags_filters_dubbed_audio_and_second_host_switches_cdn() {
+        let orig_xtags = URL_SAFE_NO_PAD.encode(b"\x0a\x11\x0a\x05acont\x12\x08original");
+        let dub_xtags = URL_SAFE_NO_PAD.encode(b"\x0a\x0f\x0a\x05acont\x12\x06dubbed");
+        let player = json!({
+            "playabilityStatus": { "status": "OK" },
+            "playerConfig": { "audioConfig": { "trackAbsoluteLoudnessLkfs": -11.5 } },
+            "streamingData": {
+                "adaptiveFormats": [
+                    {
+                        "itag": 251,
+                        "mimeType": "audio/webm; codecs=\"opus\"",
+                        "bitrate": 160000,
+                        "audioSampleRate": "48000",
+                        "url": format!("https://rr1---sn-a.googlevideo.com/videoplayback?mn=sn-a,sn-b&fvip=3&xtags={dub_xtags}")
+                    },
+                    {
+                        "itag": 251,
+                        "mimeType": "audio/webm; codecs=\"opus\"",
+                        "bitrate": 150000,
+                        "audioSampleRate": "48000",
+                        "url": format!("https://rr1---sn-a.googlevideo.com/videoplayback?mn=sn-a,sn-b&fvip=3&xtags={orig_xtags}")
+                    }
+                ]
+            }
+        });
+        let info = direct_audio("abcdefghijk", &player).unwrap();
+        assert_eq!(info.bitrate_kbps, 150);
+        assert_eq!(info.loudness_db, Some(2.5));
+        assert_eq!(
+            info.fallback_url.as_deref(),
+            Some(
+                format!(
+                    "https://rr3---sn-b.googlevideo.com/videoplayback?mn=sn-a,sn-b&fvip=3&xtags={orig_xtags}"
+                )
+                .as_str()
+            )
+        );
     }
 
     #[test]

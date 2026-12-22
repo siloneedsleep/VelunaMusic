@@ -3,7 +3,7 @@ use windows_sys::Win32::Security::Credentials::*;
 fn target(slot: &str) -> Result<Vec<u16>, String> {
     if !matches!(
         slot,
-        "account" | "dj-openai" | "dj-openrouter" | "spotify-pending" | "lan-identity"
+        "account" | "dj-openai" | "dj-openrouter" | "spotify-pending" | "lan-identity" | "ytm-cookie"
     ) {
         return Err("Unknown credential".into());
     }
