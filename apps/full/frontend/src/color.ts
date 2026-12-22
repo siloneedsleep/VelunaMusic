@@ -1,38 +1,48 @@
+export type RGB = [number, number, number];
+
 export interface AmbientPalette {
   a: string;
   b: string;
   c: string;
+  colors: [RGB, RGB, RGB, RGB, RGB];
 }
 
-export function hexToRgbString(hex: string): string {
+export function hexToRgbTuple(hex: string): RGB {
   const clean = hex.replace("#", "").trim();
   const full = clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean;
   const num = Number.parseInt(full, 16);
-  if (Number.isNaN(num)) return "56, 189, 248";
-  const r = (num >> 16) & 255;
-  const g = (num >> 8) & 255;
-  const b = num & 255;
+  if (Number.isNaN(num)) return [56, 189, 248];
+  return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+}
+
+export function hexToRgbString(hex: string): string {
+  const [r, g, b] = hexToRgbTuple(hex);
   return `${r}, ${g}, ${b}`;
 }
 
 export function defaultPaletteForAccent(accentHex: string): AmbientPalette {
-  const rgb = hexToRgbString(accentHex);
+  const [r, g, b] = hexToRgbTuple(accentHex);
+  const deep: RGB = [Math.round(r * 0.25), Math.round(g * 0.28), Math.round(b * 0.42)];
+  const mid: RGB = [Math.round(r * 0.55), Math.round(g * 0.58), Math.min(255, Math.round(b * 0.78 + 20))];
+  const warm: RGB = [Math.min(255, Math.round(r * 0.4 + 18)), Math.round(g * 0.45 + 14), Math.min(255, Math.round(b * 0.65 + 24))];
+  const base: RGB = [8, 10, 16];
   return {
-    a: `rgba(${rgb}, 0.24)`,
-    b: `rgba(37, 99, 235, 0.16)`,
-    c: `rgba(${rgb}, 0.10)`,
+    a: `rgba(${r}, ${g}, ${b}, 0.26)`,
+    b: `rgba(37, 99, 235, 0.18)`,
+    c: `rgba(${r}, ${g}, ${b}, 0.11)`,
+    colors: [[r, g, b], mid, warm, deep, base],
   };
 }
 
-function hashColor(seed: string): [number, number, number] {
-  let h = 2166136261;
+function hashColor(seed: string, offset = 0): RGB {
+  let h = 2166136261 ^ offset;
   for (let i = 0; i < seed.length; i++) {
     h ^= seed.charCodeAt(i);
     h = Math.imul(h, 16777619);
   }
-  const hue = Math.abs(h) % 360;
-  const s = 0.62;
-  const l = 0.52;
+  const hue = (Math.abs(h) + offset * 47) % 360;
+  const s = 0.64;
+  const l = 0.46;
   const c = (1 - Math.abs(2 * l - 1)) * s;
   const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
   const m = l - c / 2;
@@ -58,53 +68,89 @@ export async function extractAmbientPalette(
     const img = new Image();
     img.crossOrigin = "anonymous";
     const fallback = () => {
-      const [r, g, b] = hashColor(seed || artworkUrl);
-      const rgb = hexToRgbString(accentHex);
+      const c1 = hashColor(seed || artworkUrl, 0);
+      const c2 = hashColor(seed || artworkUrl, 1);
+      const c3 = hexToRgbTuple(accentHex);
+      const c4: RGB = [Math.round(c1[0] * 0.45), Math.round(c1[1] * 0.45), Math.round(c1[2] * 0.55)];
+      const c5: RGB = [7, 9, 14];
       resolve({
-        a: `rgba(${r}, ${g}, ${b}, 0.28)`,
-        b: `rgba(${rgb}, 0.18)`,
-        c: `rgba(${Math.round(r * 0.7)}, ${Math.round(g * 0.8)}, ${Math.min(255, b + 30)}, 0.14)`,
+        a: `rgba(${c1[0]}, ${c1[1]}, ${c1[2]}, 0.30)`,
+        b: `rgba(${c2[0]}, ${c2[1]}, ${c2[2]}, 0.22)`,
+        c: `rgba(${c3[0]}, ${c3[1]}, ${c3[2]}, 0.14)`,
+        colors: [c1, c2, c3, c4, c5],
       });
     };
-    const timer = window.setTimeout(fallback, 2400);
+    const timer = window.setTimeout(fallback, 2200);
     img.onload = () => {
       window.clearTimeout(timer);
       try {
         const canvas = document.createElement("canvas");
-        canvas.width = 24;
-        canvas.height = 24;
+        canvas.width = 32;
+        canvas.height = 32;
         const ctx = canvas.getContext("2d");
         if (!ctx) return fallback();
-        ctx.drawImage(img, 0, 0, 24, 24);
-        const data = ctx.getImageData(0, 0, 24, 24).data;
-        let r1 = 0, g1 = 0, b1 = 0, c1 = 0;
-        let r2 = 0, g2 = 0, b2 = 0, c2 = 0;
-        for (let i = 0; i < data.length; i += 4) {
-          const r = data[i], g = data[i + 1], b = data[i + 2];
-          const max = Math.max(r, g, b);
-          const min = Math.min(r, g, b);
-          const sat = max === 0 ? 0 : (max - min) / max;
-          if (sat > 0.25 && max > 45 && max < 240) {
-            r1 += r; g1 += g; b1 += b; c1++;
-          } else if (max > 30) {
-            r2 += r; g2 += g; b2 += b; c2++;
+        ctx.drawImage(img, 0, 0, 32, 32);
+        const data = ctx.getImageData(0, 0, 32, 32).data;
+
+        // Quantize into 4 spatial quadrants + vibrant bucket for rich Apple Music mesh gradients
+        const buckets: Array<{ r: number; g: number; b: number; w: number }> = [
+          { r: 0, g: 0, b: 0, w: 0 },
+          { r: 0, g: 0, b: 0, w: 0 },
+          { r: 0, g: 0, b: 0, w: 0 },
+          { r: 0, g: 0, b: 0, w: 0 },
+        ];
+        let vr = 0, vg = 0, vb = 0, vw = 0;
+
+        for (let y = 0; y < 32; y++) {
+          for (let x = 0; x < 32; x++) {
+            const idx = (y * 32 + x) * 4;
+            const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+            const max = Math.max(r, g, b);
+            const min = Math.min(r, g, b);
+            const sat = max === 0 ? 0 : (max - min) / max;
+            const lum = (max + min) / 510;
+            const weight = 0.25 + sat * 2.2 * (1 - Math.abs(lum - 0.5));
+            const q = (y < 16 ? 0 : 2) + (x < 16 ? 0 : 1);
+            buckets[q].r += r * weight;
+            buckets[q].g += g * weight;
+            buckets[q].b += b * weight;
+            buckets[q].w += weight;
+            if (sat > 0.28 && max > 50 && max < 245) {
+              vr += r * sat;
+              vg += g * sat;
+              vb += b * sat;
+              vw += sat;
+            }
           }
         }
-        if (c1 > 4) {
-          const ar = Math.round(r1 / c1);
-          const ag = Math.round(g1 / c1);
-          const ab = Math.round(b1 / c1);
-          const br = c2 > 4 ? Math.round(r2 / c2) : Math.max(20, ar - 35);
-          const bg = c2 > 4 ? Math.round(g2 / c2) : Math.max(25, ag - 20);
-          const bb = c2 > 4 ? Math.round(b2 / c2) : Math.min(255, ab + 40);
-          resolve({
-            a: `rgba(${ar}, ${ag}, ${ab}, 0.30)`,
-            b: `rgba(${br}, ${bg}, ${bb}, 0.20)`,
-            c: `rgba(${ar}, ${ag}, ${ab}, 0.14)`,
-          });
-          return;
-        }
-        fallback();
+
+        const avg = (bkt: { r: number; g: number; b: number; w: number }, fb: RGB): RGB =>
+          bkt.w > 0.5
+            ? [
+                Math.min(240, Math.max(14, Math.round(bkt.r / bkt.w))),
+                Math.min(240, Math.max(14, Math.round(bkt.g / bkt.w))),
+                Math.min(240, Math.max(16, Math.round(bkt.b / bkt.w))),
+              ]
+            : fb;
+
+        const accentRgb = hexToRgbTuple(accentHex);
+        const vibrant: RGB =
+          vw > 2
+            ? [Math.round(vr / vw), Math.round(vg / vw), Math.round(vb / vw)]
+            : avg(buckets[0], accentRgb);
+
+        const c1 = vibrant;
+        const c2 = avg(buckets[1], accentRgb);
+        const c3 = avg(buckets[2], c1);
+        const c4 = avg(buckets[3], [Math.round(c1[0] * 0.4), Math.round(c1[1] * 0.45), Math.round(c1[2] * 0.55)]);
+        const c5: RGB = [7, 9, 14];
+
+        resolve({
+          a: `rgba(${c1[0]}, ${c1[1]}, ${c1[2]}, 0.32)`,
+          b: `rgba(${c2[0]}, ${c2[1]}, ${c2[2]}, 0.22)`,
+          c: `rgba(${c3[0]}, ${c3[1]}, ${c3[2]}, 0.16)`,
+          colors: [c1, c2, c3, c4, c5],
+        });
       } catch {
         fallback();
       }

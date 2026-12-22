@@ -298,6 +298,24 @@ impl AudioStatus {
         std::array::from_fn(|i| f32::from_bits(self.spectrum[i].load(Ordering::Relaxed)))
     }
 
+    /// Upsampled 48-band logarithmic spectrum (0..1) plus normalized bass energy (40..200 Hz)
+    /// for silky 60fps audio-reactive visualizers and WebGL ambient shaders.
+    pub fn spectrum_snapshot(&self) -> (Vec<f32>, f32) {
+        let raw = self.spectrum();
+        let bass = ((raw[0] + raw[1] + raw[2] + raw[3]) * 0.25).clamp(0.0, 1.0);
+        let mut bands = Vec::with_capacity(48);
+        let last = (spectrum::BARS - 1) as f32;
+        for i in 0..48 {
+            let pos = (i as f32 / 47.0) * last;
+            let lo = pos.floor() as usize;
+            let hi = (lo + 1).min(spectrum::BARS - 1);
+            let t = pos - lo as f32;
+            let v = raw[lo] + (raw[hi] - raw[lo]) * t;
+            bands.push(v.clamp(0.0, 1.0));
+        }
+        (bands, bass)
+    }
+
     fn set_position(&self, ms: u64) {
         self.position_ms.store(ms, Ordering::Relaxed);
         self.sampled_at.store(now_ms(), Ordering::Relaxed);

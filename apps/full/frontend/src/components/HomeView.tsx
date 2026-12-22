@@ -1,17 +1,29 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Heart, ListPlus, Play } from "lucide-react";
+import { motion } from "motion/react";
+import { ChevronLeft, ChevronRight, ListPlus, Play } from "lucide-react";
 import { api, getGreeting, homeItemToTrack } from "../api";
-import type { HomeItem, HomeMoodChip, HomeResponse, Route, TrackItem } from "../types";
+import { LikeHeartButton, SPRINGS, TiltGlassCard } from "../motion";
+import type {
+  ContextMenuTarget,
+  HomeItem,
+  HomeMoodChip,
+  HomeResponse,
+  MotionLevel,
+  Route,
+  TrackItem,
+} from "../types";
 
 interface Props {
   refreshKey: number;
   currentTrackId?: string | null;
   likedIds: Set<string>;
   offlineIds: Set<string>;
+  motionLevel: MotionLevel;
   onPlayTracks: (tracks: TrackItem[], startIndex: number) => void;
   onToggleLike: (track: TrackItem) => void;
   onEnqueue: (track: TrackItem, playNext: boolean) => void;
   onNavigate: (r: Route) => void;
+  onContextTarget: (e: React.MouseEvent, target: ContextMenuTarget) => void;
   lang: string;
 }
 
@@ -20,10 +32,12 @@ export const HomeView: React.FC<Props> = ({
   currentTrackId,
   likedIds,
   offlineIds,
+  motionLevel,
   onPlayTracks,
   onToggleLike,
   onEnqueue,
   onNavigate,
+  onContextTarget,
   lang,
 }) => {
   const isEn = lang === "en";
@@ -73,6 +87,38 @@ export const HomeView: React.FC<Props> = ({
     }
   };
 
+  const openItemContext = (e: React.MouseEvent, item: HomeItem) => {
+    e.preventDefault();
+    if (item.type === "album" && item.browse_id) {
+      onContextTarget(e, {
+        kind: "album",
+        id: item.browse_id,
+        title: item.title,
+        subtitle: item.subtitle,
+        artworkUrl: item.artworkUrl || item.thumbnail,
+      });
+    } else if (item.type === "playlist" && (item.playlist_id || item.browse_id)) {
+      onContextTarget(e, {
+        kind: "playlist",
+        id: item.playlist_id || item.browse_id!,
+        title: item.title,
+        subtitle: item.subtitle,
+        artworkUrl: item.artworkUrl || item.thumbnail,
+      });
+    } else if (item.type === "artist" && item.browse_id) {
+      onContextTarget(e, {
+        kind: "artist",
+        id: item.browse_id,
+        title: item.title,
+        subtitle: item.subtitle,
+        artworkUrl: item.artworkUrl || item.thumbnail,
+      });
+    } else {
+      const tr = homeItemToTrack(item, offlineIds);
+      if (tr) onContextTarget(e, { kind: "track", track: tr });
+    }
+  };
+
   return (
     <div className="mx-auto max-w-[1440px] space-y-8 px-6 pb-24 pt-6">
       {/* Greeting Header */}
@@ -87,7 +133,7 @@ export const HomeView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Single-Line Horizontally Scrollable Mood & Genre Chips */}
+      {/* Single-Line Mood & Genre Chips with Shared-Element Gliding Pill */}
       {data?.chips && data.chips.length > 0 && (
         <div
           ref={chipsRef}
@@ -101,12 +147,19 @@ export const HomeView: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => setActiveChip(null)}
-            className={`shrink-0 rounded-full border px-4 py-1.5 text-[12.5px] font-medium transition ${
+            className={`relative shrink-0 rounded-full border px-4 py-1.5 text-[12.5px] font-medium transition ${
               activeChip === null
-                ? "border-[var(--accent)]/60 bg-[rgba(var(--accent-rgb),0.20)] text-white shadow-[0_0_16px_rgba(var(--accent-rgb),0.2)]"
+                ? "border-[var(--accent)]/60 text-white"
                 : "border-white/10 bg-white/[0.04] text-zinc-300 hover:border-white/20 hover:bg-white/[0.09] hover:text-white"
             }`}
           >
+            {activeChip === null && (
+              <motion.span
+                layoutId="home-mood-pill"
+                transition={SPRINGS.snappy}
+                className="absolute inset-0 -z-10 rounded-full bg-[rgba(var(--accent-rgb),0.22)] shadow-[0_0_16px_rgba(var(--accent-rgb),0.22)]"
+              />
+            )}
             {isEn ? "All" : "Tất cả"}
           </button>
           {data.chips.map((chip: HomeMoodChip) => {
@@ -116,12 +169,19 @@ export const HomeView: React.FC<Props> = ({
                 key={`${chip.label}-${chip.params}`}
                 type="button"
                 onClick={() => setActiveChip(selected ? null : chip.params)}
-                className={`shrink-0 rounded-full border px-4 py-1.5 text-[12.5px] font-medium transition ${
+                className={`relative shrink-0 rounded-full border px-4 py-1.5 text-[12.5px] font-medium transition ${
                   selected
-                    ? "border-[var(--accent)]/60 bg-[rgba(var(--accent-rgb),0.20)] text-white shadow-[0_0_16px_rgba(var(--accent-rgb),0.2)]"
+                    ? "border-[var(--accent)]/60 text-white"
                     : "border-white/10 bg-white/[0.04] text-zinc-300 hover:border-white/20 hover:bg-white/[0.09] hover:text-white"
                 }`}
               >
+                {selected && (
+                  <motion.span
+                    layoutId="home-mood-pill"
+                    transition={SPRINGS.snappy}
+                    className="absolute inset-0 -z-10 rounded-full bg-[rgba(var(--accent-rgb),0.22)] shadow-[0_0_16px_rgba(var(--accent-rgb),0.22)]"
+                  />
+                )}
                 {chip.label}
               </button>
             );
@@ -186,13 +246,14 @@ export const HomeView: React.FC<Props> = ({
                   <h2 className="text-[19px] font-bold tracking-tight text-white">
                     {shelf.title || (isEn ? "Quick Picks" : "Gợi ý nghe ngay")}
                   </h2>
-                  <button
+                  <motion.button
                     type="button"
+                    whileTap={{ scale: 0.94 }}
                     onClick={() => onPlayTracks(songItems, 0)}
                     className="rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1 text-[12px] font-medium text-zinc-200 transition hover:border-white/20 hover:bg-white/10 hover:text-white"
                   >
                     {isEn ? "Play all" : "Phát tất cả"}
-                  </button>
+                  </motion.button>
                 </div>
 
                 <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3">
@@ -201,10 +262,13 @@ export const HomeView: React.FC<Props> = ({
                     const active = track && currentTrackId === track.id;
                     const liked = track ? likedIds.has(track.id) : false;
                     return (
-                      <div
+                      <TiltGlassCard
                         key={`${item.id}-${idx}`}
+                        motionLevel={motionLevel}
+                        staggerIndex={idx}
                         onClick={() => handleItemClick(item, songItems)}
-                        className={`glass-card group flex cursor-pointer items-center gap-3 rounded-2xl p-2.5 ${
+                        onContextMenu={(e) => openItemContext(e, item)}
+                        className={`flex items-center gap-3 rounded-2xl p-2.5 ${
                           active ? "!border-[var(--accent)]/45 !bg-[rgba(var(--accent-rgb),0.12)]" : ""
                         }`}
                       >
@@ -242,15 +306,11 @@ export const HomeView: React.FC<Props> = ({
                             className="flex items-center gap-0.5 opacity-0 transition group-hover:opacity-100"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            <button
-                              type="button"
+                            <LikeHeartButton
+                              liked={liked}
                               onClick={() => onToggleLike(track)}
-                              className={`flex h-7 w-7 items-center justify-center rounded-lg ${
-                                liked ? "text-[var(--accent)]" : "text-zinc-400 hover:bg-white/10 hover:text-white"
-                              }`}
-                            >
-                              <Heart className={`h-3.5 w-3.5 ${liked ? "fill-current" : ""}`} />
-                            </button>
+                              className="h-7 w-7"
+                            />
                             <button
                               type="button"
                               onClick={() => onEnqueue(track, false)}
@@ -260,7 +320,7 @@ export const HomeView: React.FC<Props> = ({
                             </button>
                           </div>
                         )}
-                      </div>
+                      </TiltGlassCard>
                     );
                   })}
                 </div>
@@ -273,7 +333,9 @@ export const HomeView: React.FC<Props> = ({
               key={`${shelf.title}-${sIdx}`}
               title={shelf.title}
               items={shelf.items}
+              motionLevel={motionLevel}
               onItemClick={(item) => handleItemClick(item, songItems)}
+              onItemContext={openItemContext}
             />
           );
         })}
@@ -284,8 +346,10 @@ export const HomeView: React.FC<Props> = ({
 const MediaCarousel: React.FC<{
   title: string;
   items: HomeItem[];
+  motionLevel: MotionLevel;
   onItemClick: (item: HomeItem) => void;
-}> = ({ title, items, onItemClick }) => {
+  onItemContext: (e: React.MouseEvent, item: HomeItem) => void;
+}> = ({ title, items, motionLevel, onItemClick, onItemContext }) => {
   const scrollerRef = useRef<HTMLDivElement>(null);
 
   const scroll = (dir: -1 | 1) => {
@@ -316,18 +380,17 @@ const MediaCarousel: React.FC<{
         </div>
       </div>
 
-      <div
-        ref={scrollerRef}
-        className="no-scrollbar flex gap-4 overflow-x-auto pb-2"
-      >
+      <div ref={scrollerRef} className="no-scrollbar flex gap-4 overflow-x-auto pb-2 pt-1">
         {items.map((item, idx) => {
           const isArtist = item.type === "artist";
           return (
-            <button
+            <TiltGlassCard
               key={`${item.id}-${idx}`}
-              type="button"
+              motionLevel={motionLevel}
+              staggerIndex={idx}
               onClick={() => onItemClick(item)}
-              className="glass-card group w-[178px] shrink-0 rounded-2xl p-3 text-left hover:-translate-y-0.5"
+              onContextMenu={(e) => onItemContext(e, item)}
+              className="w-[180px] shrink-0 rounded-2xl p-3 text-left"
             >
               <div
                 className={`relative aspect-square w-full overflow-hidden bg-white/[0.06] ring-1 ring-white/10 ${
@@ -342,7 +405,7 @@ const MediaCarousel: React.FC<{
                     className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                   />
                 )}
-                <span className="absolute bottom-2.5 right-2.5 flex h-10 w-10 translate-y-2 items-center justify-center rounded-full bg-[var(--accent)] text-zinc-950 opacity-0 shadow-[0_8px_24px_rgba(0,0,0,0.5)] transition duration-200 group-hover:translate-y-0 group-hover:opacity-100">
+                <span className="absolute bottom-2.5 right-2.5 flex h-10 w-10 translate-y-2 items-center justify-center rounded-full bg-[var(--accent)] text-zinc-950 opacity-0 shadow-[0_8px_24px_rgba(0,0,0,0.55)] transition duration-200 group-hover:translate-y-0 group-hover:opacity-100">
                   <Play className="ml-0.5 h-4 w-4 fill-current" />
                 </span>
               </div>
@@ -360,7 +423,7 @@ const MediaCarousel: React.FC<{
               >
                 {item.subtitle || item.artist}
               </div>
-            </button>
+            </TiltGlassCard>
           );
         })}
       </div>

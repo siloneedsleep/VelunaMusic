@@ -6,12 +6,45 @@
 //! (Discord rate-limits activity updates) and reconnects every 15 s while Discord is
 //! closed.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Receiver, RecvTimeoutError, Sender};
 use discord_rich_presence::activity::{Activity, ActivityType, Assets, Button, StatusDisplayType, Timestamps};
 use discord_rich_presence::{DiscordIpc, DiscordIpcClient};
 use serde::{Deserialize, Serialize};
+
+/// Live connection state of the background Discord IPC worker.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DiscordStatus {
+    Disabled,
+    Waiting,
+    Connected,
+}
+
+impl DiscordStatus {
+    fn to_u8(self) -> u8 {
+        match self {
+            Self::Disabled => 0,
+            Self::Waiting => 1,
+            Self::Connected => 2,
+        }
+    }
+
+    fn from_u8(v: u8) -> Self {
+        match v {
+            2 => Self::Connected,
+            1 => Self::Waiting,
+            _ => Self::Disabled,
+        }
+    }
+}
+
+/// VelunaMusic badge URL (short enough for Discord's 256-char asset limit).
+pub const VELUNA_ICON_URL: &str = "https://veluna.siloneedsleep.xyz/icon.png";
+pub const VELUNA_HOME_URL: &str = "https://veluna.siloneedsleep.xyz";
 
 /// Application ID from the Discord Developer Portal. Its name is what Discord shows
 /// as "Listening to <name>" in the profile card.
@@ -263,6 +296,8 @@ pub struct Card {
     /// Start and end, Unix ms.
     pub times: Option<(i64, Option<i64>)>,
     pub buttons: Vec<(&'static str, String)>,
+    /// Additional owned button labels/URLs (used by VelunaMusic Full Edition).
+    pub extra_buttons: Vec<(String, String)>,
 }
 
 impl Card {
@@ -319,6 +354,65 @@ impl Card {
             art_url,
             times: (prefs.progress && !p.paused).then_some((p.start_ms, p.end_ms)),
             buttons,
+            extra_buttons: Vec::new(),
+        }
+    }
+
+    /// Build a flagship VelunaMusic "Listening to VelunaMusic" card with optional
+    /// paused indicator and two action buttons.
+    #[allow(clippy::too_many_arguments)]
+    pub fn for_veluna(
+        video_id: &str,
+        title: &str,
+        artist: &str,
+        album: Option<&str>,
+        art: Option<&str>,
+        start_ms: i64,
+        end_ms: Option<i64>,
+        paused: bool,
+        show_buttons: bool,
+    ) -> Self {
+        let song_url = format!("https://music.youtube.com/watch?v={video_id}");
+        let state_text = match album.map(str::trim).filter(|a| !a.is_empty()) {
+            Some(alb) if !artist.trim().is_empty() => format!("{artist} — {alb}"),
+            _ if !artist.trim().is_empty() => format!("by {artist}"),
+            _ => "VelunaMusic".to_string(),
+        };
+        let art_clean = art
+            .map(str::trim)
+            .filter(|u| u.starts_with("https://") && u.len() <= 256)
+            .map(str::to_owned);
+        let large_text = album
+            .map(str::trim)
+            .filter(|a| !a.is_empty())
+            .unwrap_or("VelunaMusic")
+            .to_string();
+        let badge = Some(Badge {
+            name: if paused { "Paused".to_string() } else { "Playing on VelunaMusic".to_string() },
+            url: VELUNA_ICON_URL.to_string(),
+        });
+        let extra_buttons = if show_buttons {
+            vec![
+                ("Listen on YouTube Music".to_string(), song_url.clone()),
+                ("Get VelunaMusic".to_string(), VELUNA_HOME_URL.to_string()),
+            ]
+        } else {
+            Vec::new()
+        };
+        Self {
+            name: Some("VelunaMusic".to_string()),
+            status: Status::Line1,
+            lines: [
+                Some(Line { text: title.to_string(), url: Some(song_url.clone()) }),
+                Some(Line { text: state_text, url: None }),
+                Some(Line { text: large_text, url: None }),
+            ],
+            art: art_clean,
+            art_url: Some(song_url),
+            badge,
+            times: (!paused).then_some((start_ms, end_ms)),
+            buttons: Vec::new(),
+            extra_buttons,
         }
     }
 
@@ -329,7 +423,7 @@ impl Card {
     /// Whether Discord already shows `other`. The clock moves on while a song plays, so
     /// only a jump of 2 s or more is a real seek.
     pub fn same(&self, other: &Self) -> bool {
-        let Self { name, status, lines, art, art_url, badge, times, buttons } = self;
+        let Self { name, status, lines, art, art_url, badge, times, buttons, extra_buttons } = self;
         let near = |a: i64, b: i64| (a - b).abs() < 2000;
         let near_end = |a: Option<i64>, b: Option<i64>| match (a, b) {
             (Some(a), Some(b)) => near(a, b),
@@ -347,6 +441,7 @@ impl Card {
             && *art_url == other.art_url
             && *badge == other.badge
             && *buttons == other.buttons
+            && *extra_buttons == other.extra_buttons
     }
 
     /// The member list's "Listening to …": the line picked in Settings, or both lines
@@ -362,58 +457,157 @@ impl Card {
     }
 }
 
+enum DiscordCmd {
+    Set(Option<Card>),
+    SetAppId(String),
+    SetEnabled(bool),
+}
+
 pub struct Discord {
-    tx: Sender<Option<Card>>,
+    tx: Sender<DiscordCmd>,
+    status: Arc<AtomicU8>,
 }
 
 impl Discord {
     pub fn spawn() -> Option<Self> {
-        let id = std::env::var("YTM_DISCORD_ID").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| CLIENT_ID.to_owned());
+        Self::spawn_with_config(None, true)
+    }
+
+    pub fn spawn_with_config(custom_app_id: Option<String>, enabled: bool) -> Option<Self> {
+        let id = resolve_client_id(custom_app_id.as_deref());
         let (tx, rx) = crossbeam_channel::unbounded();
-        std::thread::Builder::new().name("discord".into()).spawn(move || run(&id, rx)).ok()?;
-        Some(Self { tx })
+        let initial = if enabled { DiscordStatus::Waiting } else { DiscordStatus::Disabled };
+        let status = Arc::new(AtomicU8::new(initial.to_u8()));
+        let status_bg = Arc::clone(&status);
+        std::thread::Builder::new()
+            .name("discord".into())
+            .spawn(move || run(id, enabled, rx, status_bg))
+            .ok()?;
+        Some(Self { tx, status })
     }
 
     /// `None` clears the status (paused / stopped).
     pub fn set(&self, card: Option<Card>) {
-        let _ = self.tx.send(card);
+        let _ = self.tx.send(DiscordCmd::Set(card));
+    }
+
+    /// Reconfigure the Discord Application ID live (empty/None reverts to default).
+    pub fn set_app_id(&self, custom_app_id: Option<String>) {
+        let _ = self.tx.send(DiscordCmd::SetAppId(resolve_client_id(custom_app_id.as_deref())));
+    }
+
+    /// Enable or disable Discord IPC connection cleanly.
+    pub fn set_enabled(&self, enabled: bool) {
+        let _ = self.tx.send(DiscordCmd::SetEnabled(enabled));
+    }
+
+    /// Current live connection status for UI badges.
+    pub fn status(&self) -> DiscordStatus {
+        DiscordStatus::from_u8(self.status.load(Ordering::Relaxed))
     }
 }
 
-fn run(id: &str, rx: Receiver<Option<Card>>) {
+fn resolve_client_id(custom: Option<&str>) -> String {
+    if let Some(c) = custom.map(str::trim).filter(|s| !s.is_empty() && s.chars().all(|ch| ch.is_ascii_digit())) {
+        return c.to_owned();
+    }
+    std::env::var("YTM_DISCORD_ID")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| CLIENT_ID.to_owned())
+}
+
+fn run(mut id: String, mut enabled: bool, rx: Receiver<DiscordCmd>, status: Arc<AtomicU8>) {
     let mut client: Option<DiscordIpcClient> = None;
     let mut want: Option<Card> = None;
     let mut dirty = false;
     let mut next_try = Instant::now();
     loop {
-        match rx.recv_timeout(RETRY) {
-            Ok(p) => {
-                // Let a burst (skip, skip, seek) settle, then send only the last state.
-                std::thread::sleep(Duration::from_millis(400));
-                want = rx.try_iter().last().unwrap_or(p);
-                dirty = true;
+        let wait = if !enabled {
+            Duration::from_secs(30)
+        } else if client.is_none() {
+            Duration::from_secs(5)
+        } else {
+            RETRY
+        };
+        match rx.recv_timeout(wait) {
+            Ok(cmd) => {
+                // Let a burst (skip, skip, seek) settle, then apply commands in order.
+                let mut batch = vec![cmd];
+                if matches!(batch[0], DiscordCmd::Set(_)) {
+                    std::thread::sleep(Duration::from_millis(250));
+                }
+                batch.extend(rx.try_iter());
+                for item in batch {
+                    match item {
+                        DiscordCmd::Set(card) => {
+                            want = card;
+                            dirty = true;
+                        }
+                        DiscordCmd::SetAppId(new_id) => {
+                            if new_id != id {
+                                id = new_id;
+                                if let Some(mut c) = client.take() {
+                                    let _ = c.clear_activity();
+                                    let _ = c.close();
+                                }
+                                if enabled {
+                                    status.store(DiscordStatus::Waiting.to_u8(), Ordering::Relaxed);
+                                    next_try = Instant::now();
+                                    dirty = true;
+                                }
+                            }
+                        }
+                        DiscordCmd::SetEnabled(on) => {
+                            if enabled != on {
+                                enabled = on;
+                                if !enabled {
+                                    if let Some(mut c) = client.take() {
+                                        let _ = c.clear_activity();
+                                        let _ = c.close();
+                                    }
+                                    status.store(DiscordStatus::Disabled.to_u8(), Ordering::Relaxed);
+                                    dirty = false;
+                                } else {
+                                    status.store(DiscordStatus::Waiting.to_u8(), Ordering::Relaxed);
+                                    next_try = Instant::now();
+                                    dirty = true;
+                                }
+                            }
+                        }
+                    }
+                }
             }
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => break,
         }
-        if !dirty {
+        if !enabled {
+            status.store(DiscordStatus::Disabled.to_u8(), Ordering::Relaxed);
             continue;
         }
         if client.is_none() {
+            status.store(DiscordStatus::Waiting.to_u8(), Ordering::Relaxed);
             if Instant::now() < next_try {
                 continue;
             }
-            let mut c = DiscordIpcClient::new(id);
+            let mut c = DiscordIpcClient::new(&id);
             match c.connect() {
                 Ok(()) => {
-                    log::info!("discord: connected");
+                    log::info!("discord: connected (app_id={id})");
+                    status.store(DiscordStatus::Connected.to_u8(), Ordering::Relaxed);
                     client = Some(c);
+                    if want.is_some() {
+                        dirty = true;
+                    }
                 }
                 Err(_) => {
-                    next_try = Instant::now() + RETRY;
+                    next_try = Instant::now() + Duration::from_secs(10);
                     continue;
                 }
             }
+        }
+        if !dirty {
+            continue;
         }
         let c = client.as_mut().expect("connected above");
         let res = match &want {
@@ -430,17 +624,20 @@ fn run(id: &str, rx: Receiver<Option<Card>>) {
                 } else {
                     log::debug!("discord: activity set: {}", reply["data"]);
                 }
+                status.store(DiscordStatus::Connected.to_u8(), Ordering::Relaxed);
                 dirty = false;
             }
             Err(e) => {
                 log::warn!("discord: {e}; reconnecting");
                 let _ = c.close();
                 client = None;
-                next_try = Instant::now() + RETRY;
+                status.store(DiscordStatus::Waiting.to_u8(), Ordering::Relaxed);
+                next_try = Instant::now() + Duration::from_secs(10);
             }
         }
     }
     if let Some(mut c) = client {
+        let _ = c.clear_activity();
         let _ = c.close();
     }
 }
@@ -478,6 +675,8 @@ fn activity(c: &Card) -> Activity<'_> {
             assets = assets.small_image(b.url.as_str()).small_text(field(&b.name));
         }
         a = a.assets(assets);
+    } else if let Some(b) = &c.badge {
+        a = a.assets(Assets::new().large_image(b.url.as_str()).large_text(field(&b.name)));
     }
     if let Some((start, end)) = c.times {
         let mut ts = Timestamps::new().start(start);
@@ -486,7 +685,21 @@ fn activity(c: &Card) -> Activity<'_> {
         }
         a = a.timestamps(ts);
     }
-    a.buttons(c.buttons.iter().map(|(label, url)| Button::new(*label, url.as_str())).collect())
+    let mut btns: Vec<Button<'_>> = c
+        .buttons
+        .iter()
+        .map(|(label, url)| Button::new(*label, url.as_str()))
+        .collect();
+    for (label, url) in &c.extra_buttons {
+        if btns.len() >= 2 {
+            break;
+        }
+        btns.push(Button::new(label.as_str(), url.as_str()));
+    }
+    if !btns.is_empty() {
+        a = a.buttons(btns);
+    }
+    a
 }
 
 /// Discord rejects text fields shorter than 2 or longer than 128 characters.

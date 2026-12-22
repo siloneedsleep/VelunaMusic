@@ -1,9 +1,13 @@
 import React, { useEffect, useState } from "react";
-import { Pin, Play, Radio, Shuffle } from "lucide-react";
+import { motion } from "motion/react";
+import { Download, Pin, Play, Radio, Shuffle, UserCheck, UserPlus } from "lucide-react";
 import { api, ytmTrackToItem } from "../api";
+import { TiltGlassCard } from "../motion";
 import type {
   AlbumDetail,
   ArtistDetail,
+  ContextMenuTarget,
+  MotionLevel,
   PinnedPlaylist,
   PlaylistDetail,
   Route,
@@ -19,13 +23,17 @@ interface Props {
   likedIds: Set<string>;
   offlineIds: Set<string>;
   pinnedIds: Set<string>;
+  signedIn: boolean;
+  motionLevel: MotionLevel;
   onPlayTracks: (tracks: TrackItem[], startIndex: number) => void;
   onToggleLike: (track: TrackItem) => void;
   onEnqueue: (track: TrackItem, playNext: boolean) => void;
   onStartRadio: (track: TrackItem) => void;
   onDownloadOffline: (track: TrackItem) => void;
+  onDownloadBatch: (tracks: TrackItem[]) => void;
   onTogglePin: (p: PinnedPlaylist) => void;
   onNavigate: (r: Route) => void;
+  onContextTarget: (e: React.MouseEvent, target: ContextMenuTarget) => void;
   lang: string;
 }
 
@@ -37,19 +45,24 @@ export const DetailView: React.FC<Props> = ({
   likedIds,
   offlineIds,
   pinnedIds,
+  signedIn,
+  motionLevel,
   onPlayTracks,
   onToggleLike,
   onEnqueue,
   onStartRadio,
   onDownloadOffline,
+  onDownloadBatch,
   onTogglePin,
   onNavigate,
+  onContextTarget,
   lang,
 }) => {
   const isEn = lang === "en";
   const [album, setAlbum] = useState<AlbumDetail | null>(null);
   const [playlist, setPlaylist] = useState<PlaylistDetail | null>(null);
   const [artist, setArtist] = useState<ArtistDetail | null>(null);
+  const [subscribed, setSubscribed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -60,6 +73,7 @@ export const DetailView: React.FC<Props> = ({
     setAlbum(null);
     setPlaylist(null);
     setArtist(null);
+    setSubscribed(false);
 
     const run = async () => {
       try {
@@ -148,12 +162,16 @@ export const DetailView: React.FC<Props> = ({
   return (
     <div className="mx-auto max-w-[1440px] space-y-8 px-6 pb-24 pt-6">
       {/* Full-Bleed Adaptive Hero Banner */}
-      <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-white/[0.03] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]">
+      <motion.div
+        initial={motionLevel === "reduced" ? false : { opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="relative overflow-hidden rounded-3xl border border-white/10 bg-white/[0.03] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]"
+      >
         {heroArt && (
           <img
             src={heroArt}
             alt=""
-            className="pointer-events-none absolute inset-0 -z-10 h-full w-full scale-110 object-cover opacity-20 blur-3xl saturate-150"
+            className="pointer-events-none absolute inset-0 -z-10 h-full w-full scale-110 object-cover opacity-22 blur-3xl saturate-150"
           />
         )}
         <div className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-t from-[#06070a]/90 via-[#06070a]/45 to-transparent" />
@@ -183,34 +201,73 @@ export const DetailView: React.FC<Props> = ({
 
             {/* Action Bar */}
             <div className="mt-5 flex flex-wrap items-center gap-2.5">
-              <button
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.94 }}
                 disabled={!tracks.length}
                 onClick={() => onPlayTracks(tracks, 0)}
                 className="flex items-center gap-2 rounded-full bg-[var(--accent)] px-5 py-2 text-[13px] font-semibold text-zinc-950 shadow-[0_0_24px_rgba(var(--accent-rgb),0.35)] transition hover:brightness-110 disabled:opacity-40"
               >
                 <Play className="h-4 w-4 fill-current" />
                 <span>{isEn ? "Play all" : "Phát tất cả"}</span>
-              </button>
+              </motion.button>
 
-              <button
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.94 }}
                 disabled={!tracks.length}
                 onClick={playShuffled}
                 className="flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.06] px-4 py-2 text-[13px] font-medium text-white transition hover:bg-white/12 disabled:opacity-40"
               >
                 <Shuffle className="h-4 w-4" />
-                <span>{isEn ? "Shuffle" : "Trộn bài"}</span>
-              </button>
+                <span>{isEn ? "Shuffle" : "Phát trộn"}</span>
+              </motion.button>
 
-              {tracks[0] && (
+              {tracks.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onStartRadio(tracks[0])}
+                    className="flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.06] px-4 py-2 text-[13px] font-medium text-white transition hover:bg-white/12"
+                  >
+                    <Radio className="h-4 w-4" />
+                    <span>Radio</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDownloadBatch(tracks)}
+                    className="flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.06] px-4 py-2 text-[13px] font-medium text-white transition hover:bg-white/12"
+                  >
+                    <Download className="h-4 w-4" />
+                    <span>{isEn ? "Download Offline" : "Tải ngoại tuyến"}</span>
+                  </button>
+                </>
+              )}
+
+              {kind === "artist" && signedIn && (
                 <button
                   type="button"
-                  onClick={() => onStartRadio(tracks[0])}
-                  className="flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.06] px-4 py-2 text-[13px] font-medium text-white transition hover:bg-white/12"
+                  onClick={async () => {
+                    const next = !subscribed;
+                    setSubscribed(next);
+                    await api.ytmSubscribeChannel(id, next).catch(() => setSubscribed(!next));
+                  }}
+                  className={`flex items-center gap-2 rounded-full border px-4 py-2 text-[13px] font-medium transition ${
+                    subscribed
+                      ? "border-emerald-400/50 bg-emerald-500/18 text-emerald-200"
+                      : "border-white/12 bg-white/[0.06] text-white hover:bg-white/12"
+                  }`}
                 >
-                  <Radio className="h-4 w-4" />
-                  <span>Radio</span>
+                  {subscribed ? <UserCheck className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
+                  <span>
+                    {subscribed
+                      ? isEn
+                        ? "Subscribed"
+                        : "Đã đăng ký"
+                      : isEn
+                      ? "Subscribe"
+                      : "Đăng ký"}
+                  </span>
                 </button>
               )}
 
@@ -227,71 +284,117 @@ export const DetailView: React.FC<Props> = ({
                 }
                 className={`flex items-center gap-2 rounded-full border px-4 py-2 text-[13px] font-medium transition ${
                   isPinned
-                    ? "border-[var(--accent)]/50 bg-[rgba(var(--accent-rgb),0.16)] text-[var(--accent)]"
-                    : "border-white/12 bg-white/[0.06] text-zinc-200 hover:bg-white/12"
+                    ? "border-[var(--accent)]/60 bg-[rgba(var(--accent-rgb),0.18)] text-[var(--accent)]"
+                    : "border-white/12 bg-white/[0.06] text-zinc-200 hover:bg-white/12 hover:text-white"
                 }`}
               >
-                <Pin className="h-3.5 w-3.5" />
+                <Pin className="h-4 w-4" />
                 <span>{isPinned ? (isEn ? "Pinned" : "Đã ghim") : isEn ? "Pin" : "Ghim"}</span>
               </button>
             </div>
           </div>
         </div>
-      </div>
+      </motion.div>
 
-      {/* Main Tracklist */}
-      <section className="space-y-3">
-        {kind === "artist" && (
-          <h2 className="text-[19px] font-bold text-white">
-            {isEn ? "Top Songs" : "Bài hát hàng đầu"}
+      {/* Tracks Table */}
+      {tracks.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-[18px] font-bold text-white">
+            {kind === "artist"
+              ? isEn
+                ? "Top Songs"
+                : "Bài hát nổi bật"
+              : isEn
+              ? "Tracks"
+              : "Danh sách bài hát"}
           </h2>
-        )}
-        <TrackTable
-          tracks={tracks}
-          currentTrackId={currentTrackId}
-          playing={playing}
-          likedIds={likedIds}
-          offlineIds={offlineIds}
-          onPlayAt={(i) => onPlayTracks(tracks, i)}
-          onToggleLike={onToggleLike}
-          onEnqueue={onEnqueue}
-          onStartRadio={onStartRadio}
-          onDownloadOffline={onDownloadOffline}
-          onOpenArtist={(aid) => onNavigate({ view: "artist", id: aid })}
-          onOpenAlbum={(bid) => onNavigate({ view: "album", id: bid })}
-          lang={lang}
-        />
-      </section>
+          <TrackTable
+            tracks={tracks}
+            currentTrackId={currentTrackId}
+            playing={playing}
+            likedIds={likedIds}
+            offlineIds={offlineIds}
+            onPlayAt={(i) => onPlayTracks(tracks, i)}
+            onToggleLike={onToggleLike}
+            onEnqueue={onEnqueue}
+            onStartRadio={onStartRadio}
+            onDownloadOffline={onDownloadOffline}
+            onOpenArtist={(aid) => onNavigate({ view: "artist", id: aid })}
+            onOpenAlbum={(alid) => onNavigate({ view: "album", id: alid })}
+            onContextTrack={(e, track) => onContextTarget(e, { kind: "track", track })}
+            lang={lang}
+          />
+        </section>
+      )}
 
-      {/* Artist Discography */}
-      {artist && (artist.albums.length > 0 || artist.singles.length > 0) && (
-        <section className="space-y-3.5">
-          <h2 className="text-[19px] font-bold text-white">
-            {isEn ? "Albums & Singles" : "Album & Đĩa đơn"}
-          </h2>
+      {/* Artist Discography & Related */}
+      {artist && artist.albums.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-[18px] font-bold text-white">Albums</h2>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-            {[...artist.albums, ...artist.singles].slice(0, 15).map((alb) => (
-              <button
+            {artist.albums.map((alb, idx) => (
+              <TiltGlassCard
                 key={alb.browse_id}
-                type="button"
+                motionLevel={motionLevel}
+                staggerIndex={idx}
                 onClick={() => onNavigate({ view: "album", id: alb.browse_id })}
-                className="glass-card rounded-2xl p-3 text-left"
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  onContextTarget(e, {
+                    kind: "album",
+                    id: alb.browse_id,
+                    title: alb.title,
+                    subtitle: alb.year || "",
+                    artworkUrl: alb.artworkUrl || alb.thumbnail || alb.thumbnails?.[alb.thumbnails.length - 1],
+                  });
+                }}
+                className="rounded-2xl p-3 text-left"
               >
-                <div className="aspect-square overflow-hidden rounded-xl bg-white/[0.06]">
-                  {(alb.artworkUrl || alb.thumbnail || alb.thumbnails[0]) && (
+                <div className="aspect-square overflow-hidden rounded-xl bg-white/[0.05]">
+                  {(alb.artworkUrl || alb.thumbnail || alb.thumbnails?.[alb.thumbnails.length - 1]) && (
                     <img
                       src={alb.artworkUrl || alb.thumbnail || alb.thumbnails[alb.thumbnails.length - 1]}
                       alt=""
                       loading="lazy"
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                     />
                   )}
                 </div>
-                <div className="mt-2.5 truncate text-[13.5px] font-semibold text-white">
-                  {alb.title}
+                <div className="mt-2.5 truncate text-[13.5px] font-semibold text-white">{alb.title}</div>
+                <div className="truncate text-[12px] text-zinc-400">{alb.year || "Album"}</div>
+              </TiltGlassCard>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {artist && artist.singles.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-[18px] font-bold text-white">
+            {isEn ? "Singles & EPs" : "Đĩa đơn & EP"}
+          </h2>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+            {artist.singles.map((s, idx) => (
+              <TiltGlassCard
+                key={s.browse_id}
+                motionLevel={motionLevel}
+                staggerIndex={idx}
+                onClick={() => onNavigate({ view: "album", id: s.browse_id })}
+                className="rounded-2xl p-3 text-left"
+              >
+                <div className="aspect-square overflow-hidden rounded-xl bg-white/[0.05]">
+                  {(s.artworkUrl || s.thumbnail || s.thumbnails?.[s.thumbnails.length - 1]) && (
+                    <img
+                      src={s.artworkUrl || s.thumbnail || s.thumbnails[s.thumbnails.length - 1]}
+                      alt=""
+                      loading="lazy"
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                    />
+                  )}
                 </div>
-                <div className="truncate text-[12px] text-zinc-400">{alb.year || "Release"}</div>
-              </button>
+                <div className="mt-2.5 truncate text-[13.5px] font-semibold text-white">{s.title}</div>
+                <div className="truncate text-[12px] text-zinc-400">{s.year || "Single"}</div>
+              </TiltGlassCard>
             ))}
           </div>
         </section>

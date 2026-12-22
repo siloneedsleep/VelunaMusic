@@ -1,7 +1,16 @@
 import React, { useEffect, useState } from "react";
 import { Play } from "lucide-react";
 import { api, ytmTrackToItem } from "../api";
-import type { ExploreResponse, HomeMoodChip, HomeResponse, Route, TrackItem } from "../types";
+import { TiltGlassCard } from "../motion";
+import type {
+  ContextMenuTarget,
+  ExploreResponse,
+  HomeMoodChip,
+  HomeResponse,
+  MotionLevel,
+  Route,
+  TrackItem,
+} from "../types";
 import { TrackTable } from "./TrackTable";
 
 interface Props {
@@ -10,12 +19,14 @@ interface Props {
   playing: boolean;
   likedIds: Set<string>;
   offlineIds: Set<string>;
+  motionLevel: MotionLevel;
   onPlayTracks: (tracks: TrackItem[], startIndex: number) => void;
   onToggleLike: (track: TrackItem) => void;
   onEnqueue: (track: TrackItem, playNext: boolean) => void;
   onStartRadio: (track: TrackItem) => void;
   onDownloadOffline: (track: TrackItem) => void;
   onNavigate: (r: Route) => void;
+  onContextTarget: (e: React.MouseEvent, target: ContextMenuTarget) => void;
   lang: string;
 }
 
@@ -25,12 +36,14 @@ export const ExploreView: React.FC<Props> = ({
   playing,
   likedIds,
   offlineIds,
+  motionLevel,
   onPlayTracks,
   onToggleLike,
   onEnqueue,
   onStartRadio,
   onDownloadOffline,
   onNavigate,
+  onContextTarget,
   lang,
 }) => {
   const isEn = lang === "en";
@@ -133,9 +146,10 @@ export const ExploreView: React.FC<Props> = ({
               <h2 className="text-[18px] font-bold text-white">{shelf.title}</h2>
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                 {shelf.items.map((item, ii) => (
-                  <button
+                  <TiltGlassCard
                     key={`${item.id}-${ii}`}
-                    type="button"
+                    motionLevel={motionLevel}
+                    staggerIndex={ii}
                     onClick={() => {
                       if (item.playlist_id || item.browse_id) {
                         onNavigate({
@@ -144,7 +158,7 @@ export const ExploreView: React.FC<Props> = ({
                         });
                       }
                     }}
-                    className="glass-card group rounded-2xl p-3 text-left"
+                    className="rounded-2xl p-3 text-left"
                   >
                     <div className="relative aspect-square overflow-hidden rounded-xl bg-white/[0.05]">
                       {(item.artworkUrl || item.thumbnail) && (
@@ -152,15 +166,20 @@ export const ExploreView: React.FC<Props> = ({
                           src={item.artworkUrl || item.thumbnail}
                           alt=""
                           loading="lazy"
-                          className="h-full w-full object-cover transition group-hover:scale-105"
+                          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                         />
                       )}
+                      <span className="absolute bottom-2 right-2 flex h-9 w-9 translate-y-2 items-center justify-center rounded-full bg-[var(--accent)] text-zinc-950 opacity-0 shadow-lg transition group-hover:translate-y-0 group-hover:opacity-100">
+                        <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
+                      </span>
                     </div>
                     <div className="mt-2.5 truncate text-[13.5px] font-semibold text-white">
                       {item.title}
                     </div>
-                    <div className="truncate text-[12px] text-zinc-400">{item.subtitle}</div>
-                  </button>
+                    <div className="truncate text-[12px] text-zinc-400">
+                      {item.subtitle || item.artist}
+                    </div>
+                  </TiltGlassCard>
                 ))}
               </div>
             </section>
@@ -168,62 +187,22 @@ export const ExploreView: React.FC<Props> = ({
         </div>
       ) : (
         <>
-          {/* New Release Albums */}
-          {data?.new_albums && data.new_albums.length > 0 && (
-            <section className="space-y-3.5">
-              <h2 className="text-[19px] font-bold text-white">
-                {isEn ? "New Albums & Singles" : "Album & Đĩa đơn mới phát hành"}
-              </h2>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-                {data.new_albums.slice(0, 12).map((alb) => (
-                  <button
-                    key={alb.browse_id}
-                    type="button"
-                    onClick={() => onNavigate({ view: "album", id: alb.browse_id })}
-                    className="glass-card group rounded-2xl p-3 text-left hover:-translate-y-0.5"
-                  >
-                    <div className="relative aspect-square overflow-hidden rounded-xl bg-white/[0.06] ring-1 ring-white/10">
-                      {(alb.artworkUrl || alb.thumbnail || alb.thumbnails[0]) && (
-                        <img
-                          src={alb.artworkUrl || alb.thumbnail || alb.thumbnails[alb.thumbnails.length - 1]}
-                          alt=""
-                          loading="lazy"
-                          className="h-full w-full object-cover transition group-hover:scale-105"
-                        />
-                      )}
-                      <span className="absolute bottom-2 right-2 flex h-9 w-9 translate-y-2 items-center justify-center rounded-full bg-[var(--accent)] text-zinc-950 opacity-0 shadow-lg transition group-hover:translate-y-0 group-hover:opacity-100">
-                        <Play className="ml-0.5 h-4 w-4 fill-current" />
-                      </span>
-                    </div>
-                    <div className="mt-2.5 truncate text-[13.5px] font-semibold text-white">
-                      {alb.title}
-                    </div>
-                    <div className="truncate text-[12px] text-zinc-400">
-                      {alb.artists.map((a) => a.name).join(", ") || alb.year || "Album"}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* Top Songs Chart */}
           {topTracks.length > 0 && (
-            <section className="space-y-3.5">
+            <section className="space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-[19px] font-bold text-white">
-                  {isEn ? "Trending Charts" : "Bảng xếp hạng thịnh hành"}
+                  {isEn ? "Top Charts" : "Bảng xếp hạng nổi bật"}
                 </h2>
                 <button
                   type="button"
                   onClick={() => onPlayTracks(topTracks, 0)}
-                  className="rounded-full bg-[var(--accent)] px-4 py-1.5 text-[12.5px] font-semibold text-zinc-950"
+                  className="rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1 text-[12px] font-medium text-zinc-200 hover:bg-white/10"
                 >
-                  {isEn ? "Play chart" : "Phát bảng xếp hạng"}
+                  {isEn ? "Play all" : "Phát tất cả"}
                 </button>
               </div>
               <TrackTable
-                tracks={topTracks.slice(0, 20)}
+                tracks={topTracks.slice(0, 15)}
                 currentTrackId={currentTrackId}
                 playing={playing}
                 likedIds={likedIds}
@@ -235,44 +214,103 @@ export const ExploreView: React.FC<Props> = ({
                 onDownloadOffline={onDownloadOffline}
                 onOpenArtist={(id) => onNavigate({ view: "artist", id })}
                 onOpenAlbum={(id) => onNavigate({ view: "album", id })}
+                onContextTrack={(e, track) => onContextTarget(e, { kind: "track", track })}
                 lang={lang}
               />
             </section>
           )}
 
-          {/* Trending Playlists */}
-          {data?.trending_playlists && data.trending_playlists.length > 0 && (
-            <section className="space-y-3.5">
+          {data?.new_albums && data.new_albums.length > 0 && (
+            <section className="space-y-3">
               <h2 className="text-[19px] font-bold text-white">
-                {isEn ? "Featured Playlists" : "Danh sách phát nổi bật"}
+                {isEn ? "New Albums & Singles" : "Album & Đĩa đơn mới"}
               </h2>
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-                {data.trending_playlists.slice(0, 10).map((pl) => (
-                  <button
-                    key={pl.browse_id}
-                    type="button"
-                    onClick={() =>
-                      onNavigate({ view: "playlist", id: pl.playlist_id || pl.browse_id })
-                    }
-                    className="glass-card group rounded-2xl p-3 text-left"
+                {data.new_albums.slice(0, 10).map((alb, idx) => (
+                  <TiltGlassCard
+                    key={alb.browse_id}
+                    motionLevel={motionLevel}
+                    staggerIndex={idx}
+                    onClick={() => onNavigate({ view: "album", id: alb.browse_id })}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      onContextTarget(e, {
+                        kind: "album",
+                        id: alb.browse_id,
+                        title: alb.title,
+                        subtitle: alb.artists.map((a) => a.name).join(", "),
+                        artworkUrl: alb.artworkUrl || alb.thumbnail || alb.thumbnails?.[alb.thumbnails.length - 1],
+                      });
+                    }}
+                    className="rounded-2xl p-3 text-left"
                   >
-                    <div className="aspect-square overflow-hidden rounded-xl bg-white/[0.06] ring-1 ring-white/10">
-                      {(pl.artworkUrl || pl.thumbnail || pl.thumbnails[0]) && (
+                    <div className="relative aspect-square overflow-hidden rounded-xl bg-white/[0.05]">
+                      {(alb.artworkUrl || alb.thumbnail || alb.thumbnails?.[alb.thumbnails.length - 1]) && (
+                        <img
+                          src={alb.artworkUrl || alb.thumbnail || alb.thumbnails[alb.thumbnails.length - 1]}
+                          alt=""
+                          loading="lazy"
+                          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                        />
+                      )}
+                      <span className="absolute bottom-2 right-2 flex h-9 w-9 translate-y-2 items-center justify-center rounded-full bg-[var(--accent)] text-zinc-950 opacity-0 shadow-lg transition group-hover:translate-y-0 group-hover:opacity-100">
+                        <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
+                      </span>
+                    </div>
+                    <div className="mt-2.5 truncate text-[13.5px] font-semibold text-white">
+                      {alb.title}
+                    </div>
+                    <div className="truncate text-[12px] text-zinc-400">
+                      {alb.artists.map((a) => a.name).join(", ")}
+                    </div>
+                  </TiltGlassCard>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {data?.trending_playlists && data.trending_playlists.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="text-[19px] font-bold text-white">
+                {isEn ? "Trending Playlists" : "Danh sách phát thịnh hành"}
+              </h2>
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                {data.trending_playlists.slice(0, 10).map((pl, idx) => (
+                  <TiltGlassCard
+                    key={pl.browse_id}
+                    motionLevel={motionLevel}
+                    staggerIndex={idx}
+                    onClick={() => onNavigate({ view: "playlist", id: pl.playlist_id || pl.browse_id })}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      onContextTarget(e, {
+                        kind: "playlist",
+                        id: pl.playlist_id || pl.browse_id,
+                        title: pl.title,
+                        subtitle: pl.author || "",
+                        artworkUrl: pl.artworkUrl || pl.thumbnail || pl.thumbnails?.[pl.thumbnails.length - 1],
+                      });
+                    }}
+                    className="rounded-2xl p-3 text-left"
+                  >
+                    <div className="relative aspect-square overflow-hidden rounded-xl bg-white/[0.05]">
+                      {(pl.artworkUrl || pl.thumbnail || pl.thumbnails?.[pl.thumbnails.length - 1]) && (
                         <img
                           src={pl.artworkUrl || pl.thumbnail || pl.thumbnails[pl.thumbnails.length - 1]}
                           alt=""
                           loading="lazy"
-                          className="h-full w-full object-cover transition group-hover:scale-105"
+                          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                         />
                       )}
+                      <span className="absolute bottom-2 right-2 flex h-9 w-9 translate-y-2 items-center justify-center rounded-full bg-[var(--accent)] text-zinc-950 opacity-0 shadow-lg transition group-hover:translate-y-0 group-hover:opacity-100">
+                        <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
+                      </span>
                     </div>
                     <div className="mt-2.5 truncate text-[13.5px] font-semibold text-white">
                       {pl.title}
                     </div>
-                    <div className="truncate text-[12px] text-zinc-400">
-                      {pl.author || pl.track_count_text || "Playlist"}
-                    </div>
-                  </button>
+                    <div className="truncate text-[12px] text-zinc-400">{pl.author || "Playlist"}</div>
+                  </TiltGlassCard>
                 ))}
               </div>
             </section>

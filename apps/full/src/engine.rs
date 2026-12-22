@@ -2,23 +2,25 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Receiver, Sender};
 use serde::Serialize;
 use souvlaki::MediaControlEvent;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use veluna_core::ytmusic::models::{LyricsResult, StreamInfo};
 use veluna_core::ytmusic::{YtMusicService, client::InnerTubeClientKind};
-use veluna_desktop_core::audio::{AudioCmd, AudioEvent, AudioHandle, Normalize};
+use veluna_desktop_core::audio::{AudioCmd, AudioEvent, AudioHandle, CrossfadeStyle, Normalize};
+use veluna_desktop_core::autostart;
 use veluna_desktop_core::destination::Destination;
-use veluna_desktop_core::discord_rpc::{Card, Discord, Prefs, Presence};
+use veluna_desktop_core::discord_rpc::{Card, Discord, DiscordStatus};
 use veluna_desktop_core::halo_ipc::{
     HaloInboundCmd, HaloIpcState, HaloLyricPayload, HaloQueueItem, HaloTrackPayload,
 };
 use veluna_desktop_core::offline;
 use veluna_desktop_core::playback::{PlaybackController, Repeat};
 use veluna_desktop_core::quality::{Codec, Origin, StreamInfo as QualityInfo};
+use veluna_desktop_core::scrobble;
 use veluna_desktop_core::smtc::{Direct, Media};
 use veluna_desktop_core::stream::{self, Media as StreamMedia, Shared};
 use veluna_desktop_core::vault;
@@ -26,6 +28,7 @@ use veluna_desktop_core::vault;
 use crate::settings::{AppSettings, TrackItem, load_settings, save_settings};
 
 const AVATAR_PNG: &[u8] = include_bytes!("../icons/icon.png");
+pub const AUTOSTART_REG_NAME: &str = "VelunaMusic";
 
 #[derive(Clone, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -58,6 +61,9 @@ pub struct FullStatePayload {
     pub settings: AppSettings,
     pub offline_ids: Vec<String>,
     pub halo_connected: bool,
+    pub discord_status: DiscordStatus,
+    pub sleep_timer_mode: Option<String>,
+    pub sleep_timer_ends_at_ms: Option<u64>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -67,6 +73,25 @@ pub struct ProgressPayload {
     pub duration_ms: u64,
     pub playing: bool,
     pub loading: bool,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpectrumPayload {
+    pub bands: Vec<f32>,
+    pub bass_energy: f32,
+    pub level: f32,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadProgressPayload {
+    pub total: usize,
+    pub completed: usize,
+    pub failed: usize,
+    pub current_track_id: String,
+    pub current_title: String,
+    pub done: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -179,8 +204,12 @@ struct RuntimeState {
     stream_badge: Option<StreamBadge>,
     lyrics: Option<LyricsResult>,
     prefetched: Option<PrefetchedStream>,
-    last_discord_key: Option<(String, bool)>,
+    last_discord_key: Option<(String, bool, bool, bool)>,
     last_halo_lyric_idx: Option<usize>,
+    sleep_timer_mode: Option<String>,
+    sleep_timer_ends_at_ms: Option<u64>,
+    scrobbled_gen: u64,
+    track_started_unix_sec: u64,
 }
 
 pub struct EngineState {
@@ -198,7 +227,7 @@ pub struct EngineState {
     pub data_dir: PathBuf,
     pub config_dir: PathBuf,
     pub downloads_dir: PathBuf,
-    http: reqwest::Client,
+    pub http: reqwest::Client,
 }
 
 impl EngineState {
@@ -217,7 +246,11 @@ impl EngineState {
         let _ = std::fs::create_dir_all(&config_dir);
         let _ = std::fs::create_dir_all(&downloads_dir);
 
-        let settings = load_settings(&config_dir);
+        let mut settings = load_settings(&config_dir);
+        if autostart::supported() {
+            settings.autostart_enabled = autostart::is_enabled(AUTOSTART_REG_NAME);
+        }
+
         let ytm = Arc::new(YtMusicService::new());
         ytm.set_cache_dir(data_dir.join("lyrics_cache"));
         if let Some(raw_cookies) = vault::get("ytm_full_cookies", &data_dir)
@@ -249,7 +282,9 @@ impl EngineState {
             halo_inner.start_background(halo_cmd_tx, Arc::new(|| {}), Some(AVATAR_PNG));
         }
         let halo = Arc::new(halo_inner);
-        let discord = Discord::spawn();
+        let custom_discord = (!settings.discord_app_id.trim().is_empty())
+            .then(|| settings.discord_app_id.trim().to_string());
+        let discord = Discord::spawn_with_config(custom_discord, settings.discord_rpc_enabled);
 
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(20))
@@ -274,6 +309,10 @@ impl EngineState {
                 prefetched: None,
                 last_discord_key: None,
                 last_halo_lyric_idx: None,
+                sleep_timer_mode: None,
+                sleep_timer_ends_at_ms: None,
+                scrobbled_gen: 0,
+                track_started_unix_sec: 0,
             })),
             app_handle: Arc::new(Mutex::new(None)),
             generation: Arc::new(AtomicU64::new(0)),
@@ -285,6 +324,7 @@ impl EngineState {
         });
 
         engine.spawn_coordinator(audio_ev_rx, smtc_ev_rx, halo_cmd_rx);
+        engine.spawn_spectrum_stream();
         engine
     }
 
@@ -312,12 +352,25 @@ impl EngineState {
         );
     }
 
+    pub fn discord_status(&self) -> DiscordStatus {
+        let enabled = self.settings.lock().unwrap().discord_rpc_enabled;
+        if !enabled {
+            return DiscordStatus::Disabled;
+        }
+        self.discord
+            .as_ref()
+            .map(Discord::status)
+            .unwrap_or(DiscordStatus::Disabled)
+    }
+
     pub fn shutdown(&self) {
         self.quitting.store(true, Ordering::SeqCst);
+        self.audio.set_spectrum(false);
         self.audio.send(AudioCmd::Stop);
         self.smtc.send(SmtcMsg::Shutdown);
         if let Some(d) = &self.discord {
             d.set(None);
+            d.set_enabled(false);
         }
     }
 
@@ -366,6 +419,16 @@ impl EngineState {
             .map(|d| d.as_millis() as u64)
             .or_else(|| current_track.as_ref().map(|t| t.duration_ms))
             .unwrap_or(snap.duration_ms);
+        let sleep_mode = rt.sleep_timer_mode.clone();
+        let sleep_ends = rt.sleep_timer_ends_at_ms;
+        let discord_status = if !settings.discord_rpc_enabled {
+            DiscordStatus::Disabled
+        } else {
+            self.discord
+                .as_ref()
+                .map(Discord::status)
+                .unwrap_or(DiscordStatus::Disabled)
+        };
         FullStatePayload {
             queue: rt.queue.clone(),
             current_index: rt.current_index,
@@ -384,6 +447,9 @@ impl EngineState {
             settings,
             offline_ids: self.offline_ids(),
             halo_connected: true,
+            discord_status,
+            sleep_timer_mode: sleep_mode,
+            sleep_timer_ends_at_ms: sleep_ends,
         }
     }
 
@@ -424,11 +490,18 @@ impl EngineState {
             rt.lyrics = None;
             rt.stream_badge = None;
             rt.last_halo_lyric_idx = None;
+            rt.last_discord_key = None;
+            rt.track_started_unix_sec = veluna_desktop_core::unix_secs();
             rt.queue[index].clone()
         };
 
         let play_gen = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
         self.audio.status.wanted_gen.store(play_gen, Ordering::SeqCst);
+
+        let crossfade_secs = self.settings.lock().unwrap().crossfade_secs;
+        if crossfade_secs > 0 && self.audio.status.playing.load(Ordering::Relaxed) {
+            self.audio.send(AudioCmd::Handoff);
+        }
         self.audio.send(AudioCmd::Warm);
 
         // Update history & liked state
@@ -438,7 +511,7 @@ impl EngineState {
             self.playback.set_liked(liked);
             settings.history_tracks.retain(|t| t.id != track.id);
             settings.history_tracks.insert(0, track.clone());
-            settings.history_tracks.truncate(100);
+            settings.history_tracks.truncate(150);
             save_settings(&self.config_dir, &settings);
         }
 
@@ -457,6 +530,8 @@ impl EngineState {
         self.smtc.send(SmtcMsg::SetDirect(true));
         self.push_halo_track(&track, 0, track.duration_ms, true);
         self.sync_halo_queue();
+        self.sync_discord_now(Some(&track), 0, track.duration_ms, true, true);
+        self.scrobble_now_playing(&track);
         self.emit_event("track-changed", &track);
         self.emit_full_state();
 
@@ -508,7 +583,6 @@ impl EngineState {
         play_gen: u64,
         track: &TrackItem,
     ) -> anyhow::Result<()> {
-        // 1. Check prefetched stream
         let cached_prefetch = {
             let mut rt = self.runtime.lock().unwrap();
             if rt
@@ -741,21 +815,18 @@ impl EngineState {
     pub fn toggle_play(&self) {
         let playing = self.audio.status.playing.load(Ordering::Relaxed);
         if playing {
-            self.audio.send(AudioCmd::Pause);
-            self.playback.set_playing(false);
-            self.sync_halo_now_with_playing(Some(false));
+            self.pause();
         } else {
-            self.audio.send(AudioCmd::Resume);
-            self.playback.set_playing(true);
-            self.sync_halo_now_with_playing(Some(true));
+            self.resume();
         }
-        self.emit_full_state();
     }
 
     pub fn pause(&self) {
         self.audio.send(AudioCmd::Pause);
         self.playback.set_playing(false);
         self.sync_halo_now_with_playing(Some(false));
+        let (track, pos_ms, dur_ms) = self.current_track_timing();
+        self.sync_discord_now(track.as_ref(), pos_ms, dur_ms, false, true);
         self.emit_full_state();
     }
 
@@ -763,7 +834,25 @@ impl EngineState {
         self.audio.send(AudioCmd::Resume);
         self.playback.set_playing(true);
         self.sync_halo_now_with_playing(Some(true));
+        let (track, pos_ms, dur_ms) = self.current_track_timing();
+        self.sync_discord_now(track.as_ref(), pos_ms, dur_ms, true, true);
         self.emit_full_state();
+    }
+
+    fn current_track_timing(&self) -> (Option<TrackItem>, u64, u64) {
+        let track = {
+            let rt = self.runtime.lock().unwrap();
+            rt.current_index.and_then(|i| rt.queue.get(i)).cloned()
+        };
+        let pos_ms = self.audio.status.position_smooth().as_millis() as u64;
+        let dur_ms = self
+            .audio
+            .status
+            .duration()
+            .map(|d| d.as_millis() as u64)
+            .or_else(|| track.as_ref().map(|t| t.duration_ms))
+            .unwrap_or(0);
+        (track, pos_ms, dur_ms)
     }
 
     pub fn seek_to(&self, position_ms: u64) {
@@ -783,6 +872,7 @@ impl EngineState {
         } {
             let effective_dur = if dur_ms > 0 { dur_ms } else { track.duration_ms };
             self.push_halo_track(&track, position_ms, effective_dur, playing);
+            self.sync_discord_now(Some(&track), position_ms, effective_dur, playing, true);
         }
         self.emit_event(
             "progress",
@@ -793,6 +883,46 @@ impl EngineState {
                 loading: false,
             },
         );
+    }
+
+    pub fn set_sleep_timer(&self, mode: &str) {
+        let clean = mode.trim().to_ascii_lowercase();
+        let mut rt = self.runtime.lock().unwrap();
+        match clean.as_str() {
+            "" | "off" | "none" | "0" => {
+                rt.sleep_timer_mode = None;
+                rt.sleep_timer_ends_at_ms = None;
+                self.audio.status.stop_at_end.store(false, Ordering::Relaxed);
+                self.audio.send(AudioCmd::SleepAt(None));
+                drop(rt);
+                self.emit_toast("info", "Đã tắt hẹn giờ ngủ");
+            }
+            "end_of_track" | "end" => {
+                rt.sleep_timer_mode = Some("end_of_track".to_string());
+                rt.sleep_timer_ends_at_ms = None;
+                self.audio.status.stop_at_end.store(true, Ordering::Relaxed);
+                self.audio.send(AudioCmd::SleepAt(None));
+                drop(rt);
+                self.emit_toast("success", "Sẽ tạm dừng sau khi kết thúc bài hiện tại");
+            }
+            mins_str => {
+                if let Ok(mins) = mins_str.parse::<u64>() {
+                    let clamped = mins.clamp(1, 240);
+                    let dur = Duration::from_secs(clamped * 60);
+                    let ends_at = veluna_desktop_core::unix_ms() + dur.as_millis() as u64;
+                    rt.sleep_timer_mode = Some(format!("{clamped}m"));
+                    rt.sleep_timer_ends_at_ms = Some(ends_at);
+                    self.audio.status.stop_at_end.store(false, Ordering::Relaxed);
+                    self.audio.send(AudioCmd::SleepAt(Some(Instant::now() + dur)));
+                    drop(rt);
+                    self.emit_toast("success", format!("Hẹn giờ ngủ sau {clamped} phút"));
+                } else {
+                    drop(rt);
+                    return;
+                }
+            }
+        }
+        self.emit_full_state();
     }
 
     pub fn next_track(self: &Arc<Self>) {
@@ -1052,13 +1182,23 @@ impl EngineState {
     }
 
     pub fn apply_settings_update(&self, next: AppSettings) {
+        let prev_autostart = self.settings.lock().unwrap().autostart_enabled;
         apply_audio_settings(&self.audio, &next);
         self.smtc.send(SmtcMsg::SetEnabled(next.smtc_enabled));
-        if !next.discord_rpc_enabled {
-            if let Some(d) = &self.discord {
-                d.set(None);
+
+        if let Some(d) = &self.discord {
+            let custom_id = (!next.discord_app_id.trim().is_empty())
+                .then(|| next.discord_app_id.trim().to_string());
+            d.set_app_id(custom_id);
+            d.set_enabled(next.discord_rpc_enabled);
+        }
+
+        if prev_autostart != next.autostart_enabled && autostart::supported() {
+            if let Err(e) = autostart::set_enabled(next.autostart_enabled, AUTOSTART_REG_NAME) {
+                self.emit_toast("error", format!("Không thể cập nhật khởi động cùng Windows: {e}"));
             }
         }
+
         let dest = next
             .output_device
             .as_deref()
@@ -1070,6 +1210,11 @@ impl EngineState {
             *guard = next.clone();
             save_settings(&self.config_dir, &guard);
         }
+
+        let (track, pos_ms, dur_ms) = self.current_track_timing();
+        let playing = self.audio.status.playing.load(Ordering::Relaxed);
+        self.sync_discord_now(track.as_ref(), pos_ms, dur_ms, playing, true);
+
         self.emit_event(
             "eq-updated",
             EqPayload {
@@ -1082,6 +1227,179 @@ impl EngineState {
             },
         );
         self.emit_full_state();
+    }
+
+    fn sync_discord_now(
+        &self,
+        track_opt: Option<&TrackItem>,
+        pos_ms: u64,
+        dur_ms: u64,
+        playing: bool,
+        force: bool,
+    ) {
+        let Some(ref d) = self.discord else { return };
+        let (enabled, show_buttons, hide_when_paused) = {
+            let s = self.settings.lock().unwrap();
+            (
+                s.discord_rpc_enabled,
+                s.discord_show_buttons,
+                s.discord_hide_when_paused,
+            )
+        };
+        if !enabled {
+            d.set(None);
+            return;
+        }
+        let Some(track) = track_opt else {
+            d.set(None);
+            return;
+        };
+        let key = (track.id.clone(), playing, show_buttons, hide_when_paused);
+        let should_send = if force {
+            if let Ok(mut rt) = self.runtime.lock() {
+                rt.last_discord_key = Some(key);
+            }
+            true
+        } else {
+            let mut rt = self.runtime.lock().unwrap();
+            if rt.last_discord_key.as_ref() != Some(&key) {
+                rt.last_discord_key = Some(key);
+                true
+            } else {
+                false
+            }
+        };
+        if !should_send {
+            return;
+        }
+        if !playing && hide_when_paused {
+            d.set(None);
+            return;
+        }
+        let now = veluna_desktop_core::unix_ms() as i64;
+        let start_ms = now - pos_ms as i64;
+        let end_ms = (dur_ms > 0).then(|| start_ms + dur_ms as i64);
+        let card = Card::for_veluna(
+            &track.id,
+            &track.title,
+            &track.artist,
+            (!track.album.is_empty()).then_some(track.album.as_str()),
+            track.artwork_url.as_deref(),
+            start_ms,
+            end_ms,
+            !playing,
+            show_buttons,
+        );
+        d.set(Some(card));
+    }
+
+    fn scrobble_now_playing(&self, track: &TrackItem) {
+        let (lb_tok, lfm_k, lfm_s, lfm_sk) = {
+            let s = self.settings.lock().unwrap();
+            (
+                s.listenbrainz_token.clone(),
+                s.lastfm_api_key.clone(),
+                s.lastfm_api_secret.clone(),
+                s.lastfm_session_key.clone(),
+            )
+        };
+        if lb_tok.trim().is_empty() && lfm_sk.trim().is_empty() {
+            return;
+        }
+        let http = self.http.clone();
+        let t = track.clone();
+        tauri::async_runtime::spawn(async move {
+            if !lb_tok.trim().is_empty() {
+                let _ = scrobble::submit_listenbrainz(
+                    &http,
+                    &lb_tok,
+                    "playing_now",
+                    &t.artist,
+                    &t.title,
+                    (!t.album.is_empty()).then_some(t.album.as_str()),
+                    t.duration_ms,
+                    None,
+                )
+                .await;
+            }
+            if !lfm_sk.trim().is_empty() {
+                let _ = scrobble::submit_lastfm(
+                    &http,
+                    &lfm_k,
+                    &lfm_s,
+                    &lfm_sk,
+                    "track.updateNowPlaying",
+                    &t.artist,
+                    &t.title,
+                    (!t.album.is_empty()).then_some(t.album.as_str()),
+                    None,
+                )
+                .await;
+            }
+        });
+    }
+
+    fn maybe_scrobble_complete(&self, track: &TrackItem, pos_ms: u64, dur_ms: u64) {
+        let threshold_ms = if dur_ms > 0 {
+            (dur_ms / 2).min(240_000).max(15_000)
+        } else {
+            30_000
+        };
+        if pos_ms < threshold_ms {
+            return;
+        }
+        let cur_gen = self.generation.load(Ordering::SeqCst);
+        let started_ts = {
+            let mut rt = self.runtime.lock().unwrap();
+            if rt.scrobbled_gen == cur_gen {
+                return;
+            }
+            rt.scrobbled_gen = cur_gen;
+            rt.track_started_unix_sec
+        };
+        let (lb_tok, lfm_k, lfm_s, lfm_sk) = {
+            let s = self.settings.lock().unwrap();
+            (
+                s.listenbrainz_token.clone(),
+                s.lastfm_api_key.clone(),
+                s.lastfm_api_secret.clone(),
+                s.lastfm_session_key.clone(),
+            )
+        };
+        if lb_tok.trim().is_empty() && lfm_sk.trim().is_empty() {
+            return;
+        }
+        let http = self.http.clone();
+        let t = track.clone();
+        tauri::async_runtime::spawn(async move {
+            if !lb_tok.trim().is_empty() {
+                let _ = scrobble::submit_listenbrainz(
+                    &http,
+                    &lb_tok,
+                    "single",
+                    &t.artist,
+                    &t.title,
+                    (!t.album.is_empty()).then_some(t.album.as_str()),
+                    t.duration_ms,
+                    Some(started_ts),
+                )
+                .await;
+            }
+            if !lfm_sk.trim().is_empty() {
+                let _ = scrobble::submit_lastfm(
+                    &http,
+                    &lfm_k,
+                    &lfm_s,
+                    &lfm_sk,
+                    "track.scrobble",
+                    &t.artist,
+                    &t.title,
+                    (!t.album.is_empty()).then_some(t.album.as_str()),
+                    Some(started_ts),
+                )
+                .await;
+            }
+        });
     }
 
     fn sync_halo_queue(&self) {
@@ -1149,6 +1467,75 @@ impl EngineState {
         });
     }
 
+    fn has_visible_window(&self) -> bool {
+        let guard = match self.app_handle.lock() {
+            Ok(g) => g,
+            Err(_) => return false,
+        };
+        let Some(app) = guard.as_ref() else {
+            return false;
+        };
+        for label in ["main", "mini"] {
+            if let Some(w) = app.get_webview_window(label) {
+                let visible = w.is_visible().unwrap_or(false);
+                let minimized = w.is_minimized().unwrap_or(false);
+                if visible && !minimized {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    fn spawn_spectrum_stream(self: &Arc<Self>) {
+        let engine = Arc::clone(self);
+        let _ = std::thread::Builder::new()
+            .name("veluna-spectrum".into())
+            .spawn(move || {
+                let mut was_on = false;
+                loop {
+                    if engine.quitting.load(Ordering::Relaxed) {
+                        engine.audio.set_spectrum(false);
+                        break;
+                    }
+                    let playing = engine.audio.status.playing.load(Ordering::Relaxed);
+                    let want_spectrum = playing && engine.has_visible_window() && {
+                        let s = engine.settings.lock().unwrap();
+                        s.visualizer_style != "off" || s.ambient_enabled
+                    };
+                    if want_spectrum != was_on {
+                        engine.audio.set_spectrum(want_spectrum);
+                        was_on = want_spectrum;
+                        if !want_spectrum {
+                            engine.emit_event(
+                                "audio-spectrum",
+                                SpectrumPayload {
+                                    bands: vec![0.0; 48],
+                                    bass_energy: 0.0,
+                                    level: 0.0,
+                                },
+                            );
+                        }
+                    }
+                    if want_spectrum {
+                        let (bands, bass_energy) = engine.audio.status.spectrum_snapshot();
+                        let level = engine.audio.status.level();
+                        engine.emit_event(
+                            "audio-spectrum",
+                            SpectrumPayload {
+                                bands,
+                                bass_energy,
+                                level,
+                            },
+                        );
+                        std::thread::sleep(Duration::from_millis(16));
+                    } else {
+                        std::thread::sleep(Duration::from_millis(180));
+                    }
+                }
+            });
+    }
+
     fn spawn_coordinator(
         self: &Arc<Self>,
         audio_ev_rx: Receiver<AudioEvent>,
@@ -1159,7 +1546,7 @@ impl EngineState {
         let _ = std::thread::Builder::new()
             .name("veluna-coordinator".into())
             .spawn(move || {
-                let mut last_tick = std::time::Instant::now();
+                let mut last_tick = Instant::now();
                 let mut was_playing = false;
                 loop {
                     if engine.quitting.load(Ordering::Relaxed) {
@@ -1174,9 +1561,25 @@ impl EngineState {
                                     engine.emit_full_state();
                                 }
                             }
+                            AudioEvent::Ending { generation } => {
+                                if generation == engine.generation.load(Ordering::SeqCst)
+                                    && !engine.audio.status.stop_at_end.load(Ordering::Relaxed)
+                                {
+                                    engine.next_track();
+                                }
+                            }
                             AudioEvent::Finished { generation } => {
                                 if generation == engine.generation.load(Ordering::SeqCst) {
-                                    engine.next_track();
+                                    if engine.audio.status.stop_at_end.swap(false, Ordering::Relaxed) {
+                                        if let Ok(mut rt) = engine.runtime.lock() {
+                                            rt.sleep_timer_mode = None;
+                                            rt.sleep_timer_ends_at_ms = None;
+                                        }
+                                        engine.pause();
+                                        engine.emit_toast("info", "Đã dừng phát nhạc theo hẹn giờ ngủ");
+                                    } else {
+                                        engine.next_track();
+                                    }
                                 }
                             }
                             AudioEvent::Error(msg) => {
@@ -1251,10 +1654,31 @@ impl EngineState {
 
                     // 4. Periodic 200ms progress & integrations sync
                     if last_tick.elapsed() >= Duration::from_millis(200) {
-                        last_tick = std::time::Instant::now();
+                        last_tick = Instant::now();
                         let playing = engine.audio.status.playing.load(Ordering::Relaxed);
                         let pos_dur = engine.audio.status.position_smooth();
                         let pos_ms = pos_dur.as_millis() as u64;
+
+                        // Clear expired sleep timer UI badge
+                        let sleep_expired = {
+                            let mut rt = engine.runtime.lock().unwrap();
+                            if let Some(ends) = rt.sleep_timer_ends_at_ms {
+                                if veluna_desktop_core::unix_ms() >= ends {
+                                    rt.sleep_timer_mode = None;
+                                    rt.sleep_timer_ends_at_ms = None;
+                                    true
+                                } else {
+                                    false
+                                }
+                            } else {
+                                false
+                            }
+                        };
+                        if sleep_expired {
+                            engine.emit_toast("info", "Đã dừng phát nhạc theo hẹn giờ ngủ");
+                            engine.emit_full_state();
+                        }
+
                         let (track_opt, loading, dur_ms, lyrics_opt) = {
                             let rt = engine.runtime.lock().unwrap();
                             let t = rt.current_index.and_then(|i| rt.queue.get(i)).cloned();
@@ -1288,6 +1712,10 @@ impl EngineState {
 
                             if let Some(ref track) = track_opt {
                                 engine.push_halo_track(track, pos_ms, dur_ms, playing);
+                                engine.sync_discord_now(Some(track), pos_ms, dur_ms, playing, false);
+                                if playing {
+                                    engine.maybe_scrobble_complete(track, pos_ms, dur_ms);
+                                }
 
                                 // Sync active lyric line to HaloIsland
                                 if let Some(ref lyr) = lyrics_opt {
@@ -1326,52 +1754,6 @@ impl EngineState {
                                         }
                                     }
                                 }
-
-                                // Sync Discord RPC on track/playing transition
-                                let discord_on = engine.settings.lock().unwrap().discord_rpc_enabled;
-                                if discord_on {
-                                    if let Some(ref d) = engine.discord {
-                                        let key = (track.id.clone(), playing);
-                                        let changed = {
-                                            let mut rt = engine.runtime.lock().unwrap();
-                                            if rt.last_discord_key.as_ref() != Some(&key) {
-                                                rt.last_discord_key = Some(key);
-                                                true
-                                            } else {
-                                                false
-                                            }
-                                        };
-                                        if changed {
-                                            if playing {
-                                                let now = veluna_desktop_core::unix_ms() as i64;
-                                                let start_ms = now - pos_ms as i64;
-                                                let end_ms = (dur_ms > 0)
-                                                    .then(|| start_ms + dur_ms as i64);
-                                                let pres = Presence {
-                                                    video_id: track.id.clone(),
-                                                    title: track.title.clone(),
-                                                    artist: track.artist.clone(),
-                                                    artist_id: track.artist_id.clone(),
-                                                    album: (!track.album.is_empty())
-                                                        .then(|| track.album.clone()),
-                                                    album_id: track.album_id.clone(),
-                                                    art: track.artwork_url.clone(),
-                                                    artist_pic: None,
-                                                    app_icon: "classic",
-                                                    start_ms,
-                                                    end_ms,
-                                                    paused: false,
-                                                    jam: None,
-                                                };
-                                                let mut prefs = Prefs::default();
-                                                prefs.app_name = "VelunaMusic".to_string();
-                                                d.set(Some(Card::new(&pres, &prefs)));
-                                            } else {
-                                                d.set(None);
-                                            }
-                                        }
-                                    }
-                                }
                             }
                         }
                     }
@@ -1385,7 +1767,14 @@ impl EngineState {
 pub fn apply_audio_settings(audio: &AudioHandle, settings: &AppSettings) {
     let norm = Normalize::from_key(&settings.normalize);
     audio.set_normalize(norm);
-    audio.set_gapless(true);
+    let cf = settings.crossfade_secs.min(12);
+    audio.set_crossfade(cf);
+    audio.set_crossfade_style(CrossfadeStyle::from_key(&settings.crossfade_style));
+    audio.set_gapless(settings.gapless && cf == 0);
+    audio.set_speed(settings.playback_speed.clamp(0.5, 2.0));
+    audio.set_keep_pitch(settings.keep_pitch);
+    audio.set_pitch(settings.pitch_semitones.clamp(-6, 6));
+
     let mut gains = settings.eq_gains;
     if settings.eq_enabled && settings.eq_preamp.abs() > 0.01 {
         for g in &mut gains {

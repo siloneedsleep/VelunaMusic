@@ -1,19 +1,29 @@
+use std::collections::BTreeMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 use serde::Serialize;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 use veluna_core::ytmusic::models::{
     AlbumDetail, ArtistDetail, ExploreResponse, HomeResponse, LyricsResult, PlaylistDetail,
-    SearchFilter, SearchResponse, YtmAccountStatus,
+    SearchFilter, SearchResponse, YtmAccountStatus, YtmLibrarySnapshot,
 };
-use veluna_desktop_core::audio::{Normalize, output_devices};
+use veluna_desktop_core::audio::{CrossfadeStyle, Normalize, output_devices};
+use veluna_desktop_core::autostart;
 use veluna_desktop_core::destination::Destination;
+use veluna_desktop_core::discord_rpc::DiscordStatus;
 use veluna_desktop_core::vault;
 
-use crate::engine::{EngineState, EqPayload, FullStatePayload, storage_dir_bytes, ytm_track_to_item};
+use crate::engine::{
+    AUTOSTART_REG_NAME, DownloadProgressPayload, EngineState, EqPayload, FullStatePayload,
+    storage_dir_bytes, ytm_track_to_item,
+};
 use crate::settings::{AppSettings, PinnedPlaylist, TrackItem, save_settings};
 
 pub type SharedEngine = Arc<EngineState>;
+
+const GOOGLE_LOGIN_URL: &str =
+    "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F";
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -95,6 +105,27 @@ pub fn window_close(app: AppHandle, engine: State<'_, SharedEngine>) {
 pub fn quit_app(app: AppHandle, engine: State<'_, SharedEngine>) {
     engine.shutdown();
     app.exit(0);
+}
+
+#[tauri::command]
+pub fn toggle_mini_player(app: AppHandle) -> bool {
+    crate::toggle_mini_window(&app)
+}
+
+#[tauri::command]
+pub fn close_mini_player(app: AppHandle) {
+    if let Some(w) = app.get_webview_window("mini") {
+        let _ = w.close();
+    }
+}
+
+#[tauri::command]
+pub fn expand_from_mini(app: AppHandle, engine: State<'_, SharedEngine>) {
+    if let Some(w) = app.get_webview_window("mini") {
+        let _ = w.close();
+    }
+    crate::show_or_recreate_main_window(&app);
+    engine.halo.update_window_minimized(false);
 }
 
 #[tauri::command]
@@ -317,7 +348,172 @@ pub async fn ytm_account_status(
 }
 
 #[tauri::command]
+pub async fn ytm_library_snapshot(
+    engine: State<'_, SharedEngine>,
+) -> Result<YtmLibrarySnapshot, String> {
+    engine
+        .ytm
+        .get_library_snapshot()
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn ytm_create_playlist(
+    engine: State<'_, SharedEngine>,
+    title: String,
+    description: Option<String>,
+    privacy: Option<String>,
+    video_ids: Option<Vec<String>>,
+) -> Result<String, String> {
+    let pid = engine
+        .ytm
+        .create_playlist(
+            &title,
+            description.as_deref().unwrap_or(""),
+            privacy.as_deref().unwrap_or("PRIVATE"),
+            video_ids.as_deref().unwrap_or(&[]),
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+    engine.emit_toast("success", format!("Đã tạo danh sách phát \"{title}\""));
+    Ok(pid)
+}
+
+#[tauri::command]
+pub async fn ytm_add_to_playlist(
+    engine: State<'_, SharedEngine>,
+    playlist_id: String,
+    video_ids: Vec<String>,
+) -> Result<(), String> {
+    engine
+        .ytm
+        .add_to_playlist(&playlist_id, &video_ids)
+        .await
+        .map_err(|e| e.to_string())?;
+    engine.emit_toast("success", "Đã thêm bài hát vào danh sách phát");
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn ytm_subscribe_channel(
+    engine: State<'_, SharedEngine>,
+    channel_id: String,
+    subscribe: bool,
+) -> Result<(), String> {
+    engine
+        .ytm
+        .subscribe_channel(&channel_id, subscribe)
+        .await
+        .map_err(|e| e.to_string())?;
+    engine.emit_toast(
+        "success",
+        if subscribe {
+            "Đã đăng ký nghệ sĩ"
+        } else {
+            "Đã hủy đăng ký nghệ sĩ"
+        },
+    );
+    Ok(())
+}
+
+/// 1-Click native embedded WebView2 Google / YouTube Music login.
+/// Monitors navigation until `music.youtube.com` loads with valid SAPISID cookies,
+/// extracts HTTP-only & secure cookies from both `music.youtube.com` and `youtube.com`,
+/// stores them encrypted in local vault, closes the auth window, and emits `auth-changed`.
+#[tauri::command]
+pub async fn login_google_ytm(
+    app: AppHandle,
+    engine: State<'_, SharedEngine>,
+) -> Result<(), String> {
+    if let Some(existing) = app.get_webview_window("google-auth") {
+        let _ = existing.unminimize();
+        let _ = existing.show();
+        let _ = existing.set_focus();
+        return Ok(());
+    }
+
+    let url = tauri::Url::parse(GOOGLE_LOGIN_URL).map_err(|e| e.to_string())?;
+    let auth_win = WebviewWindowBuilder::new(&app, "google-auth", WebviewUrl::External(url))
+        .title("Đăng nhập Google — YouTube Music")
+        .inner_size(520.0, 740.0)
+        .min_inner_size(420.0, 560.0)
+        .center()
+        .resizable(true)
+        .decorations(true)
+        .visible(true)
+        .user_agent(veluna_core::ytmusic::client::InnerTubeClientKind::WebRemix.user_agent())
+        .build()
+        .map_err(|e| format!("Không thể mở cửa sổ đăng nhập Google: {e}"))?;
+
+    let _ = auth_win.set_focus();
+
+    let app_poll = app.clone();
+    let eng_poll = Arc::clone(&engine);
+    tauri::async_runtime::spawn(async move {
+        let music_url = tauri::Url::parse("https://music.youtube.com/").unwrap();
+        let yt_url = tauri::Url::parse("https://www.youtube.com/").unwrap();
+        let root_yt_url = tauri::Url::parse("https://youtube.com/").unwrap();
+
+        for _ in 0..500 {
+            tokio::time::sleep(Duration::from_millis(600)).await;
+            let Some(win) = app_poll.get_webview_window("google-auth") else {
+                break;
+            };
+            let current_host = win
+                .url()
+                .ok()
+                .and_then(|u| u.host_str().map(str::to_ascii_lowercase))
+                .unwrap_or_default();
+
+            if current_host != "music.youtube.com" {
+                continue;
+            }
+
+            let mut merged = BTreeMap::<String, String>::new();
+            for target in [&root_yt_url, &yt_url, &music_url] {
+                if let Ok(list) = win.cookies_for_url(target.clone()) {
+                    for c in list {
+                        let name = c.name().trim();
+                        let val = c.value().trim();
+                        if !name.is_empty() && !val.is_empty() {
+                            merged.insert(name.to_string(), val.to_string());
+                        }
+                    }
+                }
+            }
+
+            let has_auth = merged.contains_key("SAPISID")
+                || merged.contains_key("__Secure-3PAPISID")
+                || merged.contains_key("__Secure-1PAPISID");
+            let has_sid = merged.contains_key("SID")
+                || merged.contains_key("__Secure-3PSID")
+                || merged.contains_key("LOGIN_INFO");
+
+            if has_auth && has_sid {
+                let raw_cookie = merged
+                    .iter()
+                    .map(|(k, v)| format!("{k}={v}"))
+                    .collect::<Vec<_>>()
+                    .join("; ");
+                if eng_poll.ytm.set_cookies(&raw_cookie) {
+                    let _ = vault::set("ytm_full_cookies", &eng_poll.data_dir, raw_cookie.as_bytes());
+                    let _ = win.close();
+                    let status = eng_poll.ytm.get_account_status().await;
+                    let _ = app_poll.emit("auth-changed", status);
+                    eng_poll.emit_toast("success", "Đã đăng nhập tài khoản Google / YouTube Music");
+                    break;
+                }
+            }
+        }
+    });
+
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn ytm_set_cookies(
+    app: AppHandle,
     engine: State<'_, SharedEngine>,
     raw_cookies: String,
 ) -> Result<YtmAccountStatus, String> {
@@ -327,14 +523,16 @@ pub async fn ytm_set_cookies(
     }
     let _ = vault::set("ytm_full_cookies", &engine.data_dir, raw_cookies.as_bytes());
     let status = engine.ytm.get_account_status().await;
+    let _ = app.emit("auth-changed", status.clone());
     engine.emit_toast("success", "Đã kết nối tài khoản YouTube Music");
     Ok(status)
 }
 
 #[tauri::command]
-pub fn ytm_sign_out(engine: State<'_, SharedEngine>) {
+pub fn ytm_sign_out(app: AppHandle, engine: State<'_, SharedEngine>) {
     engine.ytm.clear_cookies();
     vault::delete("ytm_full_cookies", &engine.data_dir);
+    let _ = app.emit("auth-changed", YtmAccountStatus::default());
     engine.emit_toast("info", "Đã đăng xuất tài khoản YouTube Music");
 }
 
@@ -399,6 +597,69 @@ pub fn set_normalize(engine: State<'_, SharedEngine>, mode: String) {
 }
 
 #[tauri::command]
+pub fn set_crossfade(engine: State<'_, SharedEngine>, secs: u32, style: Option<String>) {
+    let cf = secs.min(12);
+    let st = style.unwrap_or_else(|| engine.settings.lock().unwrap().crossfade_style.clone());
+    engine.audio.set_crossfade(cf);
+    engine.audio.set_crossfade_style(CrossfadeStyle::from_key(&st));
+    {
+        let mut s = engine.settings.lock().unwrap();
+        s.crossfade_secs = cf;
+        s.crossfade_style = st;
+        engine.audio.set_gapless(s.gapless && cf == 0);
+        save_settings(&engine.config_dir, &s);
+    }
+    engine.emit_full_state();
+}
+
+#[tauri::command]
+pub fn set_playback_speed(
+    engine: State<'_, SharedEngine>,
+    speed: f32,
+    keep_pitch: bool,
+    pitch_semitones: i32,
+) {
+    let sp = speed.clamp(0.5, 2.0);
+    let st = pitch_semitones.clamp(-6, 6);
+    engine.audio.set_speed(sp);
+    engine.audio.set_keep_pitch(keep_pitch);
+    engine.audio.set_pitch(st);
+    {
+        let mut s = engine.settings.lock().unwrap();
+        s.playback_speed = sp;
+        s.keep_pitch = keep_pitch;
+        s.pitch_semitones = st;
+        save_settings(&engine.config_dir, &s);
+    }
+    engine.emit_full_state();
+}
+
+#[tauri::command]
+pub fn set_sleep_timer(engine: State<'_, SharedEngine>, mode: String) {
+    engine.set_sleep_timer(&mode);
+}
+
+#[tauri::command]
+pub fn set_autostart(engine: State<'_, SharedEngine>, enabled: bool) -> Result<bool, String> {
+    if !autostart::supported() {
+        return Err("Không hỗ trợ tự khởi động trên nền tảng này".to_string());
+    }
+    autostart::set_enabled(enabled, AUTOSTART_REG_NAME).map_err(|e| e.to_string())?;
+    {
+        let mut s = engine.settings.lock().unwrap();
+        s.autostart_enabled = enabled;
+        save_settings(&engine.config_dir, &s);
+    }
+    engine.emit_full_state();
+    Ok(enabled)
+}
+
+#[tauri::command]
+pub fn get_discord_status(engine: State<'_, SharedEngine>) -> DiscordStatus {
+    engine.discord_status()
+}
+
+#[tauri::command]
 pub fn list_audio_devices(engine: State<'_, SharedEngine>) -> Vec<AudioDeviceItem> {
     let picked = engine.settings.lock().unwrap().output_device.clone();
     output_devices(picked.as_deref())
@@ -437,7 +698,10 @@ pub fn update_settings(engine: State<'_, SharedEngine>, settings: AppSettings) {
 }
 
 #[tauri::command]
-pub fn toggle_pin_playlist(engine: State<'_, SharedEngine>, playlist: PinnedPlaylist) -> Vec<PinnedPlaylist> {
+pub fn toggle_pin_playlist(
+    engine: State<'_, SharedEngine>,
+    playlist: PinnedPlaylist,
+) -> Vec<PinnedPlaylist> {
     let out = {
         let mut s = engine.settings.lock().unwrap();
         if let Some(pos) = s.pinned_playlists.iter().position(|p| p.id == playlist.id) {
@@ -452,16 +716,12 @@ pub fn toggle_pin_playlist(engine: State<'_, SharedEngine>, playlist: PinnedPlay
     out
 }
 
-#[tauri::command]
-pub async fn download_track_offline(
-    engine: State<'_, SharedEngine>,
-    track: TrackItem,
-) -> Result<String, String> {
+async fn download_one_track(engine: &EngineState, track: &TrackItem) -> anyhow::Result<String> {
     let stream = engine
         .ytm
         .resolve_stream(&track.id, false)
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| anyhow::anyhow!(e.to_string()))?;
     let ext = if stream.codec.to_ascii_lowercase().contains("opus")
         || stream.mime_type.to_ascii_lowercase().contains("webm")
     {
@@ -470,29 +730,91 @@ pub async fn download_track_offline(
         "m4a"
     };
     let dest = engine.downloads_dir.join(format!("{}.{ext}", track.id));
-    let client = reqwest::Client::new();
-    let resp = client
+    let resp = engine
+        .http
         .get(&stream.url)
         .header(
             "User-Agent",
             veluna_core::ytmusic::client::InnerTubeClientKind::VisionOs.user_agent(),
         )
         .send()
-        .await
-        .map_err(|e| e.to_string())?;
-    let bytes = resp.bytes().await.map_err(|e| e.to_string())?;
-    tokio::fs::write(&dest, &bytes)
-        .await
-        .map_err(|e| e.to_string())?;
+        .await?;
+    let bytes = resp.bytes().await?;
+    tokio::fs::write(&dest, &bytes).await?;
     let meta_path = engine.downloads_dir.join(format!("{}.json", track.id));
     let mut saved_meta = track.clone();
     saved_meta.is_offline = true;
     if let Ok(json) = serde_json::to_string_pretty(&saved_meta) {
         let _ = tokio::fs::write(&meta_path, json).await;
     }
+    Ok(dest.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub async fn download_track_offline(
+    engine: State<'_, SharedEngine>,
+    track: TrackItem,
+) -> Result<String, String> {
+    let path = download_one_track(&engine, &track)
+        .await
+        .map_err(|e| e.to_string())?;
     engine.emit_toast("success", format!("Đã tải ngoại tuyến \"{}\"", track.title));
     engine.emit_full_state();
-    Ok(dest.to_string_lossy().into_owned())
+    Ok(path)
+}
+
+#[tauri::command]
+pub async fn download_tracks_offline(
+    engine: State<'_, SharedEngine>,
+    tracks: Vec<TrackItem>,
+) -> Result<usize, String> {
+    let total = tracks.len();
+    if total == 0 {
+        return Ok(0);
+    }
+    let eng = Arc::clone(&engine);
+    tauri::async_runtime::spawn(async move {
+        let mut completed = 0usize;
+        let mut failed = 0usize;
+        for track in &tracks {
+            eng.emit_event(
+                "download-progress",
+                DownloadProgressPayload {
+                    total,
+                    completed,
+                    failed,
+                    current_track_id: track.id.clone(),
+                    current_title: track.title.clone(),
+                    done: false,
+                },
+            );
+            if eng.find_offline_file(&track.id).is_some() {
+                completed += 1;
+                continue;
+            }
+            match download_one_track(&eng, track).await {
+                Ok(_) => completed += 1,
+                Err(_) => failed += 1,
+            }
+        }
+        eng.emit_event(
+            "download-progress",
+            DownloadProgressPayload {
+                total,
+                completed,
+                failed,
+                current_track_id: String::new(),
+                current_title: String::new(),
+                done: true,
+            },
+        );
+        eng.emit_toast(
+            if failed == 0 { "success" } else { "warning" },
+            format!("Đã tải ngoại tuyến {completed}/{total} bài hát"),
+        );
+        eng.emit_full_state();
+    });
+    Ok(total)
 }
 
 #[tauri::command]
@@ -540,6 +862,21 @@ pub fn clear_audio_cache(engine: State<'_, SharedEngine>) -> StorageStats {
     let _ = std::fs::create_dir_all(&cache_dir);
     engine.emit_toast("info", "Đã dọn dẹp bộ nhớ đệm âm thanh");
     get_storage_stats(engine)
+}
+
+#[tauri::command]
+pub fn open_external_url(url: String) -> Result<(), String> {
+    let trimmed = url.trim();
+    if !trimmed.starts_with("https://") && !trimmed.starts_with("http://") {
+        return Err("URL không hợp lệ".to_string());
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let _ = std::process::Command::new("cmd")
+            .args(["/C", "start", "", trimmed])
+            .spawn();
+    }
+    Ok(())
 }
 
 #[tauri::command]
