@@ -327,9 +327,13 @@ test("Spotify desktop keyboard shortcuts control playback, search, seek, volume,
 });
 
 test("Offline UI controls and Android/Windows offline backend hooks are present", async () => {
-  assert.match(html, /id="now-offline"/);
-  assert.match(html, /id="now-offline-remove"/);
+  const apiJs = await readFile(new URL("../ui/api.js", import.meta.url), "utf8");
+  const appJs = await readFile(new URL("../ui/app.js", import.meta.url), "utf8");
+  assert.match(html, /data-route="offline"/);
   assert.match(html, /simpmusic\/download\.svg/);
+  assert.match(apiJs, /offline_download/);
+  assert.match(apiJs, /offline_delete/);
+  assert.match(appJs, /name === "offline"/);
 
   const offlineJava = await readFile(new URL("../android/app/src/main/java/xyz/siloneedsleep/veluna/OfflineStore.java", import.meta.url), "utf8");
   const playbackJava = await readFile(new URL("../android/app/src/main/java/xyz/siloneedsleep/veluna/PlaybackService.java", import.meta.url), "utf8");

@@ -76,78 +76,64 @@ test("Liquid Glass supports 4 presets, reduced motion toggle, dynamic cover togg
   assert.equal(body.dataset.windowState, "hidden");
 });
 
-test("Connect sheet, Spotify Desktop High-Density Dark Glass, and mobile layout markup and CSS tokens are present", async () => {
+test("Obsidian Liquid Glass desktop layout markup and CSS tokens are present", async () => {
   const html = await readFile(new URL("../ui/index.html", import.meta.url), "utf8");
-  const css = await readFile(new URL("../ui/theme.css", import.meta.url), "utf8");
-  const playerCss = await readFile(new URL("../ui/player.css", import.meta.url), "utf8");
+  const css = await readFile(new URL("../ui/styles.css", import.meta.url), "utf8");
 
   assert.match(html, /viewport-fit=cover/);
-  assert.match(html, /<dialog id="connect-dialog"[^>]*closedby="any"/);
-  assert.match(html, /<header class="app-topbar"[^>]*>[\s\S]*id="query"[\s\S]*<\/header>/);
-  assert.match(html, /<dialog id="prefs"[\s\S]*id="motion-toggle"[\s\S]*<\/dialog>/);
-  assert.match(html, /<details id="lyrics-panel" class="listening" open>/);
+  assert.match(html, /Content-Security-Policy/);
+  assert.match(html, /<header class="app-topbar"[^>]*>[\s\S]*id="search-input"[\s\S]*<\/header>/);
+  assert.match(html, /<dialog id="eq-modal"[^>]*>/);
+  assert.match(html, /<dialog id="settings-modal"[^>]*>/);
+  assert.doesNotMatch(html, /<details\b/);
   for (const id of [
+    "ambient-backdrop",
     "nav-back",
     "nav-forward",
-    "connect-open",
-    "topbar-eq",
-    "now-panel-toggle",
-    "now-panel-close",
-    "account-avatar-label",
-    "mobile-more",
-    "mobile-bottom-nav",
-    "mini-connect",
-    "mini-progress-fill",
-    "now-shuffle",
-    "now-repeat",
-    "now-mute",
-    "now-volume",
-    "now-volume-label",
-    "now-device-pill",
-    "now-sheet-close",
-    "now-up-next",
-    "now-up-next-list",
-    "now-up-next-all",
-    "home-quick-grid",
-    "library-filter-bar",
-    "library-layout-toggle",
+    "search-input",
+    "search-clear",
+    "search-suggestions",
+    "btn-open-eq",
+    "btn-open-settings",
+    "btn-open-account",
+    "main-stage",
+    "stage-content",
     "desktop-dock",
-    "dock-play",
-    "dock-seek",
-    "dock-volume",
-    "dock-lyrics",
-    "dock-queue",
-    "search-kbd-hint",
-    "now-context-tabs",
-    "prefs-tabs",
-    "lyrics-theater-cover"
+    "dock-art-btn",
+    "dock-cover",
+    "dock-title",
+    "dock-artist",
+    "dock-like",
+    "btn-shuffle",
+    "btn-prev",
+    "btn-play",
+    "btn-next",
+    "btn-repeat",
+    "scrub-fill",
+    "time-duration",
+    "btn-theater",
+    "btn-dock-eq",
+    "btn-queue",
+    "btn-mute",
+    "volume-slider",
+    "queue-drawer",
+    "lyrics-theater",
+    "theater-lyrics"
   ]) {
     assert.ok(html.includes('id="' + id + '"'), "Missing element id=" + id + " in ui/index.html");
   }
 
-  assert.match(playerCss, /--bg-canvas:#070a10/);
-  assert.match(playerCss, /--bg-rail:#090d16/);
-  assert.match(playerCss, /--bg-surface:#0e1422/);
-  assert.match(playerCss, /rgba\(255,255,255,\.06\)/);
-  assert.match(playerCss, /text-wrap:balance/);
-  assert.match(css, /@media\(min-width:769px\)\{[\s\S]*body:not\(\.platform-android\) #mini-bar\{display:none!important\}/);
-  assert.match(css, /grid-template-columns:220px minmax\(0,1fr\) 300px/);
-  assert.match(css, /scrollbar-color:var\(--scrollbar-thumb\) var\(--scrollbar-track\)/);
-  assert.match(css, /@supports not \(scrollbar-color:auto\)/);
-  assert.match(css, /\.card-play-fab\{/);
-  assert.match(css, /\.album-card:focus-within \.card-play-fab/);
-  assert.match(css, /scroll-padding-bottom:calc\(136px \+ var\(--safe-bottom-inset\)\)/);
-  assert.match(css, /\.up-next-card\{/);
-  assert.match(playerCss, /--surface-canvas:var\(--bg-canvas\)/);
-  assert.match(playerCss, /--glass-sheet-bg:/);
-  assert.match(playerCss, /--radius-sheet:20px/);
-  assert.match(css, /\.connect-sheet(?:,\.eq-sheet)?\{[^}]*transition-property:opacity,transform,display,overlay/);
-  assert.match(css, /transition-behavior:allow-discrete/);
-  assert.match(css, /@starting-style\{/);
-  assert.match(css, /@media\(max-width:768px\)/);
-  assert.match(css, /body\.platform-android\b/);
-  assert.match(css, /--safe-top-inset/);
-  assert.match(css, /--safe-bottom-inset/);
-  assert.match(css, /--glass-fresnel:/);
-  assert.match(css, /\.now-volume-row\{/);
+  assert.match(css, /--bg-canvas:\s*#060608/);
+  assert.match(css, /--bg-chrome:/);
+  assert.match(css, /--bg-surface:/);
+  assert.match(css, /--fresnel-top:/);
+  assert.match(css, /data-glass="clear"/);
+  assert.match(css, /data-glass="frost"/);
+  assert.match(css, /data-glass="dark"/);
+  assert.match(css, /data-glass="solid"/);
+  assert.match(css, /prefers-reduced-motion:\s*reduce/);
+  assert.match(css, /tabular-nums/);
+  assert.match(css, /\.playback-dock\s*\{/);
+  assert.match(css, /\.lyrics-theater\s*\{/);
+  assert.match(css, /\.queue-drawer\s*\{/);
 });

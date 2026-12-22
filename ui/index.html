@@ -3,640 +3,477 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#050507">
+  <meta name="theme-color" content="#060608">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: asset: http://asset.localhost https://lh3.googleusercontent.com https://*.googleusercontent.com https://*.ggpht.com https://i.ytimg.com https://*.ytimg.com; media-src 'self' asset: http://asset.localhost http://127.0.0.1:*; connect-src 'self' ipc: http://ipc.localhost https://api.github.com https://vkzrgfiopdnujookplbv.supabase.co wss://vkzrgfiopdnujookplbv.supabase.co https://api.openai.com https://openrouter.ai https://accounts.spotify.com https://api.spotify.com; frame-src 'none'; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: asset: http://asset.localhost https://lh3.googleusercontent.com https://*.googleusercontent.com https://*.ggpht.com https://i.ytimg.com https://*.ytimg.com; media-src 'self' asset: http://asset.localhost http://127.0.0.1:*; connect-src 'self' ipc: http://ipc.localhost https://api.github.com; frame-src 'none'; object-src 'none'; base-uri 'none'">
   <title>VelunaMusic</title>
-  <link rel="stylesheet" href="player.css">
-  <link rel="stylesheet" href="theme.css">
-  <link rel="stylesheet" href="library.css">
-  <script src="utils.js" defer></script>
+  <link rel="stylesheet" href="styles.css">
   <script src="lrc.js" defer></script>
-  <script src="player.js" defer></script>
-  <script src="cloud-config.js" defer></script>
-  <script src="vault.js" defer></script>
-  <script src="handoff.js" defer></script>
-  <script src="dj.js" defer></script>
-  <script src="theme.js" defer></script>
-  <script src="spotify.js" defer></script>
-  <script src="nearby.js" defer></script>
-  <script src="sources.js" defer></script>
-  <script src="playlists.js" defer></script>
-  <script src="library.js" defer></script>
-  <script src="listening.js" defer></script>
-  <script src="eq.js" defer></script>
-  <script src="sound.js" defer></script>
-  <script src="remote-mailbox.js" defer></script>
-  <script src="remote.js" defer></script>
-  <script src="account.js" defer></script>
+  <script src="api.js" defer></script>
+  <script src="state.js" defer></script>
+  <script src="lyrics.js" defer></script>
+  <script src="views.js" defer></script>
+  <script src="modals.js" defer></script>
+  <script src="app.js" defer></script>
 </head>
-<body data-app-version="1.1.0">
-  <header class="app-topbar" data-tauri-drag-region>
-    <div class="topbar-left">
-      <div class="brand" data-tauri-drag-region="false"><img src="icon.png" width="28" height="28" alt=""><span>VelunaMusic</span></div>
-      <div class="history-nav" data-tauri-drag-region="false" aria-label="Lịch sử điều hướng">
-        <button id="nav-back" type="button" class="icon-circle-btn" data-tauri-drag-region="false" aria-label="Quay lại" disabled><i class="glyph" style="--glyph:url(simpmusic/chevron-left.svg)" aria-hidden="true"></i></button>
-        <button id="nav-forward" type="button" class="icon-circle-btn" data-tauri-drag-region="false" aria-label="Đi tiếp" disabled><i class="glyph" style="--glyph:url(simpmusic/chevron-right.svg)" aria-hidden="true"></i></button>
-      </div>
-    </div>
-    <div class="topbar-search">
-      <div class="unified-search-bar search-pill" data-tauri-drag-region="false">
-        <i class="glyph search-pill-icon" style="--glyph:url(simpmusic/search.svg)" aria-hidden="true"></i>
-        <label class="visually-hidden" for="query">Tìm kiếm</label>
-        <input id="query" type="search" data-tauri-drag-region="false" placeholder="Tìm bài hát, nghệ sĩ, album &amp; YouTube Music…" autocomplete="off">
-        <kbd id="search-kbd-hint" class="search-kbd-hint" aria-hidden="true">Ctrl K</kbd>
-        <button id="query-clear" type="button" class="search-clear-btn" data-tauri-drag-region="false" hidden aria-label="Xóa từ khóa tìm kiếm">✕</button>
-      </div>
-    </div>
-    <nav class="header-nav topbar-actions" data-tauri-drag-region="false" aria-label="Tiện ích nhanh">
-      <button id="connect-open" type="button" class="icon-circle-btn connect-trigger" data-tauri-drag-region="false" data-action="open-connect" title="Thiết bị phát &amp; Handoff" aria-label="Chọn thiết bị phát"><i class="glyph" style="--glyph:url(simpmusic/devices.svg)" aria-hidden="true"></i></button>
-      <button id="mobile-more" type="button" class="icon-circle-btn mobile-more-btn" data-tauri-drag-region="false" data-action="toggle-mobile-more" aria-label="Mở menu tùy chọn" aria-expanded="false" aria-controls="header-tools-menu"><i class="glyph" style="--glyph:url(simpmusic/more.svg)" aria-hidden="true"></i></button>
-      <div id="header-tools-menu" class="header-tools-menu" data-tauri-drag-region="false">
-        <button id="topbar-eq" type="button" class="icon-circle-btn" data-tauri-drag-region="false" data-action="open-eq" title="Equalizer 10 dải tần" aria-label="Mở Equalizer 10 dải tần" aria-pressed="false"><i class="glyph" style="--glyph:url(simpmusic/eq.svg)" aria-hidden="true"></i><span class="menu-item-label">Equalizer</span></button>
-        <button id="dj" type="button" class="icon-circle-btn" data-tauri-drag-region="false" data-action="open-dj" title="DJ &amp; AutoMix" aria-label="DJ và AutoMix"><i class="glyph" style="--glyph:url(simpmusic/dj.svg)" aria-hidden="true"></i><span class="menu-item-label">DJ &amp; AutoMix</span></button>
-        <button id="settings" type="button" class="icon-circle-btn" data-tauri-drag-region="false" data-action="open-settings" title="Cài đặt" aria-label="Cài đặt"><i class="glyph" style="--glyph:url(simpmusic/settings.svg)" aria-hidden="true"></i><span class="menu-item-label">Cài đặt</span></button>
-        <button id="now-panel-toggle" type="button" class="icon-circle-btn desktop-only-btn" data-tauri-drag-region="false" data-action="toggle-right-panel" title="Đóng / mở cột Đang phát" aria-pressed="true" aria-label="Đóng hoặc mở cột Đang phát"><i class="glyph" style="--glyph:url(simpmusic/panel-right.svg)" aria-hidden="true"></i></button>
-        <button id="account" type="button" class="account-avatar-btn" data-tauri-drag-region="false" data-action="open-account" title="Tài khoản VelunaMusic" aria-label="Tài khoản"><span id="account-avatar-label">V</span><span class="menu-item-label">Tài khoản</span></button>
-      </div>
-    </nav>
-  </header>
-  <main>
-    <nav class="library-rail" aria-label="Duyệt thư viện">
-      <div class="rail-group">
-        <p class="rail-group-label">Chính</p>
-        <button type="button" data-view="home" aria-pressed="false"><i class="glyph" style="--glyph:url(simpmusic/home.svg)" aria-hidden="true"></i><span>Trang chủ</span></button>
-        <button type="button" data-view="discover" aria-pressed="false"><i class="glyph" style="--glyph:url(simpmusic/discover.svg)" aria-hidden="true"></i><span>Khám phá</span></button>
-      </div>
-      <div class="rail-group">
-        <p class="rail-group-label">Thư viện</p>
-        <button type="button" data-view="all" aria-pressed="true"><i class="glyph" style="--glyph:url(simpmusic/library.svg)" aria-hidden="true"></i><span>Thư viện</span></button>
-        <button type="button" data-view="favorite" aria-pressed="false"><i class="glyph" style="--glyph:url(simpmusic/favorite.svg)" aria-hidden="true"></i><span>Yêu thích</span></button>
-        <button type="button" data-view="playlists" aria-pressed="false"><i class="glyph" style="--glyph:url(simpmusic/playlist.svg)" aria-hidden="true"></i><span>Playlist</span></button>
-        <button type="button" data-view="album" aria-pressed="false"><i class="glyph" style="--glyph:url(simpmusic/album.svg)" aria-hidden="true"></i><span>Album</span></button>
-        <button type="button" data-view="artist" aria-pressed="false"><i class="glyph" style="--glyph:url(simpmusic/artist.svg)" aria-hidden="true"></i><span>Nghệ sĩ</span></button>
-        <button type="button" data-view="recent" aria-pressed="false"><i class="glyph" style="--glyph:url(simpmusic/recent.svg)" aria-hidden="true"></i><span>Gần đây</span></button>
-        <button type="button" data-view="popular" aria-pressed="false"><i class="glyph" style="--glyph:url(simpmusic/popular.svg)" aria-hidden="true"></i><span>Nghe nhiều</span></button>
-        <button type="button" data-view="queue" aria-pressed="false"><i class="glyph" style="--glyph:url(simpmusic/queue.svg)" aria-hidden="true"></i><span>Hàng chờ</span></button>
-      </div>
-    </nav>
-    <section class="collection">
-      <div id="update-banner" class="update-banner" hidden role="status" aria-live="polite">
-        <span id="update-banner-text" class="update-banner-text"></span>
-        <div class="update-banner-actions">
-          <a id="update-download-link" class="update-download-btn" href="https://github.com/siloneedsleep/VelunaMusic/releases" target="_blank" rel="noopener noreferrer">Tải bản mới</a>
-          <button id="update-dismiss" type="button" class="update-dismiss-btn" aria-label="Đóng thông báo cập nhật">✕</button>
+<body data-app-version="1.1.0" data-glass="frost" data-cover-bg="on" data-motion="on" data-playing="false">
+  <div id="ambient-backdrop" class="ambient-backdrop" aria-hidden="true">
+    <div id="ambient-layer-a" class="ambient-layer ambient-a"></div>
+    <div id="ambient-layer-b" class="ambient-layer ambient-b"></div>
+    <div class="ambient-scrim"></div>
+  </div>
+
+  <div class="app-shell">
+    <header class="app-topbar" data-tauri-drag-region>
+      <div class="topbar-left" data-tauri-drag-region="false">
+        <button id="brand-home" type="button" class="brand" title="Trang chủ VelunaMusic">
+          <img src="icon.png" width="26" height="26" alt="">
+          <span>VelunaMusic</span>
+        </button>
+        <div class="history-nav" aria-label="Lịch sử điều hướng">
+          <button id="nav-back" type="button" class="icon-btn" aria-label="Quay lại" disabled>
+            <i class="glyph" style="--glyph:url(simpmusic/chevron-left.svg)" aria-hidden="true"></i>
+          </button>
+          <button id="nav-forward" type="button" class="icon-btn" aria-label="Đi tiếp" disabled>
+            <i class="glyph" style="--glyph:url(simpmusic/chevron-right.svg)" aria-hidden="true"></i>
+          </button>
         </div>
       </div>
-      <div class="heading"><h1 id="library-heading">Thư viện</h1><button id="add" type="button" class="add-music-btn">＋ Thêm nhạc</button></div>
-      <section id="home-shelves" hidden aria-label="Trang chủ">
-        <div id="home-mobile-head" class="home-mobile-head">
-          <button id="home-avatar" type="button" class="home-avatar" data-action="open-account" aria-label="Mở tài khoản">V</button>
-          <div id="home-top-pills" class="mood-chips home-top-pills" role="toolbar" aria-label="Lọc trang chủ">
-            <button type="button" class="mood-chip" data-home-pill="all" aria-pressed="true">Tất cả</button>
-            <button type="button" class="mood-chip" data-home-pill="music" aria-pressed="false">Nhạc</button>
-            <button type="button" class="mood-chip" data-home-pill="moods" aria-pressed="false">Moods</button>
+
+      <div class="topbar-center" data-tauri-drag-region="false">
+        <div class="search-wrap">
+          <div class="search-pill">
+            <i class="glyph search-icon" style="--glyph:url(simpmusic/search.svg)" aria-hidden="true"></i>
+            <label class="visually-hidden" for="search-input">Tìm kiếm nhạc</label>
+            <input id="search-input" type="search" placeholder="Tìm bài hát, nghệ sĩ, album, playlist…" autocomplete="off" spellcheck="false">
+            <kbd class="kbd-hint" aria-hidden="true">Ctrl K</kbd>
+            <button id="search-clear" type="button" class="search-clear" hidden aria-label="Xóa tìm kiếm">✕</button>
+          </div>
+          <div id="search-suggestions" class="search-suggestions" hidden role="listbox" aria-label="Gợi ý tìm kiếm"></div>
+        </div>
+      </div>
+
+      <div class="topbar-right" data-tauri-drag-region="false">
+        <button id="btn-open-eq" type="button" class="icon-btn" title="Equalizer 10 dải tần" aria-label="Mở Equalizer">
+          <i class="glyph" style="--glyph:url(simpmusic/eq.svg)" aria-hidden="true"></i>
+        </button>
+        <button id="btn-open-settings" type="button" class="icon-btn" title="Cài đặt" aria-label="Mở cài đặt">
+          <i class="glyph" style="--glyph:url(simpmusic/settings.svg)" aria-hidden="true"></i>
+        </button>
+        <button id="btn-open-account" type="button" class="account-pill" title="Tài khoản YouTube Music">
+          <span id="account-avatar" class="account-avatar">V</span>
+          <span id="account-label" class="account-label">Khách</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="app-body">
+      <aside class="sidebar" aria-label="Điều hướng chính">
+        <div class="nav-group">
+          <div class="nav-group-label">Khám phá</div>
+          <button type="button" class="nav-item" data-route="home" aria-current="page">
+            <i class="glyph" style="--glyph:url(simpmusic/home.svg)" aria-hidden="true"></i>
+            <span>Trang chủ</span>
+          </button>
+          <button type="button" class="nav-item" data-route="explore">
+            <i class="glyph" style="--glyph:url(simpmusic/discover.svg)" aria-hidden="true"></i>
+            <span>Khám phá</span>
+          </button>
+          <button type="button" class="nav-item" data-route="search">
+            <i class="glyph" style="--glyph:url(simpmusic/search.svg)" aria-hidden="true"></i>
+            <span>Tìm kiếm</span>
+          </button>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-label">Thư viện</div>
+          <button type="button" class="nav-item" data-route="favorites">
+            <i class="glyph" style="--glyph:url(simpmusic/favorite.svg)" aria-hidden="true"></i>
+            <span>Yêu thích</span>
+          </button>
+          <button type="button" class="nav-item" data-route="playlists">
+            <i class="glyph" style="--glyph:url(simpmusic/playlist.svg)" aria-hidden="true"></i>
+            <span>Playlist</span>
+          </button>
+          <button type="button" class="nav-item" data-route="albums">
+            <i class="glyph" style="--glyph:url(simpmusic/album.svg)" aria-hidden="true"></i>
+            <span>Album</span>
+          </button>
+          <button type="button" class="nav-item" data-route="artists">
+            <i class="glyph" style="--glyph:url(simpmusic/artist.svg)" aria-hidden="true"></i>
+            <span>Nghệ sĩ</span>
+          </button>
+          <button type="button" class="nav-item" data-route="offline">
+            <i class="glyph" style="--glyph:url(simpmusic/download.svg)" aria-hidden="true"></i>
+            <span>Đã tải về</span>
+          </button>
+          <button type="button" class="nav-item" data-route="history">
+            <i class="glyph" style="--glyph:url(simpmusic/recent.svg)" aria-hidden="true"></i>
+            <span>Gần đây</span>
+          </button>
+          <button type="button" class="nav-item" data-route="local">
+            <i class="glyph" style="--glyph:url(simpmusic/library.svg)" aria-hidden="true"></i>
+            <span>Nhạc trên máy</span>
+          </button>
+        </div>
+
+        <div class="sidebar-footer">
+          <button id="btn-add-local" type="button" class="ghost-btn full-width">
+            <span>＋ Thêm nhạc từ máy</span>
+          </button>
+        </div>
+      </aside>
+
+      <main id="main-stage" class="main-stage" tabindex="-1">
+        <div id="update-banner" class="update-banner" hidden role="status">
+          <span id="update-banner-text"></span>
+          <div class="update-actions">
+            <button id="btn-install-update" type="button" class="primary-btn sm">Cập nhật ngay</button>
+            <button id="btn-dismiss-update" type="button" class="icon-btn sm" aria-label="Đóng">✕</button>
           </div>
         </div>
-        <div id="home-quick-grid" class="home-quick-grid" hidden aria-label="Truy cập nhanh"></div>
-        <div id="home-moods" class="mood-chips" role="toolbar" aria-label="Bộ lọc tâm trạng và thể loại" hidden></div>
-        <div id="home-detail" class="home-detail" hidden></div>
-        <div id="home-ytm" class="home-ytm-feed"></div>
-        <div id="home-local" class="home-local-feed"></div>
-      </section>
-      <section id="unified-search" class="unified-search" hidden aria-label="Kết quả tìm kiếm hợp nhất">
-        <div id="unified-detail" class="home-detail" hidden></div>
-        <section id="unified-local" class="search-section" aria-labelledby="unified-local-heading">
-          <div class="search-section-head">
-            <h2 id="unified-local-heading">Trong thư viện</h2>
-            <span id="unified-local-count" class="count-badge">0</span>
+        <div id="stage-content" class="stage-content"></div>
+      </main>
+    </div>
+
+    <footer id="desktop-dock" class="playback-dock" aria-label="Điều khiển phát nhạc">
+      <div class="dock-left">
+        <button id="dock-art-btn" type="button" class="dock-art-btn" title="Mở chế độ Toàn màn hình &amp; Lời bài hát (L)">
+          <img id="dock-cover" src="icon.png" width="54" height="54" alt="" referrerpolicy="no-referrer">
+          <span class="dock-art-expand" aria-hidden="true">⤢</span>
+        </button>
+        <div class="dock-meta">
+          <div class="dock-title-row">
+            <span id="dock-title" class="dock-title">Chưa phát bài nào</span>
+            <span id="dock-codec" class="codec-pill" hidden></span>
           </div>
-          <div id="unified-local-list" class="search-results-list"></div>
-        </section>
-        <section id="unified-ytm" class="search-section" aria-labelledby="unified-ytm-heading">
-          <div class="search-section-head">
-            <h2 id="unified-ytm-heading">YouTube Music</h2>
-            <span id="unified-ytm-count" class="count-badge">0</span>
+          <div id="dock-artist" class="dock-artist">Chọn bài hát từ Trang chủ hoặc Tìm kiếm</div>
+        </div>
+        <button id="dock-like" type="button" class="icon-btn like-btn" aria-pressed="false" aria-label="Yêu thích" title="Yêu thích">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+        </button>
+      </div>
+
+      <div class="dock-center">
+        <div class="transport-row">
+          <button id="btn-shuffle" type="button" class="icon-btn sm" aria-pressed="false" aria-label="Phát ngẫu nhiên" title="Phát ngẫu nhiên">
+            <i class="glyph" style="--glyph:url(simpmusic/shuffle.svg)" aria-hidden="true"></i>
+          </button>
+          <button id="btn-prev" type="button" class="icon-btn" aria-label="Bài trước" title="Bài trước">
+            <i class="glyph" style="--glyph:url(simpmusic/previous.svg)" aria-hidden="true"></i>
+          </button>
+          <button id="btn-play" type="button" class="play-fab" aria-label="Phát hoặc tạm dừng" title="Phát / Tạm dừng (Space)">
+            <svg id="play-icon" viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+            <svg id="pause-icon" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" hidden><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+          </button>
+          <button id="btn-next" type="button" class="icon-btn" aria-label="Bài tiếp" title="Bài tiếp theo">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M5 4l10 8-10 8V4zm12 0h2v16h-2V4z"/></svg>
+          </button>
+          <button id="btn-repeat" type="button" class="icon-btn sm" data-repeat="off" aria-pressed="false" aria-label="Lặp lại" title="Lặp lại">
+            <i class="glyph" style="--glyph:url(simpmusic/repeat.svg)" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <div class="scrub-row">
+          <span id="time-elapsed" class="time-num">0:00</span>
+          <div id="scrub-track" class="scrub-track" role="slider" tabindex="0" aria-label="Tiến độ bài hát" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
+            <div class="scrub-rail">
+              <div id="scrub-fill" class="scrub-fill"></div>
+            </div>
+            <div id="scrub-thumb" class="scrub-thumb"></div>
           </div>
-          <div id="unified-ytm-filters" class="mood-chips search-filter-chips" role="toolbar" aria-label="Lọc kết quả YouTube Music">
-            <button type="button" class="mood-chip" data-ytm-filter="all" aria-pressed="true">Tất cả</button>
-            <button type="button" class="mood-chip" data-ytm-filter="songs" aria-pressed="false">Bài hát</button>
-            <button type="button" class="mood-chip" data-ytm-filter="videos" aria-pressed="false">Video</button>
-            <button type="button" class="mood-chip" data-ytm-filter="albums" aria-pressed="false">Album</button>
-            <button type="button" class="mood-chip" data-ytm-filter="playlists" aria-pressed="false">Playlist</button>
-          </div>
-          <div id="unified-ytm-list" class="search-results-list"></div>
-        </section>
-      </section>
-      <div id="library-filter-bar" class="library-filter-bar">
-        <div id="library-filter-chips" class="mood-chips library-chips" role="toolbar" aria-label="Lọc thư viện">
-          <button type="button" class="mood-chip" data-lib-filter="all" aria-pressed="true">Tất cả</button>
-          <button type="button" class="mood-chip" data-lib-filter="playlist" aria-pressed="false">Playlist</button>
-          <button type="button" class="mood-chip" data-lib-filter="artist" aria-pressed="false">Nghệ sĩ</button>
-          <button type="button" class="mood-chip" data-lib-filter="album" aria-pressed="false">Album</button>
-          <button type="button" class="mood-chip" data-lib-filter="downloaded" aria-pressed="false">Đã tải về</button>
-        </div>
-        <button id="library-layout-toggle" type="button" class="layout-toggle-btn" aria-pressed="false" aria-label="Chuyển dạng danh sách hoặc lưới"><i class="glyph" style="--glyph:url(simpmusic/grid.svg)" aria-hidden="true"></i></button>
-      </div>
-      <div id="group-picker" hidden><label><span id="group-label"></span> <select id="library-group"></select></label> <button id="group-play" disabled>Phát tất cả</button></div>
-      <div id="library-playlists-grid" class="library-playlists-grid" hidden></div>
-      <div id="list"></div>
-      <details id="playlist-panel" class="source-library"><summary>Playlist và yêu thích</summary>
-        <form id="playlist-form"><label>Tên playlist <input id="playlist-name" required maxlength="100"></label><button>Tạo playlist</button></form>
-        <label>Playlist <select id="playlist-select"></select></label>
-        <label>Thêm bài từ máy <select id="playlist-track"></select></label>
-        <button id="playlist-add">Thêm bài</button><button id="playlist-play">Phát playlist</button>
-        <button id="playlist-import-local" hidden>Nhập playlist đã tạo khi chưa đăng nhập</button>
-        <ol id="playlist-items"></ol>
-        <div id="playlist-conflict" hidden><p>Playlist đã được sửa trên hai thiết bị.</p>
-          <button id="playlist-remote">Dùng bản trên tài khoản</button><button id="playlist-copy">Giữ cả hai bản</button></div>
-        <p role="status" id="playlist-status"></p>
-      </details>
-      <details class="source-library"><summary>YouTube / YouTube Music</summary>
-        <form id="ytm-search-form">
-          <label class="search">Tìm kiếm YouTube Music<input id="ytm-query" type="search" required placeholder="Tên bài hát, live, remix, album, nghệ sĩ…"></label>
-          <label>Phân loại <select id="ytm-filter"><option value="all">Tất cả</option><option value="songs">Bài hát</option><option value="videos">Video</option><option value="albums">Album</option><option value="playlists">Playlist</option><option value="artists">Nghệ sĩ</option></select></label>
-          <button type="submit">Tìm YouTube Music</button>
-        </form>
-        <p id="ytm-status" role="status"></p>
-        <div id="ytm-detail" hidden></div>
-        <div id="ytm-results"></div>
-        <form id="youtube-form"><label class="search">Liên kết video<input id="youtube-url" type="url" required placeholder="https://music.youtube.com/watch?v=…"></label>
-          <label class="search">Tên hiển thị<input id="youtube-name" maxlength="160" placeholder="Tên bài hát"></label><button type="submit">Lưu vào thư viện</button></form>
-        <p id="youtube-status" role="status"></p><div id="youtube-list"></div>
-      </details>
-    </section>
-    <aside id="now-playing">
-      <div class="now-desktop-head">
-        <span class="now-desktop-title">Đang phát</span>
-        <div class="now-desktop-actions">
-          <button id="now-desktop-queue" type="button" class="icon-circle-btn is-sm" title="Mở hàng chờ" aria-label="Mở hàng chờ"><i class="glyph" style="--glyph:url(simpmusic/queue.svg)" aria-hidden="true"></i></button>
-          <button id="now-panel-close" type="button" class="icon-circle-btn is-sm" data-action="close-right-panel" title="Ẩn cột Đang phát" aria-label="Đóng cột Đang phát">✕</button>
+          <span id="time-duration" class="time-num">0:00</span>
         </div>
       </div>
-      <div class="now-sheet-header">
-        <button id="now-sheet-close" type="button" class="now-sheet-icon" data-action="close-now-sheet" aria-label="Thu gọn trình phát"><i class="glyph" style="--glyph:url(simpmusic/chevron-down.svg)" aria-hidden="true"></i></button>
-        <div class="now-sheet-source"><small>Đang phát từ</small><strong id="now-source-header">Thư viện</strong></div>
-        <button id="now-queue-btn" type="button" class="now-sheet-icon" aria-label="Mở hàng chờ"><i class="glyph" style="--glyph:url(simpmusic/queue.svg)" aria-hidden="true"></i></button>
-      </div>
-      <div class="cover-stage"><img id="cover" src="icon.png" alt="" width="268" height="268" referrerpolicy="no-referrer"></div>
-      <div class="now-info-row">
-        <div class="now-info-text">
-          <h2 id="title" tabindex="-1">Chọn một bài hát</h2>
-          <div id="now-artist"></div>
+
+      <div class="dock-right">
+        <button id="btn-theater" type="button" class="icon-btn" aria-pressed="false" title="Toàn màn hình &amp; Lời bài hát (L)" aria-label="Lời bài hát toàn màn hình">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h14"/></svg>
+        </button>
+        <button id="btn-queue" type="button" class="icon-btn" aria-pressed="false" title="Hàng chờ (Q)" aria-label="Mở hàng chờ">
+          <i class="glyph" style="--glyph:url(simpmusic/queue.svg)" aria-hidden="true"></i>
+        </button>
+        <button id="btn-dock-eq" type="button" class="icon-btn" title="Equalizer 10 dải tần" aria-label="Mở Equalizer">
+          <i class="glyph" style="--glyph:url(simpmusic/eq.svg)" aria-hidden="true"></i>
+        </button>
+        <div class="volume-group">
+          <button id="btn-mute" type="button" class="icon-btn sm" aria-pressed="false" title="Tắt / Bật tiếng (M)" aria-label="Tắt tiếng">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path id="vol-wave" d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          </button>
+          <input id="volume-slider" class="volume-slider" type="range" min="0" max="100" value="85" aria-label="Âm lượng">
         </div>
-        <button id="now-favorite" type="button" class="icon-heart-btn" disabled aria-pressed="false" aria-label="Yêu thích"></button>
       </div>
-      <div id="now-badges" class="meta-badges"><span id="now-source-badge" class="badge" hidden></span><span id="now-quality-badge" class="badge" hidden></span></div>
-      <div id="now-visualizer" class="visualizer" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-      <input id="seek" aria-label="Vị trí phát" type="range" min="0" max="0" value="0">
-      <div class="time"><span id="elapsed">0:00</span><span id="duration">0:00</span></div>
-      <div class="transport">
-        <button id="now-shuffle" type="button" aria-pressed="false" aria-label="Phát ngẫu nhiên: Tắt"></button>
-        <button id="prev" type="button" aria-label="Bài trước"></button>
-        <button id="play" type="button" aria-label="Phát hoặc tạm dừng"></button>
-        <button id="next" type="button" aria-label="Bài kế"></button>
-        <button id="now-repeat" type="button" aria-pressed="false" data-repeat="off" aria-label="Lặp lại: Tắt"></button>
+    </footer>
+  </div>
+
+  <!-- Slide-over Queue Drawer -->
+  <aside id="queue-drawer" class="queue-drawer" hidden aria-label="Hàng chờ phát nhạc">
+    <div class="drawer-head">
+      <div>
+        <h2>Hàng chờ</h2>
+        <p id="queue-subtitle" class="muted-text">0 bài hát</p>
       </div>
-      <div class="now-volume-row desktop-only-volume">
-        <button id="now-mute" type="button" class="volume-mute-btn" aria-pressed="false" title="Tắt / bật tiếng (M)" aria-label="Tắt hoặc bật tiếng"></button>
-        <input id="now-volume" class="volume-slider" type="range" min="0" max="100" step="1" value="100" aria-label="Âm lượng phát">
-        <output id="now-volume-label" for="now-volume" class="volume-readout">100%</output>
+      <div class="drawer-head-actions">
+        <label class="toggle-chip" title="Tự động phát nhạc tương tự khi hết danh sách">
+          <input id="autoplay-toggle" type="checkbox" checked>
+          <span>AutoMix</span>
+        </label>
+        <button id="btn-close-queue" type="button" class="icon-btn sm" aria-label="Đóng hàng chờ">✕</button>
       </div>
-      <div class="now-utility-row track-tools">
-        <button id="now-device-pill" type="button" class="device-pill" data-action="open-connect" aria-label="Chọn thiết bị phát"><i class="glyph" style="--glyph:url(simpmusic/devices.svg)" aria-hidden="true"></i><span id="now-device-label">Windows PC</span></button>
-        <button id="now-offline" type="button" class="utility-chip-btn" hidden aria-pressed="false" aria-label="Tải xuống nghe ngoại tuyến"><i class="glyph" style="--glyph:url(simpmusic/download.svg)" aria-hidden="true"></i><span>Tải về</span></button>
-        <button id="now-offline-remove" type="button" class="utility-chip-btn is-danger" hidden aria-label="Xóa bản tải về">Xóa tải về</button>
-        <button id="eq-open" type="button" class="utility-chip-btn" data-action="open-eq" aria-pressed="false" aria-label="Mở bộ chỉnh âm Equalizer 10 dải tần">EQ</button>
-        <button id="open-lyrics" type="button" class="utility-chip-btn" aria-label="Mở lời bài hát toàn màn hình">Lời</button>
-        <button id="collapse-mini" type="button" class="utility-chip-btn" aria-pressed="false">Mini</button>
+    </div>
+    <div id="queue-list" class="queue-list"></div>
+  </aside>
+
+  <!-- Fullscreen Now Playing & Karaoke Lyrics Theater -->
+  <section id="lyrics-theater" class="lyrics-theater" hidden aria-label="Toàn màn hình Đang phát và Lời bài hát">
+    <div class="theater-topbar">
+      <div class="theater-source">
+        <span id="theater-provider" class="badge-pill">VELUNA THEATER</span>
+        <span id="theater-codec" class="muted-text"></span>
       </div>
-      <div id="window-tools" hidden><button id="mini-player">Thu gọn</button><button id="tray-player">Ẩn xuống khay</button></div>
-      <div id="now-context-tabs" class="now-context-tabs desktop-only-tabs" role="tablist" aria-label="Ngữ cảnh bài đang phát">
-        <button type="button" class="context-tab" role="tab" data-inspector-tab="lyrics" aria-selected="true">Lời bài hát</button>
-        <button type="button" class="context-tab" role="tab" data-inspector-tab="queue" aria-selected="false">Hàng chờ</button>
-        <button type="button" class="context-tab" role="tab" data-inspector-tab="options" aria-selected="false">Tùy chọn</button>
-      </div>
-      <details id="lyrics-panel" class="listening" open><summary>Lời bài hát đồng bộ</summary>
-        <div id="lyrics-reader"><div class="lyric-toolbar">
-          <button id="lyrics-earlier" aria-label="Hiện lời sớm hơn 100 mili giây">−</button>
-          <output id="lyrics-offset" aria-live="polite">0 ms</output>
-          <button id="lyrics-later" aria-label="Hiện lời muộn hơn 100 mili giây">+</button>
-          <button id="lyrics-reset">Đặt lại</button><button id="lyrics-expand">Mở rộng</button>
-        </div><div id="lyrics-lines" aria-label="Lời bài hát"></div></div>
-      </details>
-      <section id="now-up-next" class="up-next-card" aria-labelledby="now-up-next-title">
-        <div class="up-next-head">
-          <h3 id="now-up-next-title">Hàng chờ tiếp theo</h3>
-          <button id="now-up-next-all" type="button" class="up-next-open-btn">Mở hàng chờ</button>
+      <div class="theater-controls">
+        <div class="offset-pill" aria-label="Chỉnh độ trễ lời bài hát">
+          <button id="lyric-offset-minus" type="button" class="ghost-btn xs">-100ms</button>
+          <span id="lyric-offset-value" class="time-num">0ms</span>
+          <button id="lyric-offset-plus" type="button" class="ghost-btn xs">+100ms</button>
         </div>
-        <div id="now-up-next-list" class="up-next-list"></div>
-      </section>
-      <details class="listening-options"><summary>Tùy chọn phát &amp; nguồn</summary>
-        <label>Lặp <select id="repeat-mode"><option value="off">Tắt</option><option value="all">Hàng chờ</option><option value="one">Một bài</option></select></label>
-        <button id="shuffle-queue">Trộn thứ tự hàng chờ</button>
-        <button id="source-info">Chất lượng file đang chọn</button><p id="source-info-result" role="status"></p>
-        <label>Hẹn giờ ngủ <select id="sleep-minutes"><option value="0">Tắt</option><option>5</option><option>15</option><option>30</option><option>45</option><option>60</option></select> phút</label>
-        <span id="sleep-status" role="status"></span>
-        <label>Lời cho bài đang chọn <input id="lyrics-file" type="file" accept=".lrc,.txt,text/plain"></label>
-        <button id="lyrics-clear">Xóa lời đã lưu</button>
-      </details>
-    </aside>
-  </main>
-  <footer id="desktop-dock" class="desktop-dock" aria-label="Thanh phát nhạc">
-    <div class="dock-now">
-      <button id="dock-cover-btn" type="button" class="dock-cover-btn" title="Mở / thu gọn cột Đang phát" aria-label="Mở hoặc thu gọn cột Đang phát">
-        <img id="dock-cover" src="icon.png" alt="" width="52" height="52" referrerpolicy="no-referrer">
-        <span class="dock-cover-expand" aria-hidden="true">⤢</span>
-      </button>
-      <div class="dock-track-meta">
-        <strong id="dock-title">Chọn một bài hát</strong>
-        <small id="dock-artist">Thư viện cá nhân &amp; YouTube Music</small>
-      </div>
-      <button id="dock-favorite" type="button" class="icon-heart-btn" disabled aria-pressed="false" title="Yêu thích" aria-label="Yêu thích"></button>
-    </div>
-    <div class="dock-transport-zone">
-      <div class="dock-buttons">
-        <button id="dock-shuffle" type="button" class="dock-ctrl-btn" aria-pressed="false" title="Phát ngẫu nhiên" aria-label="Phát ngẫu nhiên: Tắt"></button>
-        <button id="dock-prev" type="button" class="dock-ctrl-btn" title="Bài trước (Ctrl+←)" aria-label="Bài trước"></button>
-        <button id="dock-play" type="button" class="dock-play-pill" title="Phát / Tạm dừng (Space)" aria-label="Phát hoặc tạm dừng"></button>
-        <button id="dock-next" type="button" class="dock-ctrl-btn" title="Bài kế (Ctrl+→)" aria-label="Bài kế"></button>
-        <button id="dock-repeat" type="button" class="dock-ctrl-btn" aria-pressed="false" data-repeat="off" title="Chế độ lặp" aria-label="Lặp lại: Tắt"></button>
-      </div>
-      <div class="dock-scrub-row">
-        <span id="dock-elapsed" class="dock-time">0:00</span>
-        <input id="dock-seek" class="dock-seek" type="range" min="0" max="0" value="0" aria-label="Thanh tiến trình phát">
-        <span id="dock-duration" class="dock-time">0:00</span>
+        <button id="btn-close-theater" type="button" class="icon-btn" aria-label="Đóng toàn màn hình (Esc)" title="Đóng (Esc)">✕</button>
       </div>
     </div>
-    <div class="dock-utilities">
-      <button id="dock-lyrics" type="button" class="icon-circle-btn is-sm" title="Lời bài hát toàn màn hình (L)" aria-label="Mở lời bài hát toàn màn hình"><i class="glyph" style="--glyph:url(simpmusic/lyrics.svg)" aria-hidden="true"></i></button>
-      <button id="dock-queue" type="button" class="icon-circle-btn is-sm" title="Hàng chờ (Q)" aria-label="Mở hàng chờ"><i class="glyph" style="--glyph:url(simpmusic/queue.svg)" aria-hidden="true"></i></button>
-      <button id="dock-device" type="button" class="icon-circle-btn is-sm connect-trigger" data-action="open-connect" title="Thiết bị phát &amp; Handoff" aria-label="Chọn thiết bị phát"><i class="glyph" style="--glyph:url(simpmusic/devices.svg)" aria-hidden="true"></i></button>
-      <button id="dock-eq" type="button" class="icon-circle-btn is-sm" data-action="open-eq" aria-pressed="false" title="Equalizer 10 dải tần" aria-label="Mở Equalizer 10 dải tần"><i class="glyph" style="--glyph:url(simpmusic/eq.svg)" aria-hidden="true"></i></button>
-      <button id="dock-panel-toggle" type="button" class="icon-circle-btn is-sm" data-action="toggle-right-panel" aria-pressed="true" title="Đóng / mở cột Đang phát" aria-label="Đóng hoặc mở cột Đang phát"><i class="glyph" style="--glyph:url(simpmusic/panel-right.svg)" aria-hidden="true"></i></button>
-      <div class="dock-volume-group">
-        <button id="dock-mute" type="button" class="volume-mute-btn" aria-pressed="false" title="Tắt / bật tiếng (M)" aria-label="Tắt hoặc bật tiếng"></button>
-        <input id="dock-volume" class="volume-slider dock-volume-slider" type="range" min="0" max="100" step="1" value="100" aria-label="Âm lượng">
+
+    <div class="theater-grid">
+      <div class="theater-left">
+        <div class="theater-art-frame">
+          <img id="theater-cover" src="icon.png" alt="" referrerpolicy="no-referrer">
+        </div>
+        <div class="theater-meta">
+          <h1 id="theater-title">Chưa phát bài nào</h1>
+          <p id="theater-artist"></p>
+          <p id="theater-album" class="muted-text"></p>
+        </div>
+        <div class="theater-mini-transport">
+          <button id="theater-prev" type="button" class="icon-btn" aria-label="Bài trước">
+            <i class="glyph" style="--glyph:url(simpmusic/previous.svg)" aria-hidden="true"></i>
+          </button>
+          <button id="theater-play" type="button" class="play-fab lg" aria-label="Phát hoặc tạm dừng">
+            <svg id="theater-play-icon" viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+            <svg id="theater-pause-icon" viewBox="0 0 24 24" width="24" height="24" fill="currentColor" hidden><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+          </button>
+          <button id="theater-next" type="button" class="icon-btn" aria-label="Bài tiếp theo">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M5 4l10 8-10 8V4zm12 0h2v16h-2V4z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="theater-lyrics" class="theater-lyrics" aria-live="polite">
+        <div class="lyrics-empty">Chọn một bài hát để hiển thị lời karaoke đồng bộ.</div>
       </div>
     </div>
-  </footer>
-  <section id="mini-bar" class="mini-player" aria-label="Trình phát nổi" hidden>
-    <button id="mini-expand" type="button" class="mini-main" data-action="expand-now-sheet" aria-label="Mở trình phát đầy đủ">
-      <img id="mini-cover" src="icon.png" alt="" width="44" height="44" referrerpolicy="no-referrer">
-      <span class="mini-text"><strong id="mini-title">Chọn một bài hát</strong><small id="mini-meta"></small></span>
-    </button>
-    <div id="mini-visualizer" class="visualizer" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-    <div class="mini-actions">
-      <button id="mini-connect" type="button" data-action="open-connect" aria-label="Chọn thiết bị phát"></button>
-      <button id="mini-play" type="button" aria-label="Phát hoặc tạm dừng"></button>
-      <button id="mini-next" type="button" aria-label="Bài kế"></button>
-    </div>
-    <div class="mini-progress" aria-hidden="true"><div id="mini-progress-fill"></div></div>
   </section>
-  <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Điều hướng chính">
-    <button type="button" data-mobile-tab="home" aria-pressed="false"><i class="glyph" style="--glyph:url(simpmusic/home.svg)" aria-hidden="true"></i><span>Trang chủ</span></button>
-    <button type="button" data-mobile-tab="search" aria-pressed="false"><i class="glyph" style="--glyph:url(simpmusic/search.svg)" aria-hidden="true"></i><span>Tìm kiếm</span></button>
-    <button type="button" data-mobile-tab="library" aria-pressed="true"><i class="glyph" style="--glyph:url(simpmusic/library.svg)" aria-hidden="true"></i><span>Thư viện</span></button>
-  </nav>
-  <dialog id="connect-dialog" class="connect-sheet" closedby="any" aria-labelledby="connect-title">
-    <div class="connect-sheet-head">
-      <h2 id="connect-title">Kết nối thiết bị</h2>
-      <div class="connect-head-actions">
-        <button id="connect-refresh" type="button" class="connect-action-btn">Làm mới</button>
-        <button id="connect-close" type="button" class="connect-close-btn" aria-label="Đóng bảng chọn thiết bị">✕</button>
-      </div>
-    </div>
-    <div id="connect-active" class="connect-active"></div>
-    <label class="connect-listen-row"><input id="connect-listen-toggle" type="checkbox"> Cho phép nhận phiên nghe &amp; điều khiển trên máy này</label>
-    <section class="connect-group" aria-labelledby="connect-cloud-heading">
-      <h3 id="connect-cloud-heading">Thiết bị cùng tài khoản</h3>
-      <div id="connect-cloud-list" class="connect-device-list"></div>
-    </section>
-    <section id="connect-remote-strip" class="connect-remote-strip" hidden aria-label="Điều khiển thiết bị từ xa">
-      <div class="connect-remote-head"><strong id="connect-remote-name"></strong></div>
-      <div class="connect-remote-controls">
-        <button id="connect-remote-shuffle" type="button" aria-pressed="false">Trộn</button>
-        <button id="connect-remote-prev" type="button">Trước</button>
-        <button id="connect-remote-play" type="button" data-remote-action="play">Phát</button>
-        <button id="connect-remote-next" type="button">Sau</button>
-        <button id="connect-remote-repeat" type="button" data-repeat="off">Lặp</button>
-      </div>
-      <label class="connect-remote-vol">Âm lượng <input id="connect-remote-volume" type="range" min="0" max="100" value="100"></label>
-    </section>
-    <section class="connect-group" aria-labelledby="connect-lan-heading">
-      <h3 id="connect-lan-heading">Thiết bị LAN nội bộ</h3>
-      <div id="connect-lan-list" class="connect-device-list"></div>
-      <button id="nearby" type="button" class="connect-action-btn" data-action="open-nearby">Ghép đôi thiết bị LAN (QR / Mã)</button>
-    </section>
-    <p id="connect-status" role="status"></p>
-  </dialog>
-  <dialog id="eq-dialog" class="eq-sheet" closedby="any" aria-labelledby="eq-title">
-    <div class="eq-sheet-head">
+
+  <!-- 10-Band Equalizer Modal -->
+  <dialog id="eq-modal" class="glass-modal eq-modal">
+    <div class="modal-head">
       <div>
-        <h2 id="eq-title">Equalizer 10 dải tần</h2>
-        <p class="eq-subtitle">32Hz – 16kHz · Chống rè tự động &amp; chuẩn hóa âm lượng</p>
+        <h2>Equalizer 10 dải tần</h2>
+        <p class="muted-text">Bộ lọc biquad chuẩn Välimäki–Liski chạy trực tiếp trên engine Rust</p>
       </div>
-      <div class="eq-head-actions">
-        <label class="eq-master-toggle"><input id="eq-enabled" type="checkbox"><span>Bật EQ</span></label>
-        <button id="eq-reset" type="button" class="eq-action-btn">Đặt lại 0 dB</button>
-        <button id="eq-close" type="button" class="connect-close-btn" aria-label="Đóng Equalizer">✕</button>
-      </div>
+      <button type="button" class="icon-btn sm" data-close-modal="eq-modal" aria-label="Đóng">✕</button>
     </div>
-    <div id="eq-presets" class="eq-presets" role="group" aria-label="Mẫu âm thanh Equalizer">
-      <button type="button" data-eq-preset="flat" aria-pressed="true">Mặc định</button>
-      <button type="button" data-eq-preset="bass" aria-pressed="false">Tăng Bass</button>
-      <button type="button" data-eq-preset="vocal" aria-pressed="false">Giọng hát</button>
-      <button type="button" data-eq-preset="electronic" aria-pressed="false">Điện tử</button>
-      <button type="button" data-eq-preset="acoustic" aria-pressed="false">Acoustic</button>
-      <button type="button" data-eq-preset="latenight" aria-pressed="false">Đêm khuya</button>
-    </div>
-    <div class="eq-rack-wrap">
-      <div class="eq-scale" aria-hidden="true"><span>+12</span><span>0 dB</span><span>−12</span></div>
-      <div id="eq-bands" class="eq-bands">
-        <div class="eq-band"><output id="eq-band-value-0" for="eq-band-0">0 dB</output><div class="eq-slider-slot"><input id="eq-band-0" class="eq-slider" type="range" min="-12" max="12" step="0.5" value="0" data-band="0" aria-valuetext="0 dB"></div><label for="eq-band-0">32Hz</label></div>
-        <div class="eq-band"><output id="eq-band-value-1" for="eq-band-1">0 dB</output><div class="eq-slider-slot"><input id="eq-band-1" class="eq-slider" type="range" min="-12" max="12" step="0.5" value="0" data-band="1" aria-valuetext="0 dB"></div><label for="eq-band-1">64Hz</label></div>
-        <div class="eq-band"><output id="eq-band-value-2" for="eq-band-2">0 dB</output><div class="eq-slider-slot"><input id="eq-band-2" class="eq-slider" type="range" min="-12" max="12" step="0.5" value="0" data-band="2" aria-valuetext="0 dB"></div><label for="eq-band-2">125Hz</label></div>
-        <div class="eq-band"><output id="eq-band-value-3" for="eq-band-3">0 dB</output><div class="eq-slider-slot"><input id="eq-band-3" class="eq-slider" type="range" min="-12" max="12" step="0.5" value="0" data-band="3" aria-valuetext="0 dB"></div><label for="eq-band-3">250Hz</label></div>
-        <div class="eq-band"><output id="eq-band-value-4" for="eq-band-4">0 dB</output><div class="eq-slider-slot"><input id="eq-band-4" class="eq-slider" type="range" min="-12" max="12" step="0.5" value="0" data-band="4" aria-valuetext="0 dB"></div><label for="eq-band-4">500Hz</label></div>
-        <div class="eq-band"><output id="eq-band-value-5" for="eq-band-5">0 dB</output><div class="eq-slider-slot"><input id="eq-band-5" class="eq-slider" type="range" min="-12" max="12" step="0.5" value="0" data-band="5" aria-valuetext="0 dB"></div><label for="eq-band-5">1kHz</label></div>
-        <div class="eq-band"><output id="eq-band-value-6" for="eq-band-6">0 dB</output><div class="eq-slider-slot"><input id="eq-band-6" class="eq-slider" type="range" min="-12" max="12" step="0.5" value="0" data-band="6" aria-valuetext="0 dB"></div><label for="eq-band-6">2kHz</label></div>
-        <div class="eq-band"><output id="eq-band-value-7" for="eq-band-7">0 dB</output><div class="eq-slider-slot"><input id="eq-band-7" class="eq-slider" type="range" min="-12" max="12" step="0.5" value="0" data-band="7" aria-valuetext="0 dB"></div><label for="eq-band-7">4kHz</label></div>
-        <div class="eq-band"><output id="eq-band-value-8" for="eq-band-8">0 dB</output><div class="eq-slider-slot"><input id="eq-band-8" class="eq-slider" type="range" min="-12" max="12" step="0.5" value="0" data-band="8" aria-valuetext="0 dB"></div><label for="eq-band-8">8kHz</label></div>
-        <div class="eq-band"><output id="eq-band-value-9" for="eq-band-9">0 dB</output><div class="eq-slider-slot"><input id="eq-band-9" class="eq-slider" type="range" min="-12" max="12" step="0.5" value="0" data-band="9" aria-valuetext="0 dB"></div><label for="eq-band-9">16kHz</label></div>
-      </div>
-    </div>
-    <div class="eq-norm-card">
-      <label class="eq-norm-toggle">
-        <input id="eq-normalize" type="checkbox">
-        <span><strong>Chuẩn hóa âm lượng (Loudness Normalization)</strong><small>Tự cân bằng âm lượng giữa các bài hát (−14 LUFS) và chống méo tiếng</small></span>
+    <div class="eq-toolbar">
+      <label class="switch-row">
+        <input id="eq-enabled" type="checkbox">
+        <span>Bật Equalizer</span>
       </label>
-      <span id="eq-norm-gain" class="eq-norm-badge">Tắt</span>
-    </div>
-    <p id="eq-status" role="status"></p>
-  </dialog>
-  <p role="status" id="message"></p>
-  <div id="nearby-drop" hidden>Thả bài để gửi sang PC</div>
-  <dialog id="lyrics-dialog" class="lyrics-theater" closedby="any" aria-labelledby="lyrics-title">
-    <div class="lyrics-theater-head">
-      <div class="lyrics-theater-track">
-        <img id="lyrics-theater-cover" src="icon.png" alt="" width="52" height="52" referrerpolicy="no-referrer">
-        <div class="lyrics-theater-meta">
-          <span class="lyrics-theater-kicker">Lời bài hát đồng bộ</span>
-          <h2 id="lyrics-title">Lời bài hát</h2>
-          <p id="lyrics-theater-artist"></p>
-        </div>
+      <div class="eq-preset-wrap">
+        <label for="eq-preset">Preset</label>
+        <select id="eq-preset" class="glass-select">
+          <option value="Flat">Flat (Mặc định)</option>
+          <option value="Bass boost">Bass boost</option>
+          <option value="Treble boost">Treble boost</option>
+          <option value="Vocal">Vocal</option>
+          <option value="Rock">Rock</option>
+          <option value="Pop">Pop</option>
+          <option value="Electronic">Electronic</option>
+          <option value="Acoustic">Acoustic</option>
+          <option value="Classical">Classical</option>
+          <option value="Late night">Late night</option>
+          <option value="Custom">Tùy chỉnh</option>
+        </select>
+        <button id="eq-reset" type="button" class="ghost-btn sm">Đặt lại 0 dB</button>
       </div>
-      <button id="lyrics-close" type="button" class="connect-close-btn" aria-label="Đóng lời bài hát">✕</button>
+    </div>
+
+    <div id="eq-rack" class="eq-rack"></div>
+
+    <div class="eq-footer-grid">
+      <div class="eq-preamp">
+        <div class="setting-label-row">
+          <label for="eq-preamp">Preamp</label>
+          <span id="eq-preamp-val" class="time-num">0.0 dB</span>
+        </div>
+        <input id="eq-preamp" type="range" min="-12" max="12" step="0.5" value="0">
+      </div>
+      <label class="switch-row">
+        <input id="eq-noclip" type="checkbox" checked>
+        <span>Tự động giảm headroom chống vỡ tiếng</span>
+      </label>
+      <label class="switch-row">
+        <input id="eq-normalize" type="checkbox" checked>
+        <span>Chuẩn hóa âm lượng (-14 LUFS)</span>
+      </label>
+      <label class="switch-row">
+        <input id="eq-limiter" type="checkbox" checked>
+        <span>Peak Limiter (-1 dBFS)</span>
+      </label>
     </div>
   </dialog>
-  <dialog id="nearby-dialog" class="glass-modal" closedby="any" aria-labelledby="nearby-title">
-    <div class="dialog-sticky-head">
-      <h2 id="nearby-title">Thiết bị gần đây</h2>
-      <button id="nearby-close" type="button" class="connect-close-btn" aria-label="Đóng Thiết bị gần đây">✕</button>
+
+  <!-- Tabbed Settings Modal -->
+  <dialog id="settings-modal" class="glass-modal settings-modal">
+    <div class="modal-head">
+      <h2>Cài đặt VelunaMusic</h2>
+      <button type="button" class="icon-btn sm" data-close-modal="settings-modal" aria-label="Đóng">✕</button>
     </div>
-    <div class="dialog-scroll-body">
-      <section id="nearby-pc" class="prefs-section-card" hidden>
-        <label>Mạng LAN <select id="nearby-ip"></select></label>
-        <div class="dialog-inline-actions">
-          <button id="nearby-start" class="btn-accent">Bật nhận nhạc</button>
-          <button id="nearby-stop" hidden>Dừng nhận</button>
+    <div class="modal-tabs" role="tablist">
+      <button type="button" class="tab-btn is-active" data-settings-tab="appearance" role="tab" aria-selected="true">Giao diện</button>
+      <button type="button" class="tab-btn" data-settings-tab="audio" role="tab" aria-selected="false">Âm thanh</button>
+      <button type="button" class="tab-btn" data-settings-tab="ytm" role="tab" aria-selected="false">YouTube Music</button>
+      <button type="button" class="tab-btn" data-settings-tab="integrations" role="tab" aria-selected="false">Tích hợp</button>
+      <button type="button" class="tab-btn" data-settings-tab="offline" role="tab" aria-selected="false">Ngoại tuyến &amp; Cập nhật</button>
+    </div>
+
+    <div class="modal-body">
+      <section class="settings-pane" data-pane="appearance">
+        <div class="setting-row">
+          <div>
+            <strong>Chế độ kính Liquid Glass</strong>
+            <p class="muted-text">Chọn độ trong suốt và làm mờ bề mặt Obsidian</p>
+          </div>
+          <div class="segmented" id="glass-preset-group">
+            <button type="button" data-glass-val="clear">Clear</button>
+            <button type="button" data-glass-val="frost" class="is-active">Frost</button>
+            <button type="button" data-glass-val="dark">Dark</button>
+            <button type="button" data-glass-val="solid">Solid</button>
+          </div>
         </div>
-        <div id="nearby-invitation" hidden><canvas id="nearby-qr" aria-label="Mã ghép đôi với PC"></canvas>
-          <p class="dialog-note">Quét bằng VelunaMusic trên Android. Mã ghép đôi có hiệu lực 5 phút.</p>
-          <button id="nearby-copy">Sao chép mã ghép đôi</button></div>
-        <div id="nearby-confirm" hidden><p id="nearby-phone-name"></p>
-          <div class="dialog-inline-actions"><button id="nearby-accept" class="btn-accent">Chấp nhận</button><button id="nearby-deny" class="is-danger-btn">Từ chối</button></div></div>
+        <div class="setting-row">
+          <div>
+            <strong>Màu nhấn (Accent)</strong>
+            <p class="muted-text">Áp dụng cho thanh tiến độ, mục đang chọn và nút chính</p>
+          </div>
+          <div class="accent-swatches">
+            <button type="button" class="swatch" data-accent="#38bdf8" style="--sw:#38bdf8" aria-label="Xanh băng"></button>
+            <button type="button" class="swatch" data-accent="#60a5fa" style="--sw:#60a5fa" aria-label="Xanh dương"></button>
+            <button type="button" class="swatch" data-accent="#34d399" style="--sw:#34d399" aria-label="Ngọc bích"></button>
+            <button type="button" class="swatch" data-accent="#f59e0b" style="--sw:#f59e0b" aria-label="Hổ phách"></button>
+            <button type="button" class="swatch" data-accent="#f43f5e" style="--sw:#f43f5e" aria-label="Hồng san hô"></button>
+            <input id="accent-picker" type="color" value="#38bdf8" aria-label="Chọn màu tùy chỉnh">
+          </div>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>Nền mờ theo ảnh bìa (Ambient Backdrop)</strong>
+            <p class="muted-text">Tự động tạm dừng hiệu ứng khi ẩn cửa sổ để tiết kiệm pin</p>
+          </div>
+          <input id="setting-cover-bg" type="checkbox" checked>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>Giảm chuyển động (Reduced Motion)</strong>
+            <p class="muted-text">Tắt các chuyển động mượt không cần thiết</p>
+          </div>
+          <input id="setting-reduced-motion" type="checkbox">
+        </div>
       </section>
-      <section id="nearby-phone" class="prefs-section-card" hidden>
-        <button id="nearby-scan" class="btn-accent">Quét QR trên PC</button>
-        <details><summary>Nhập mã ghép đôi</summary><label>Mã từ PC <input id="nearby-code" type="password" autocomplete="off"></label>
-          <button id="nearby-pair">Ghép đôi</button></details>
-        <p id="nearby-target" class="dialog-note"></p>
-        <label>Sau khi nhận <select id="nearby-action"><option value="end">Thêm cuối hàng chờ</option><option value="next">Phát tiếp theo</option><option value="now">Phát ngay</option><option value="save">Chỉ lưu file</option></select></label>
-        <label>Chọn bài <select id="nearby-tracks" multiple size="5"></select></label>
-        <div class="dialog-inline-actions"><button id="nearby-send" class="btn-accent">Gửi bài đã chọn</button><button id="nearby-cancel">Hủy gửi</button></div>
-      </section>
-      <p id="nearby-status" class="dialog-status" role="status"></p>
-      <progress hidden id="nearby-progress" max="100" value="0"></progress>
-    </div>
-    <div class="dialog-sticky-foot">
-      <button id="nearby-forget" class="is-danger-btn">Xóa ghép đôi</button>
-    </div>
-  </dialog>
-  <dialog id="dj-dialog" class="glass-modal" closedby="any" aria-labelledby="dj-title">
-    <div class="dialog-sticky-head">
-      <div>
-        <h2 id="dj-title">DJ &amp; AutoMix</h2>
-        <p class="dialog-subtitle">Chuyển bài mượt không khoảng lặng &amp; hòa âm thông minh</p>
-      </div>
-      <button id="dj-close" type="button" class="connect-close-btn" aria-label="Đóng DJ">✕</button>
-    </div>
-    <div class="dialog-scroll-body">
-      <div class="prefs-section-card">
-        <h3>Nguồn phát Album</h3>
-        <label>Album trong thư viện <select id="dj-album"><option value="">Chọn album</option></select></label>
-        <div class="dialog-inline-actions">
-          <button id="dj-play-album" disabled>Áp dụng và phát album</button>
-          <button id="dj-folder">Chọn thư mục album</button>
+
+      <section class="settings-pane" data-pane="audio" hidden>
+        <div class="setting-row">
+          <div>
+            <strong>Chuẩn hóa âm lượng (-14 LUFS)</strong>
+            <p class="muted-text">Cân bằng độ lớn giữa các bài hát YouTube Music</p>
+          </div>
+          <input id="setting-normalize" type="checkbox" checked>
         </div>
-      </div>
-      <div class="prefs-section-card">
-        <h3>Hòa âm &amp; Crossfade</h3>
-        <label><span>Chuyển bài tự động (AutoMix)</span><input id="dj-enabled" type="checkbox"></label>
-        <label>Phong cách <select id="dj-style"><option value="gentle">Nhẹ nhàng</option><option value="party">Party</option><option value="album">Giữ nguyên album</option></select></label>
-        <label>Thời gian chuyển bài <select id="mix-seconds"><option value="0">Tự động</option><option value="1">1 giây</option><option value="2">2 giây</option><option value="3">3 giây</option><option value="5">5 giây</option><option value="8">8 giây</option><option value="10">10 giây</option><option value="12">12 giây</option><option value="15">15 giây</option><option value="20">20 giây</option><option value="30">30 giây</option></select></label>
-        <label>Lên kế hoạch bằng <select id="dj-provider"><option value="local">AutoMix trên máy</option><option value="openai">OpenAI</option><option value="openrouter">OpenRouter</option></select></label>
-        <fieldset id="dj-ai" hidden><legend>AI DJ</legend>
-          <label>Model <input id="dj-model" placeholder="ID model của nhà cung cấp" maxlength="126"></label>
-          <label>API key <input id="dj-key" type="password" autocomplete="off" placeholder="Nhập để lưu trên thiết bị"></label>
-          <label>Lượt gọi tối đa mỗi phiên <input id="dj-limit" type="number" min="1" max="100" value="10"></label>
-          <p class="dialog-note">DJ gửi đặc trưng nhịp và năng lượng cho nhà cung cấp đã chọn. Chi phí tính vào API key của bạn.</p>
-          <button id="dj-forget" type="button" class="is-danger-btn">Xóa key đã lưu</button>
-        </fieldset>
-      </div>
-      <p id="dj-status" class="dialog-status" role="status"></p>
-    </div>
-    <div class="dialog-sticky-foot">
-      <button id="dj-save" class="btn-accent">Áp dụng</button>
-    </div>
-  </dialog>
-  <dialog id="account-dialog" class="glass-modal" closedby="any" aria-labelledby="account-title">
-    <div class="dialog-sticky-head">
-      <div>
-        <h2 id="account-title">Tài khoản VelunaMusic</h2>
-        <p class="dialog-subtitle">Đồng bộ thiết bị, giao diện, Handoff &amp; Spotify</p>
-      </div>
-      <button id="close-account" type="button" class="connect-close-btn" aria-label="Đóng Tài khoản">✕</button>
-    </div>
-    <div class="dialog-scroll-body">
-      <div id="cloud-actions">
-        <section id="credentials" class="prefs-section-card">
-          <form id="login-form">
-            <label>Email <input id="email" type="email" autocomplete="email" required></label>
-            <label>Mật khẩu <input id="password" type="password" autocomplete="current-password" required></label>
-            <div class="dialog-inline-actions">
-              <button type="submit" class="btn-accent">Đăng nhập</button>
-              <button type="submit" id="signup">Tạo tài khoản</button>
+        <div class="setting-row">
+          <div>
+            <strong>Peak Limiter (-1 dBFS)</strong>
+            <p class="muted-text">Bảo vệ loa/tai nghe khỏi méo tiếng khi bật EQ hoặc chuẩn hóa</p>
+          </div>
+          <input id="setting-limiter" type="checkbox" checked>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>Tự động phát nhạc tương tự (AutoMix Radio)</strong>
+            <p class="muted-text">Tự nạp thêm bài hát từ YouTube Music Radio khi hết hàng chờ</p>
+          </div>
+          <input id="setting-autoplay" type="checkbox" checked>
+        </div>
+      </section>
+
+      <section class="settings-pane" data-pane="ytm" hidden>
+        <div class="setting-card">
+          <div class="setting-row">
+            <div>
+              <strong id="ytm-auth-title">Chế độ Khách (Không cần đăng nhập)</strong>
+              <p id="ytm-auth-desc" class="muted-text">VelunaMusic tự động phát nhạc chất lượng cao không cần tài khoản. Bạn có thể dán Cookie trình duyệt từ music.youtube.com để cá nhân hóa trang chủ &amp; đồng bộ lượt thích.</p>
             </div>
-          </form>
-        </section>
-        <section id="signed-in" hidden>
-          <div class="prefs-section-card">
-            <p id="account-email" class="account-email-badge"></p>
-            <h3>Thiết bị</h3>
-            <ul id="account-devices" class="account-device-list"></ul>
-            <button id="refresh-devices">Làm mới thiết bị</button>
-            <section id="transfer" class="transfer-card" hidden>
-              <h3>Nhận phiên nghe</h3><p id="transfer-title"></p>
-              <label>File trên máy này <select id="transfer-track"></select></label>
-              <div class="dialog-inline-actions"><button id="accept-transfer" class="btn-accent">Nhận trên máy này</button><button id="decline-transfer">Từ chối</button></div>
-            </section>
+            <span id="ytm-auth-badge" class="badge-pill">Ẩn danh</span>
           </div>
-          <div class="prefs-section-card">
-            <h3>Điều khiển từ xa</h3>
-            <label><span>Cho phép điều khiển và tự nhận phiên nghe trên máy này</span><input id="remote-listen" type="checkbox"></label>
-            <label>Máy phát <select id="remote-device"></select></label>
-            <div id="remote-controls">
-              <div class="dialog-inline-actions">
-                <button data-command="play">Phát</button><button data-command="pause">Dừng phát</button>
-                <button data-command="previous">Trước</button><button data-command="next">Sau</button>
-              </div>
-              <label>Vị trí <input id="remote-seek" type="range" min="0" max="0" step="1"></label>
-              <label>Âm lượng máy phát <input id="remote-volume" type="range" min="0" max="100"></label>
-              <label>Hàng chờ máy phát <select id="remote-queue"></select></label>
-              <div class="dialog-inline-actions"><button data-command="select">Phát bài đã chọn</button><button data-command="up">Đưa lên</button><button data-command="down">Đưa xuống</button></div>
-            </div>
-            <div id="remote-conflict" hidden><p class="dialog-note">Hàng chờ đã thay đổi. Chọn lại bài và vị trí trên hàng chờ mới, hoặc bỏ thao tác cũ.</p><div class="dialog-inline-actions"><button id="remote-reselect">Chọn lại</button><button id="remote-discard">Bỏ thao tác</button></div></div>
-            <p id="remote-status" class="dialog-status" role="status"></p>
+          <label class="field-block">
+            <span>Cookie header hoặc Netscape cookies (chứa <code>SAPISID</code>)</span>
+            <textarea id="ytm-cookie-input" rows="3" placeholder="Dán chuỗi Cookie từ music.youtube.com (lưu an toàn trong Windows Credential Manager)…"></textarea>
+          </label>
+          <div class="btn-row">
+            <button id="btn-ytm-save-cookie" type="button" class="primary-btn">Lưu &amp; Kết nối</button>
+            <button id="btn-ytm-clear-cookie" type="button" class="ghost-btn">Đăng xuất</button>
           </div>
-          <div class="prefs-section-card">
-            <h3>Đồng bộ giao diện &amp; Spotify</h3>
-            <div class="dialog-inline-actions"><button id="push-theme">Lưu giao diện từ máy này</button><button id="pull-theme">Nhận giao diện từ tài khoản</button></div>
-            <p id="spotify-profile" class="dialog-note">Chưa liên kết</p>
-            <div class="dialog-inline-actions">
-              <button id="spotify-link">Liên kết Spotify</button>
-              <button id="spotify-open" hidden>Mở Spotify</button>
-              <button id="spotify-unlink" class="is-danger-btn" hidden>Gỡ liên kết</button>
-            </div>
-            <p id="spotify-status" class="dialog-status" role="status"></p>
-            <details><summary>Trình duyệt chưa quay lại app</summary>
-              <label>Liên kết quay lại <input id="spotify-return-url" autocomplete="off" spellcheck="false"></label>
-              <button id="spotify-paste">Hoàn tất liên kết</button>
-            </details>
-            <details><summary>Quyền truy cập Spotify</summary>
-              <p class="dialog-note">VelunaMusic dùng mã truy cập ngắn hạn để xác minh hồ sơ qua máy chủ của ứng dụng. Tài khoản lưu ID Spotify và tên hiển thị.</p>
-              <button id="spotify-permissions">Quản lý quyền trên Spotify</button>
-            </details>
+        </div>
+      </section>
+
+      <section class="settings-pane" data-pane="integrations" hidden>
+        <div class="setting-row">
+          <div>
+            <strong>HaloIsland IPC Bridge</strong>
+            <p class="muted-text">Đồng bộ bài đang phát, ảnh bìa, hàng chờ &amp; lời karaoke qua Named Pipe <code>\\.\pipe\veluna_halo_v1</code></p>
           </div>
-          <div class="dialog-inline-actions">
-            <button id="logout" class="is-danger-btn">Đăng xuất</button>
+          <span class="badge-pill is-ok">Đang hoạt động</span>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>Windows SMTC (Media Keys &amp; Lock Screen)</strong>
+            <p class="muted-text">Điều khiển phát/tạm dừng, chuyển bài từ bàn phím và màn hình khóa</p>
           </div>
-        </section>
-      </div>
-      <p role="status" id="account-status" class="dialog-status"></p>
+          <span class="badge-pill is-ok">Đang hoạt động</span>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>Discord Rich Presence</strong>
+            <p class="muted-text">Hiển thị bài hát đang nghe trên hồ sơ Discord</p>
+          </div>
+          <input id="setting-discord-rpc" type="checkbox">
+        </div>
+      </section>
+
+      <section class="settings-pane" data-pane="offline" hidden>
+        <div class="setting-row">
+          <div>
+            <strong>Nhạc đã tải ngoại tuyến</strong>
+            <p id="offline-stats-text" class="muted-text">Đang kiểm tra bộ nhớ đệm…</p>
+          </div>
+          <button id="btn-go-offline" type="button" class="ghost-btn">Xem danh sách</button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>Phiên bản hiện tại: v1.1.0</strong>
+            <p id="update-check-status" class="muted-text">Kiểm tra bản phát hành mới từ GitHub Releases</p>
+          </div>
+          <button id="btn-check-update" type="button" class="primary-btn">Kiểm tra cập nhật</button>
+        </div>
+      </section>
     </div>
   </dialog>
-  <dialog id="prefs" class="glass-modal prefs-sheet" closedby="any" aria-labelledby="prefs-title">
-    <div class="dialog-sticky-head">
-      <div>
-        <h2 id="prefs-title">Cài đặt</h2>
-        <p class="dialog-subtitle">Obsidian Liquid Glass, Âm thanh, Hiệu năng &amp; Hệ thống</p>
-      </div>
-      <button id="prefs-close-x" type="button" class="connect-close-btn" aria-label="Đóng Cài đặt">✕</button>
-    </div>
-    <div id="prefs-tabs" class="prefs-tabs" role="tablist" aria-label="Danh mục cài đặt">
-      <button type="button" class="prefs-tab" role="tab" data-prefs-tab="glass" aria-selected="true">Giao diện &amp; Kính</button>
-      <button type="button" class="prefs-tab" role="tab" data-prefs-tab="audio" aria-selected="false">Âm thanh</button>
-      <button type="button" class="prefs-tab" role="tab" data-prefs-tab="perf" aria-selected="false">Hiệu năng &amp; Hệ thống</button>
-      <button type="button" class="prefs-tab" role="tab" data-prefs-tab="offline" aria-selected="false">Ngoại tuyến &amp; Giới thiệu</button>
-    </div>
-    <div class="dialog-scroll-body">
-      <section class="prefs-section-card" data-prefs-cat="glass">
-        <h3>Màu sắc &amp; Vật liệu Liquid Glass</h3>
-        <label>Màu nhấn chủ đạo <input id="color" type="color" value="#38bdf8"></label>
-        <div id="glass-preset-bar" class="preset-bar" role="group" aria-label="Mẫu Liquid Glass"><button type="button" data-glass-preset="clear">Kính trong</button><button type="button" data-glass-preset="frost">Kính mờ</button><button type="button" data-glass-preset="dark">Kính tối</button><button type="button" data-glass-preset="solid">Màu đặc</button></div>
-        <label>Kiểu kính <select id="glass-preset"><option value="">Tùy chỉnh</option><option value="clear">Kính trong</option><option value="frost">Kính mờ</option><option value="dark">Kính tối</option><option value="solid">Màu đặc</option></select></label>
-        <label>Áp dụng cho <select id="glass-scope">
-          <option value="app">Toàn ứng dụng</option><option value="header">Thanh điều hướng</option>
-          <option value="library">Thư viện</option><option value="rail">Thanh thư viện</option><option value="player">Trình phát</option>
-          <option value="dialog">Cửa sổ bật lên</option><option value="button">Nút</option>
-          <option value="input">Ô nhập và thanh trượt</option><option value="track">Hàng bài hát</option>
-          <option value="lyrics">Lời bài hát</option><option value="drop">Ô nhận bài</option><option value="playlist">Playlist</option>
-          <option value="notice">Thông báo cập nhật</option><option value="transport">Điều khiển phát</option>
-        </select></label>
-        <div class="prefs-two-col">
-          <label>Màu kính <input type="color" id="glass-tint"></label>
-          <label>Màu chữ <input type="color" id="glass-text"></label>
-          <label>Độ đậm <input type="range" id="glass-opacity" min="0" max="100"></label>
-          <label>Độ mờ nền <input type="range" id="glass-blur" min="0" max="30"></label>
-          <label>Độ sáng viền <input type="range" id="glass-border" min="0" max="100"></label>
-          <label>Mặt kính <input type="range" id="glass-highlight" min="0" max="100"></label>
-          <label>Bóng đổ <input type="range" id="glass-shadow" min="0" max="100"></label>
-          <label>Bo góc <input type="range" id="glass-radius" min="0" max="42"></label>
-        </div>
-        <label>Cỡ chữ giao diện <input type="range" id="theme-scale" min="90" max="150" step="5"></label>
-        <label><span>Đổi màu nền động theo bìa đĩa</span><input type="checkbox" id="dynamic-cover-bg" checked></label>
-        <label>Ảnh nền tùy chọn <input id="background" type="file" accept="image/*"></label>
-        <label>Vị trí ảnh nền <select id="back-position"><option value="center">Giữa</option><option value="top">Trên</option><option value="bottom">Dưới</option></select></label>
-        <label>Lớp phủ ảnh nền <input type="range" id="back-shade" min="0" max="95"></label>
-        <div class="dialog-inline-actions">
-          <button id="theme-inherit" type="button">Dùng lại thiết lập chung</button>
-          <button id="theme-undo" type="button">Hoàn tác</button>
-          <button id="theme-redo" type="button">Làm lại</button>
-        </div>
-        <details><summary>Xuất hoặc nhập cấu hình giao diện</summary>
-          <label>Dữ liệu JSON <textarea id="theme-data" rows="3"></textarea></label>
-          <div class="dialog-inline-actions"><button id="theme-export" type="button">Xuất để sao chép</button><button id="theme-import" type="button">Áp dụng dữ liệu đã dán</button></div>
-          <p id="theme-data-status" class="dialog-status" role="status"></p>
-        </details>
-      </section>
-      <section class="prefs-section-card is-tab-hidden" data-prefs-cat="audio">
-        <h3>Âm thanh &amp; Đầu ra</h3>
-        <div class="dialog-inline-actions">
-          <button id="prefs-open-eq" type="button" class="btn-accent" data-action="open-eq">Mở Equalizer 10 dải tần</button>
-          <button id="sound-output" type="button" hidden>Chọn thiết bị phát Windows</button>
-        </div>
-        <details open><summary>Cấu hình nhanh theo thiết bị</summary>
-          <label>Hồ sơ âm thanh <select id="sound-profile"><option value="speaker">Loa</option><option value="headphones">Tai nghe</option><option value="bluetooth">Bluetooth</option></select></label>
-          <label><span>Bật EQ nhanh cho hồ sơ này</span><input type="checkbox" id="sound-enabled"></label>
-          <label>Trầm <input id="sound-bass" type="range" min="-6" max="6" step="1"> <output id="sound-bass-value"></output></label>
-          <label>Trung <input id="sound-mid" type="range" min="-6" max="6" step="1"> <output id="sound-mid-value"></output></label>
-          <label>Cao <input id="sound-high" type="range" min="-6" step="1" max="6"> <output id="sound-high-value"></output></label>
-          <p id="sound-status" class="dialog-status" role="status"></p>
-        </details>
-      </section>
-      <section class="prefs-section-card is-tab-hidden" data-prefs-cat="perf">
-        <h3>Hiệu năng, Chuyển động &amp; Hệ thống</h3>
-        <div class="prefs-motion-row"><button id="motion-toggle" type="button" aria-pressed="false">Giảm chuyển động</button></div>
-        <label><span>Hiệu ứng chuyển động mượt</span><input type="checkbox" id="theme-motion"></label>
-        <label>Mức chuyển động <select id="motion-level"><option value="full">Đầy đủ</option><option value="balanced">Cân bằng</option><option value="economy">Tiết kiệm</option><option value="reduced">Giảm chuyển động</option></select></label>
-        <label><span>Tự hạ blur &amp; visualizer khi dùng pin</span><input type="checkbox" id="battery-saver" checked></label>
-        <label id="discord-rpc-row" hidden><span>Hiển thị trạng thái trên Discord (Rich Presence)</span><input type="checkbox" id="discord-rpc-enabled"></label>
-      </section>
-      <section class="prefs-section-card is-tab-hidden" data-prefs-cat="offline">
-        <h3>Bộ nhớ Ngoại tuyến &amp; Bản quyền</h3>
-        <details id="prefs-offline-section" open><summary>Quản lý bộ nhớ Offline</summary>
-          <p id="prefs-offline-summary" class="dialog-note" role="status">Chưa có bài hát ngoại tuyến.</p>
-          <button id="prefs-offline-clear" type="button" class="is-danger-btn">Xóa toàn bộ nhạc đã tải về</button>
-        </details>
-        <details><summary>Giấy phép và tác giả</summary><p class="dialog-note">VelunaMusic dùng GPL-3.0. Biểu tượng SVG trong thư mục simpmusic được vẽ mới cho VelunaMusic; bộ đọc lời và bố cục tham khảo SimpMusic 2.6.0 của maxrave-dev và các tác giả đóng góp. Phông Poppins dùng SIL Open Font License 1.1.</p>
-          <details><summary>GPL-3.0</summary><pre id="license-gpl"></pre></details>
-          <details><summary>Material Icons · Apache 2.0</summary><pre id="license-icons"></pre></details>
-          <details><summary>Poppins · OFL 1.1</summary><pre id="license-font"></pre></details>
-        </details>
-      </section>
-      <p id="update-status" class="dialog-status" role="status"></p>
-    </div>
-    <div class="dialog-sticky-foot">
-      <button id="reset" type="button">Xóa ảnh nền</button>
-      <button id="check" type="button">Kiểm tra cập nhật</button>
-      <button id="done" type="button" class="btn-accent">Xong</button>
-    </div>
-  </dialog>
-  <dialog id="upgrade" aria-labelledby="upgrade-title">
-    <h2 id="upgrade-title">Có bản cập nhật mới</h2><p id="version"></p>
-    <button id="install">Tải và cài đặt</button><button id="later">Để sau</button>
-  </dialog>
-  <audio id="audio" preload="metadata" crossorigin="anonymous"></audio>
+
+  <div id="toast-host" class="toast-host" aria-live="polite"></div>
 </body>
 </html>

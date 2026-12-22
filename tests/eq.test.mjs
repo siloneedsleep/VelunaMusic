@@ -295,20 +295,19 @@ test("Android native bridge forwards 10-band EQ and loudness normalization witho
 });
 
 test("Equalizer modal markup, vertical slider CSS compliance, and Android native hooks are intact", async () => {
-  assert.match(html, /<script src="eq\.js" defer><\/script>\s*<script src="sound\.js" defer><\/script>/);
-  assert.match(html, /id="eq-open"/);
-  assert.match(html, /id="prefs-open-eq"/);
-  assert.match(html, /<dialog id="eq-dialog" class="eq-sheet" closedby="any"/);
-  for (const preset of ["flat", "bass", "vocal", "electronic", "acoustic", "latenight"]) {
-    assert.match(html, new RegExp(`data-eq-preset="${preset}"`));
-  }
-  for (let i = 0; i < 10; i++) {
-    assert.match(html, new RegExp(`id="eq-band-${i}"[^>]*type="range"[^>]*data-band="${i}"`));
-  }
+  const newCss = await readFile(new URL("../ui/styles.css", import.meta.url), "utf8");
+  assert.match(html, /<script src="modals\.js" defer><\/script>/);
+  assert.match(html, /id="btn-open-eq"/);
+  assert.match(html, /id="btn-dock-eq"/);
+  assert.match(html, /id="eq-modal"/);
+  assert.match(html, /id="eq-enabled"/);
+  assert.match(html, /id="eq-normalize"/);
+  assert.match(html, /id="eq-preset"/);
+  assert.match(html, /id="eq-rack"/);
+  assert.match(html, /id="eq-reset"/);
 
-  assert.match(css, /\.eq-slider\{[\s\S]*writing-mode:vertical-lr;[\s\S]*direction:rtl;/);
-  assert.match(css, /@supports not \(opacity:progress\(1,0,100\)\)/);
-  assert.doesNotMatch(css, /::-webkit-slider-[a-z-]+,\s*[^\{]*::-moz-range-/);
+  assert.match(newCss, /\.eq-band-slider\s*\{[\s\S]*writing-mode:\s*vertical-lr;[\s\S]*direction:\s*rtl;/);
+  assert.match(newCss, /\.eq-band\s*\{/);
 
   const trackEqJava = await readFile(new URL("../android/app/src/main/java/xyz/siloneedsleep/veluna/TrackEqualizer.java", import.meta.url), "utf8");
   const playbackJava = await readFile(new URL("../android/app/src/main/java/xyz/siloneedsleep/veluna/PlaybackService.java", import.meta.url), "utf8");

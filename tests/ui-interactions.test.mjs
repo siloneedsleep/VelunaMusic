@@ -379,23 +379,22 @@ test("Top Bar, modals, right sidebar toggle, mobile tabs, and mini player all re
   assert.equal(body.dataset.nowOpen, undefined);
 });
 
-test("Top Bar Tauri drag-region, overlay pointer-events, and single device button guards are intact", () => {
+test("Top Bar Tauri drag-region and desktop modal guards are intact", () => {
   const html = readUi("index.html");
-  const themeCss = readUi("theme.css");
-  const playerCss = readUi("player.css");
+  const css = readUi("styles.css");
 
   assert.match(html, /<header class="app-topbar" data-tauri-drag-region>/);
-  assert.match(html, /id="settings"[^>]*data-tauri-drag-region="false"[^>]*data-action="open-settings"/);
-  assert.match(html, /id="account"[^>]*data-tauri-drag-region="false"[^>]*data-action="open-account"/);
-  assert.match(html, /id="connect-open"[^>]*data-tauri-drag-region="false"[^>]*data-action="open-connect"/);
-  assert.match(html, /id="prefs-offline-section"/);
+  assert.match(html, /<div class="topbar-left" data-tauri-drag-region="false">/);
+  assert.match(html, /<div class="topbar-center" data-tauri-drag-region="false">/);
+  assert.match(html, /<div class="topbar-right" data-tauri-drag-region="false">/);
+  assert.match(html, /id="eq-modal"/);
+  assert.match(html, /id="settings-modal"/);
+  assert.match(html, /id="btn-open-eq"/);
+  assert.match(html, /id="btn-open-settings"/);
+  assert.match(html, /id="btn-queue"/);
+  assert.match(html, /id="btn-theater"/);
 
-  const toolsMenuMatch = html.match(/<div id="header-tools-menu"[\s\S]*?<\/div>/);
-  assert.ok(toolsMenuMatch, "header-tools-menu exists");
-  assert.equal(toolsMenuMatch[0].includes('id="nearby"'), false);
-
-  assert.match(themeCss, /-webkit-app-region:no-drag/);
-  assert.match(themeCss, /pointer-events:auto/);
-  assert.match(themeCss, /\.header-tools-menu\{[^}]*visibility:hidden;pointer-events:none/);
-  assert.match(playerCss, /dialog:not\(\[open\]\),dialog\[data-closing=true\]\{pointer-events:none;visibility:hidden\}/);
+  assert.match(css, /-webkit-app-region:\s*no-drag/);
+  assert.match(css, /\.app-topbar\s*\{/);
+  assert.match(css, /\.glass-modal\s*\{/);
 });
