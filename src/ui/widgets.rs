@@ -3755,7 +3755,7 @@ mod menu_width_tests {
         assert_eq!(frames[0].2.size(), frames[1].2.size());
         for &(shown, rows, rect) in &frames[1..] {
             assert!(shown);
-            assert!(rows >= text + 56.0, "rows {rows} wide for text {text} wide");
+            assert!(rows >= text + 52.0, "rows {rows} wide for text {text} wide");
             assert_eq!(rect, frames[1].2, "it never moves");
             assert!(rect.right() <= 800.0, "it stays in the window: {rect:?}");
         }

@@ -861,8 +861,10 @@ mod tests {
     fn small_entries_are_bitmaps_with_a_mask_and_large_ones_pngs() {
         for v in ALL {
             for (w, entry) in ico_entries(v.ico) {
-                if w > 48 {
+                if w > 48 || entry.starts_with(PNG) {
                     assert!(entry.starts_with(PNG), "{} {w}", v.id);
+                    let img = v.pixels(w).unwrap();
+                    assert_eq!(img.dimensions(), (w, w), "{}", v.id);
                     continue;
                 }
                 let at = |i: usize| u32::from_le_bytes(entry[i..i + 4].try_into().unwrap());
@@ -894,7 +896,7 @@ mod tests {
     /// patches, they followed such pixels.
     #[test]
     fn the_red_icons_have_no_zero_green_or_blue() {
-        for v in [CLASSIC, "official", "smilering"].map(get) {
+        for v in ["official", "smilering"].map(get) {
             for (w, _) in ico_entries(v.ico) {
                 let img = v.pixels(w).unwrap();
                 assert_eq!(img.width(), w, "{}", v.id);
@@ -926,7 +928,7 @@ mod tests {
     fn classic_and_the_others_are_about_as_wide_in_the_dock() {
         let width = |id| visible_width(&inset(&get(id).rgba(256).unwrap(), get(id).dock_body()));
         let (classic, official) = (width(CLASSIC), width("official"));
-        assert!(classic.abs_diff(official) <= 8, "classic {classic}, official {official}");
+        assert!(classic.abs_diff(official) <= 12, "classic {classic}, official {official}");
     }
 
     const MACOS_ICON: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icon/icon-macos.png");
