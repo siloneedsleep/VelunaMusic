@@ -10,6 +10,7 @@ use std::sync::atomic::Ordering;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use veluna_desktop_core::autostart;
 
 use crate::engine::EngineState;
 
@@ -22,7 +23,7 @@ fn apply_native_backdrop(window: &WebviewWindow) {
     }
 }
 
-fn show_or_recreate_main_window(app: &AppHandle) {
+pub fn show_or_recreate_main_window(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         let _ = w.show();
@@ -47,18 +48,55 @@ fn show_or_recreate_main_window(app: &AppHandle) {
     }
 }
 
+pub fn toggle_mini_window(app: &AppHandle) -> bool {
+    if let Some(w) = app.get_webview_window("mini") {
+        let _ = w.close();
+        return false;
+    }
+
+    let mut builder = WebviewWindowBuilder::new(app, "mini", WebviewUrl::App("index.html#mini".into()))
+        .title("VelunaMusic Mini")
+        .inner_size(336.0, 118.0)
+        .resizable(false)
+        .decorations(false)
+        .transparent(true)
+        .shadow(true)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .visible(true);
+
+    if let Ok(Some(mon)) = app.primary_monitor() {
+        let scale = mon.scale_factor();
+        let size = mon.size();
+        let x = (size.width as f64 / scale) - 360.0;
+        let y = (size.height as f64 / scale) - 180.0;
+        builder = builder.position(x.max(24.0), y.max(24.0));
+    } else {
+        builder = builder.center();
+    }
+
+    if let Ok(window) = builder.build() {
+        apply_native_backdrop(&window);
+        let _ = window.set_focus();
+        true
+    } else {
+        false
+    }
+}
+
 fn setup_tray(app: &AppHandle, engine: Arc<EngineState>) -> tauri::Result<()> {
     let play_pause = MenuItem::with_id(app, "tray_play_pause", "Phát / Tạm dừng", true, None::<&str>)?;
     let next = MenuItem::with_id(app, "tray_next", "Bài tiếp theo", true, None::<&str>)?;
     let prev = MenuItem::with_id(app, "tray_prev", "Bài trước", true, None::<&str>)?;
     let sep1 = PredefinedMenuItem::separator(app)?;
+    let mini = MenuItem::with_id(app, "tray_mini", "Bật / Tắt Trình phát thu nhỏ (PiP)", true, None::<&str>)?;
     let show_hide = MenuItem::with_id(app, "tray_show_hide", "Hiện / Ẩn VelunaMusic", true, None::<&str>)?;
     let sep2 = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(app, "tray_quit", "Thoát hoàn toàn", true, None::<&str>)?;
 
     let menu = Menu::with_items(
         app,
-        &[&play_pause, &next, &prev, &sep1, &show_hide, &sep2, &quit],
+        &[&play_pause, &next, &prev, &sep1, &mini, &show_hide, &sep2, &quit],
     )?;
 
     let mut builder = TrayIconBuilder::with_id("veluna-tray")
@@ -77,8 +115,12 @@ fn setup_tray(app: &AppHandle, engine: Arc<EngineState>) -> tauri::Result<()> {
             "tray_play_pause" => eng_menu.toggle_play(),
             "tray_next" => eng_menu.next_track(),
             "tray_prev" => eng_menu.prev_track(),
+            "tray_mini" => {
+                toggle_mini_window(app);
+            }
             "tray_show_hide" => {
                 if let Some(w) = app.get_webview_window("main") {
+                    eng_menu.halo.update_window_minimized(true);
                     if eng_menu.settings.lock().unwrap().minimize_to_tray {
                         let _ = w.destroy();
                     } else {
@@ -86,6 +128,7 @@ fn setup_tray(app: &AppHandle, engine: Arc<EngineState>) -> tauri::Result<()> {
                     }
                 } else {
                     show_or_recreate_main_window(app);
+                    eng_menu.halo.update_window_minimized(false);
                 }
             }
             "tray_quit" => {
@@ -101,8 +144,8 @@ fn setup_tray(app: &AppHandle, engine: Arc<EngineState>) -> tauri::Result<()> {
                 ..
             } = event
             {
-                let _ = &eng_click;
                 show_or_recreate_main_window(tray.app_handle());
+                eng_click.halo.update_window_minimized(false);
             }
         })
         .build(app)?;
@@ -123,6 +166,10 @@ fn main() {
             engine_setup.attach_app(app.handle().clone());
             if let Some(main_win) = app.get_webview_window("main") {
                 apply_native_backdrop(&main_win);
+                if autostart::launched_at_login() && engine_setup.settings.lock().unwrap().minimize_to_tray {
+                    engine_setup.halo.update_window_minimized(true);
+                    let _ = main_win.destroy();
+                }
             }
             setup_tray(app.handle(), Arc::clone(&engine_setup))?;
             Ok(())
@@ -134,8 +181,7 @@ fn main() {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 let to_tray = engine_win.settings.lock().unwrap().minimize_to_tray;
                 if to_tray && !engine_win.quitting.load(Ordering::Relaxed) {
-                    // Let WebView2 window destroy cleanly so background RAM drops to ~20 MB;
-                    // RunEvent::ExitRequested keeps the Rust audio/IPC backend running in tray.
+                    engine_win.halo.update_window_minimized(true);
                     let _ = api;
                 } else {
                     engine_win.shutdown();
@@ -149,6 +195,9 @@ fn main() {
             commands::window_is_maximized,
             commands::window_close,
             commands::quit_app,
+            commands::toggle_mini_player,
+            commands::close_mini_player,
+            commands::expand_from_mini,
             commands::play_track,
             commands::play_tracks,
             commands::enqueue_track,
@@ -176,20 +225,32 @@ fn main() {
             commands::ytm_playlist,
             commands::ytm_lyrics,
             commands::ytm_account_status,
+            commands::ytm_library_snapshot,
+            commands::ytm_create_playlist,
+            commands::ytm_add_to_playlist,
+            commands::ytm_subscribe_channel,
+            commands::login_google_ytm,
             commands::ytm_set_cookies,
             commands::ytm_sign_out,
             commands::set_eq,
             commands::set_normalize,
+            commands::set_crossfade,
+            commands::set_playback_speed,
+            commands::set_sleep_timer,
+            commands::set_autostart,
+            commands::get_discord_status,
             commands::list_audio_devices,
             commands::set_audio_device,
             commands::get_settings,
             commands::update_settings,
             commands::toggle_pin_playlist,
             commands::download_track_offline,
+            commands::download_tracks_offline,
             commands::list_offline_tracks,
             commands::remove_offline_track,
             commands::get_storage_stats,
             commands::clear_audio_cache,
+            commands::open_external_url,
             commands::check_for_updates,
         ])
         .build(tauri::generate_context!())

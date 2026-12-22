@@ -1,4 +1,5 @@
 import React from "react";
+import { motion } from "motion/react";
 import {
   Clock,
   Compass,
@@ -12,6 +13,7 @@ import {
   PinOff,
   Users,
 } from "lucide-react";
+import { SPRINGS } from "../motion";
 import type { PinnedPlaylist, Route } from "../types";
 
 interface Props {
@@ -108,19 +110,28 @@ export const Sidebar: React.FC<Props> = ({
     active: boolean;
     badge?: number;
   }) => (
-    <button
+    <motion.button
       key={item.label}
       type="button"
+      whileTap={{ scale: 0.96 }}
       onClick={() => onNavigate(item.route)}
       title={collapsed ? item.label : undefined}
-      className={`group relative flex w-full items-center gap-3 rounded-xl px-3 py-2 text-[13.5px] font-medium transition duration-200 ${
-        item.active
-          ? "bg-white/[0.08] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]"
-          : "text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100"
+      className={`group relative flex w-full items-center gap-3 rounded-xl px-3 py-2 text-[13.5px] font-medium transition-colors duration-200 ${
+        item.active ? "text-white" : "text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100"
       } ${collapsed ? "justify-center px-0" : ""}`}
     >
       {item.active && (
-        <span
+        <motion.span
+          layoutId="sidebar-active-bg"
+          transition={SPRINGS.snappy}
+          className="absolute inset-0 -z-10 rounded-xl bg-white/[0.085] shadow-[inset_0_1px_0_rgba(255,255,255,0.11)]"
+          aria-hidden="true"
+        />
+      )}
+      {item.active && (
+        <motion.span
+          layoutId="sidebar-active-pill"
+          transition={SPRINGS.snappy}
           className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-[var(--accent)] shadow-[0_0_12px_var(--accent)]"
           aria-hidden="true"
         />
@@ -134,7 +145,7 @@ export const Sidebar: React.FC<Props> = ({
           {item.badge}
         </span>
       )}
-    </button>
+    </motion.button>
   );
 
   return (
@@ -143,7 +154,7 @@ export const Sidebar: React.FC<Props> = ({
         collapsed ? "w-[68px]" : "w-[232px]"
       }`}
     >
-      <div className="flex items-center justify-between px-3 pt-3 pb-1">
+      <div className="flex items-center justify-between px-3 pb-1 pt-3">
         {!collapsed && (
           <span className="px-2 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
             {isEn ? "Discover" : "Khám phá"}
@@ -193,7 +204,9 @@ export const Sidebar: React.FC<Props> = ({
                   <div
                     key={p.id}
                     className={`group flex items-center gap-2 rounded-xl px-2 py-1.5 transition ${
-                      active ? "bg-white/[0.08] text-white" : "text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100"
+                      active
+                        ? "bg-white/[0.08] text-white"
+                        : "text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100"
                     }`}
                   >
                     <button

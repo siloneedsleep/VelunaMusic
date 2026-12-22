@@ -1,20 +1,24 @@
 import React, { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   ChevronLeft,
   ChevronRight,
+  Copy,
   Minus,
+  Moon,
+  PictureInPicture2,
   RefreshCw,
   Search,
   Settings,
   SlidersHorizontal,
   Speaker,
   Square,
-  Copy,
   User,
   X,
 } from "lucide-react";
 import { api } from "../api";
-import type { AudioDeviceItem, YtmAccountStatus } from "../types";
+import { SPRINGS } from "../motion";
+import type { AudioDeviceItem, DiscordStatus, YtmAccountStatus } from "../types";
 
 interface Props {
   canBack: boolean;
@@ -23,9 +27,15 @@ interface Props {
   onForward: () => void;
   onRefresh: () => void;
   onSearch: (query: string) => void;
+  onOpenSpotlight: () => void;
   searchInputRef: React.RefObject<HTMLInputElement | null>;
   onOpenEq: () => void;
   onOpenSettings: (tab?: string) => void;
+  onToggleMini: () => void;
+  sleepTimerMode: string | null;
+  sleepTimerEndsAtMs: number | null;
+  onSetSleepTimer: (mode: string) => void;
+  discordStatus: DiscordStatus;
   eqActive: boolean;
   account: YtmAccountStatus | null;
   avatarSrc: string;
@@ -41,9 +51,15 @@ export const Titlebar: React.FC<Props> = ({
   onForward,
   onRefresh,
   onSearch,
+  onOpenSpotlight,
   searchInputRef,
   onOpenEq,
   onOpenSettings,
+  onToggleMini,
+  sleepTimerMode,
+  sleepTimerEndsAtMs,
+  onSetSleepTimer,
+  discordStatus,
   eqActive,
   account,
   avatarSrc,
@@ -51,19 +67,44 @@ export const Titlebar: React.FC<Props> = ({
   onSelectDevice,
   lang,
 }) => {
+  const isEn = lang === "en";
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [openSuggest, setOpenSuggest] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
   const [maximized, setMaximized] = useState(false);
   const [devicesOpen, setDevicesOpen] = useState(false);
+  const [sleepOpen, setSleepOpen] = useState(false);
   const [devices, setDevices] = useState<AudioDeviceItem[]>([]);
+  const [remainingText, setRemainingText] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const devRef = useRef<HTMLDivElement>(null);
+  const sleepRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     api.windowIsMaximized().then(setMaximized).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!sleepTimerMode) {
+      setRemainingText(null);
+      return;
+    }
+    if (sleepTimerMode === "end_of_track") {
+      setRemainingText(isEn ? "End" : "Hết bài");
+      return;
+    }
+    const tick = () => {
+      if (!sleepTimerEndsAtMs) return;
+      const diff = Math.max(0, Math.floor((sleepTimerEndsAtMs - Date.now()) / 1000));
+      const m = Math.floor(diff / 60);
+      const s = diff % 60;
+      setRemainingText(`${m}:${String(s).padStart(2, "0")}`);
+    };
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [sleepTimerMode, sleepTimerEndsAtMs, isEn]);
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -80,18 +121,15 @@ export const Titlebar: React.FC<Props> = ({
           setActiveIdx(-1);
         })
         .catch(() => {});
-    }, 170);
+    }, 160);
     return () => window.clearTimeout(timer);
   }, [query]);
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
-        setOpenSuggest(false);
-      }
-      if (devRef.current && !devRef.current.contains(e.target as Node)) {
-        setDevicesOpen(false);
-      }
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpenSuggest(false);
+      if (devRef.current && !devRef.current.contains(e.target as Node)) setDevicesOpen(false);
+      if (sleepRef.current && !sleepRef.current.contains(e.target as Node)) setSleepOpen(false);
     };
     window.addEventListener("mousedown", onDown);
     return () => window.removeEventListener("mousedown", onDown);
@@ -145,8 +183,8 @@ export const Titlebar: React.FC<Props> = ({
             type="button"
             disabled={!canBack}
             onClick={onBack}
-            title={lang === "en" ? "Back" : "Quay lại"}
-            className="flex h-7 w-7 items-center justify-center rounded-lg border border-transparent text-zinc-300 transition hover:border-white/10 hover:bg-white/8 hover:text-white disabled:opacity-30 disabled:hover:border-transparent disabled:hover:bg-transparent"
+            title={isEn ? "Back" : "Quay lại"}
+            className="flex h-7 w-7 items-center justify-center rounded-lg border border-transparent text-zinc-300 transition hover:border-white/10 hover:bg-white/8 hover:text-white disabled:opacity-30"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -154,15 +192,15 @@ export const Titlebar: React.FC<Props> = ({
             type="button"
             disabled={!canForward}
             onClick={onForward}
-            title={lang === "en" ? "Forward" : "Tiến tới"}
-            className="flex h-7 w-7 items-center justify-center rounded-lg border border-transparent text-zinc-300 transition hover:border-white/10 hover:bg-white/8 hover:text-white disabled:opacity-30 disabled:hover:border-transparent disabled:hover:bg-transparent"
+            title={isEn ? "Forward" : "Tiến tới"}
+            className="flex h-7 w-7 items-center justify-center rounded-lg border border-transparent text-zinc-300 transition hover:border-white/10 hover:bg-white/8 hover:text-white disabled:opacity-30"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
           <button
             type="button"
             onClick={onRefresh}
-            title={lang === "en" ? "Refresh" : "Làm mới"}
+            title={isEn ? "Refresh" : "Làm mới"}
             className="flex h-7 w-7 items-center justify-center rounded-lg border border-transparent text-zinc-400 transition hover:border-white/10 hover:bg-white/8 hover:text-white"
           >
             <RefreshCw className="h-3.5 w-3.5" />
@@ -203,9 +241,7 @@ export const Titlebar: React.FC<Props> = ({
               }
             }}
             placeholder={
-              lang === "en"
-                ? "Search songs, albums, artists..."
-                : "Tìm bài hát, album, nghệ sĩ..."
+              isEn ? "Search songs, albums, artists..." : "Tìm bài hát, album, nghệ sĩ..."
             }
             className="w-full bg-transparent text-[13px] text-white placeholder-zinc-500 outline-none"
           />
@@ -222,97 +258,196 @@ export const Titlebar: React.FC<Props> = ({
               <X className="h-3.5 w-3.5" />
             </button>
           ) : (
-            <kbd className="font-mono-num hidden rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[10px] text-zinc-500 sm:inline-block">
+            <button
+              type="button"
+              onClick={onOpenSpotlight}
+              title="Spotlight (Ctrl+K)"
+              className="font-mono-num hidden rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[10px] text-zinc-400 transition hover:border-white/25 hover:text-white sm:inline-block"
+            >
               Ctrl K
-            </kbd>
+            </button>
           )}
         </div>
 
-        {openSuggest && suggestions.length > 0 && (
-          <div className="glass-modal absolute left-0 right-0 top-10 z-50 overflow-hidden rounded-2xl p-1.5">
-            {suggestions.map((s, idx) => (
-              <button
-                key={s}
-                type="button"
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  submitSearch(s);
-                }}
-                className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] transition ${
-                  idx === activeIdx
-                    ? "bg-[rgba(var(--accent-rgb),0.18)] text-white"
-                    : "text-zinc-200 hover:bg-white/[0.07]"
-                }`}
-              >
-                <Search className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
-                <span className="truncate">{s}</span>
-              </button>
-            ))}
-          </div>
-        )}
+        <AnimatePresence>
+          {openSuggest && suggestions.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: -6, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -4, scale: 0.98 }}
+              transition={SPRINGS.snappy}
+              className="glass-modal absolute left-0 right-0 top-10 z-50 overflow-hidden rounded-2xl p-1.5"
+            >
+              {suggestions.map((s, idx) => (
+                <button
+                  key={s}
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    submitSearch(s);
+                  }}
+                  className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] transition ${
+                    idx === activeIdx
+                      ? "bg-[rgba(var(--accent-rgb),0.18)] text-white"
+                      : "text-zinc-200 hover:bg-white/[0.07]"
+                  }`}
+                >
+                  <Search className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                  <span className="truncate">{s}</span>
+                </button>
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
-      {/* Right: Device / EQ / Settings / Account / Win11 Controls */}
+      {/* Right: Sleep Timer / PiP / Device / EQ / Settings / Account / Win11 Caption */}
       <div className="flex items-center gap-1">
+        {/* Sleep Timer Popover */}
+        <div ref={sleepRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setSleepOpen((v) => !v)}
+            title={isEn ? "Sleep timer" : "Hẹn giờ ngủ"}
+            className={`flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-medium transition ${
+              sleepTimerMode
+                ? "bg-[rgba(var(--accent-rgb),0.18)] text-[var(--accent)]"
+                : "text-zinc-400 hover:bg-white/8 hover:text-white"
+            }`}
+          >
+            <Moon className="h-3.5 w-3.5" />
+            {remainingText && <span className="font-mono-num">{remainingText}</span>}
+          </button>
+          <AnimatePresence>
+            {sleepOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -4, scale: 0.96 }}
+                transition={SPRINGS.snappy}
+                className="glass-modal absolute right-0 top-9 z-50 w-48 rounded-2xl p-2"
+              >
+                <div className="px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-zinc-400">
+                  {isEn ? "Sleep Timer" : "Hẹn giờ ngủ"}
+                </div>
+                {[
+                  { key: "15", label: isEn ? "15 minutes" : "15 phút" },
+                  { key: "30", label: isEn ? "30 minutes" : "30 phút" },
+                  { key: "45", label: isEn ? "45 minutes" : "45 phút" },
+                  { key: "60", label: isEn ? "60 minutes" : "60 phút" },
+                  { key: "end_of_track", label: isEn ? "End of track" : "Hết bài hiện tại" },
+                ].map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => {
+                      onSetSleepTimer(opt.key);
+                      setSleepOpen(false);
+                    }}
+                    className={`mt-0.5 flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-[12.5px] transition ${
+                      sleepTimerMode === opt.key || sleepTimerMode === `${opt.key}m`
+                        ? "bg-[rgba(var(--accent-rgb),0.20)] text-white"
+                        : "text-zinc-300 hover:bg-white/[0.07]"
+                    }`}
+                  >
+                    <span>{opt.label}</span>
+                  </button>
+                ))}
+                {sleepTimerMode && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSetSleepTimer("off");
+                      setSleepOpen(false);
+                    }}
+                    className="mt-1 flex w-full items-center justify-center rounded-xl border border-red-500/25 bg-red-500/10 px-2.5 py-1.5 text-[12px] font-medium text-red-300 hover:bg-red-500/20"
+                  >
+                    {isEn ? "Cancel timer" : "Tắt hẹn giờ"}
+                  </button>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        {/* Floating Mini-Player PiP */}
+        <button
+          type="button"
+          onClick={onToggleMini}
+          title={isEn ? "Floating Mini-Player (PiP)" : "Trình phát thu nhỏ nổi (PiP)"}
+          className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-white/8 hover:text-white"
+        >
+          <PictureInPicture2 className="h-4 w-4" />
+        </button>
+
+        {/* Audio Output Device */}
         <div ref={devRef} className="relative">
           <button
             type="button"
             onClick={toggleDevices}
-            title={lang === "en" ? "Output device" : "Thiết bị phát"}
+            title={isEn ? "Output device" : "Thiết bị phát"}
             className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-white/8 hover:text-white"
           >
             <Speaker className="h-4 w-4" />
           </button>
-          {devicesOpen && (
-            <div className="glass-modal absolute right-0 top-9 z-50 w-64 rounded-2xl p-2">
-              <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                {lang === "en" ? "Audio Output" : "Thiết bị âm thanh"}
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  onSelectDevice(null);
-                  setDevicesOpen(false);
-                }}
-                className={`flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-[12.5px] transition ${
-                  !outputDevice
-                    ? "bg-[rgba(var(--accent-rgb),0.18)] text-white"
-                    : "text-zinc-300 hover:bg-white/[0.06]"
-                }`}
+          <AnimatePresence>
+            {devicesOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -4, scale: 0.96 }}
+                transition={SPRINGS.snappy}
+                className="glass-modal absolute right-0 top-9 z-50 w-64 rounded-2xl p-2"
               >
-                <span>{lang === "en" ? "Windows Default" : "Mặc định Windows"}</span>
-                {!outputDevice && (
-                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
-                )}
-              </button>
-              {devices.map((d) => (
+                <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                  {isEn ? "Audio Output" : "Thiết bị âm thanh"}
+                </div>
                 <button
-                  key={d.id}
                   type="button"
                   onClick={() => {
-                    onSelectDevice(d.id);
+                    onSelectDevice(null);
                     setDevicesOpen(false);
                   }}
-                  className={`mt-0.5 flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-[12.5px] transition ${
-                    outputDevice === d.id
+                  className={`flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-[12.5px] transition ${
+                    !outputDevice
                       ? "bg-[rgba(var(--accent-rgb),0.18)] text-white"
                       : "text-zinc-300 hover:bg-white/[0.06]"
                   }`}
                 >
-                  <span className="truncate pr-2">{d.name}</span>
-                  {outputDevice === d.id && (
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]" />
+                  <span>{isEn ? "Windows Default" : "Mặc định Windows"}</span>
+                  {!outputDevice && (
+                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
                   )}
                 </button>
-              ))}
-            </div>
-          )}
+                {devices.map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectDevice(d.id);
+                      setDevicesOpen(false);
+                    }}
+                    className={`mt-0.5 flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-[12.5px] transition ${
+                      outputDevice === d.id
+                        ? "bg-[rgba(var(--accent-rgb),0.18)] text-white"
+                        : "text-zinc-300 hover:bg-white/[0.06]"
+                    }`}
+                  >
+                    <span className="truncate pr-2">{d.name}</span>
+                    {outputDevice === d.id && (
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]" />
+                    )}
+                  </button>
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         <button
           type="button"
           onClick={onOpenEq}
-          title={lang === "en" ? "10-Band Equalizer (E)" : "Bộ chỉnh âm EQ 10 băng tần (E)"}
+          title={isEn ? "10-Band Equalizer & DSP (E)" : "Bộ chỉnh âm EQ 10 băng tần & DSP (E)"}
           className={`flex h-7 w-7 items-center justify-center rounded-lg transition ${
             eqActive
               ? "bg-[rgba(var(--accent-rgb),0.18)] text-[var(--accent)]"
@@ -325,16 +460,30 @@ export const Titlebar: React.FC<Props> = ({
         <button
           type="button"
           onClick={() => onOpenSettings("appearance")}
-          title={lang === "en" ? "Settings" : "Cài đặt"}
-          className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-white/8 hover:text-white"
+          title={
+            discordStatus === "connected"
+              ? isEn
+                ? "Settings · Discord RPC Connected"
+                : "Cài đặt · Discord RPC đang kết nối"
+              : isEn
+              ? "Settings"
+              : "Cài đặt"
+          }
+          className="relative flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-white/8 hover:text-white"
         >
           <Settings className="h-4 w-4" />
+          {discordStatus === "connected" && (
+            <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]" />
+          )}
         </button>
 
         <button
           type="button"
           onClick={() => onOpenSettings("account")}
-          title={account?.account_name || (lang === "en" ? "YouTube Music Account" : "Tài khoản YouTube Music")}
+          title={
+            account?.account_name ||
+            (isEn ? "YouTube Music Account" : "Tài khoản YouTube Music")
+          }
           className="ml-0.5 flex h-7 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] pl-1 pr-2.5 text-[12px] text-zinc-200 transition hover:border-white/20 hover:bg-white/10"
         >
           {account?.avatar_url ? (
@@ -351,7 +500,7 @@ export const Titlebar: React.FC<Props> = ({
           <span className="hidden max-w-[92px] truncate lg:inline">
             {account?.signed_in
               ? account.account_name || "YouTube"
-              : lang === "en"
+              : isEn
               ? "Sign in"
               : "Đăng nhập"}
           </span>

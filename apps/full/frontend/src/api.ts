@@ -5,6 +5,8 @@ import type {
   AppSettings,
   ArtistDetail,
   AudioDeviceItem,
+  DiscordStatus,
+  DownloadProgressPayload,
   ExploreResponse,
   FullStatePayload,
   HomeItem,
@@ -14,11 +16,13 @@ import type {
   PlaylistDetail,
   ProgressPayload,
   SearchResponse,
+  SpectrumPayload,
   StorageStats,
   ToastPayload,
   TrackItem,
   UpdateCheckResult,
   YtmAccountStatus,
+  YtmLibrarySnapshot,
   YtmTrack,
 } from "./types";
 
@@ -94,6 +98,9 @@ export const api = {
   windowIsMaximized: () => invoke<boolean>("window_is_maximized"),
   windowClose: () => invoke<void>("window_close"),
   quitApp: () => invoke<void>("quit_app"),
+  toggleMiniPlayer: () => invoke<boolean>("toggle_mini_player"),
+  closeMiniPlayer: () => invoke<void>("close_mini_player"),
+  expandFromMini: () => invoke<void>("expand_from_mini"),
 
   playTrack: (track: TrackItem) => invoke<void>("play_track", { track }),
   playTracks: (tracks: TrackItem[], startIndex: number) =>
@@ -103,7 +110,8 @@ export const api = {
   togglePlay: () => invoke<void>("toggle_play"),
   nextTrack: () => invoke<void>("next_track"),
   prevTrack: () => invoke<void>("prev_track"),
-  seekTo: (positionMs: number) => invoke<void>("seek_to", { positionMs: Math.max(0, Math.round(positionMs)) }),
+  seekTo: (positionMs: number) =>
+    invoke<void>("seek_to", { positionMs: Math.max(0, Math.round(positionMs)) }),
   setVolume: (volume: number) => invoke<void>("set_volume", { volume }),
   toggleMute: () => invoke<void>("toggle_mute"),
   toggleShuffle: () => invoke<void>("toggle_shuffle"),
@@ -136,12 +144,32 @@ export const api = {
       durationSec: durationSec ?? null,
     }),
   ytmAccountStatus: () => invoke<YtmAccountStatus>("ytm_account_status"),
+  ytmLibrarySnapshot: () => invoke<YtmLibrarySnapshot>("ytm_library_snapshot"),
+  ytmCreatePlaylist: (title: string, description?: string, privacy?: string, videoIds?: string[]) =>
+    invoke<string>("ytm_create_playlist", {
+      title,
+      description: description ?? null,
+      privacy: privacy ?? "PRIVATE",
+      videoIds: videoIds ?? null,
+    }),
+  ytmAddToPlaylist: (playlistId: string, videoIds: string[]) =>
+    invoke<void>("ytm_add_to_playlist", { playlistId, videoIds }),
+  ytmSubscribeChannel: (channelId: string, subscribe: boolean) =>
+    invoke<void>("ytm_subscribe_channel", { channelId, subscribe }),
+  loginGoogleYtm: () => invoke<void>("login_google_ytm"),
   ytmSetCookies: (rawCookies: string) => invoke<YtmAccountStatus>("ytm_set_cookies", { rawCookies }),
   ytmSignOut: () => invoke<void>("ytm_sign_out"),
 
   setEq: (enabled: boolean, preset: string, gains: number[], preamp: number, noClip: boolean) =>
     invoke<void>("set_eq", { enabled, preset, gains, preamp, noClip }),
   setNormalize: (mode: string) => invoke<void>("set_normalize", { mode }),
+  setCrossfade: (secs: number, style?: string) =>
+    invoke<void>("set_crossfade", { secs, style: style ?? null }),
+  setPlaybackSpeed: (speed: number, keepPitch: boolean, pitchSemitones: number) =>
+    invoke<void>("set_playback_speed", { speed, keepPitch, pitchSemitones }),
+  setSleepTimer: (mode: string) => invoke<void>("set_sleep_timer", { mode }),
+  setAutostart: (enabled: boolean) => invoke<boolean>("set_autostart", { enabled }),
+  getDiscordStatus: () => invoke<DiscordStatus>("get_discord_status"),
   listAudioDevices: () => invoke<AudioDeviceItem[]>("list_audio_devices"),
   setAudioDevice: (deviceId: string | null) => invoke<void>("set_audio_device", { deviceId }),
 
@@ -151,10 +179,13 @@ export const api = {
     invoke<PinnedPlaylist[]>("toggle_pin_playlist", { playlist }),
 
   downloadTrackOffline: (track: TrackItem) => invoke<string>("download_track_offline", { track }),
+  downloadTracksOffline: (tracks: TrackItem[]) =>
+    invoke<number>("download_tracks_offline", { tracks }),
   listOfflineTracks: () => invoke<TrackItem[]>("list_offline_tracks"),
   removeOfflineTrack: (videoId: string) => invoke<void>("remove_offline_track", { videoId }),
   getStorageStats: () => invoke<StorageStats>("get_storage_stats"),
   clearAudioCache: () => invoke<StorageStats>("clear_audio_cache"),
+  openExternalUrl: (url: string) => invoke<void>("open_external_url", { url }),
   checkForUpdates: () => invoke<UpdateCheckResult>("check_for_updates"),
 };
 
@@ -163,14 +194,30 @@ export async function subscribeEngineEvents(handlers: {
   onProgress: (p: ProgressPayload) => void;
   onLyrics: (l: LyricsResult) => void;
   onToast: (t: ToastPayload) => void;
+  onSpectrum?: (s: SpectrumPayload) => void;
+  onAuthChanged?: (a: YtmAccountStatus) => void;
+  onDownloadProgress?: (d: DownloadProgressPayload) => void;
 }): Promise<() => void> {
   if (!isTauriEnv()) return () => {};
-  const unlisteners: UnlistenFn[] = await Promise.all([
+  const tasks: Promise<UnlistenFn>[] = [
     listen<FullStatePayload>("playback-state", (e) => handlers.onState(e.payload)),
     listen<ProgressPayload>("progress", (e) => handlers.onProgress(e.payload)),
     listen<LyricsResult>("lyrics-updated", (e) => handlers.onLyrics(e.payload)),
     listen<ToastPayload>("toast", (e) => handlers.onToast(e.payload)),
-  ]);
+  ];
+  if (handlers.onSpectrum) {
+    const fn = handlers.onSpectrum;
+    tasks.push(listen<SpectrumPayload>("audio-spectrum", (e) => fn(e.payload)));
+  }
+  if (handlers.onAuthChanged) {
+    const fn = handlers.onAuthChanged;
+    tasks.push(listen<YtmAccountStatus>("auth-changed", (e) => fn(e.payload)));
+  }
+  if (handlers.onDownloadProgress) {
+    const fn = handlers.onDownloadProgress;
+    tasks.push(listen<DownloadProgressPayload>("download-progress", (e) => fn(e.payload)));
+  }
+  const unlisteners = await Promise.all(tasks);
   return () => {
     for (const u of unlisteners) u();
   };

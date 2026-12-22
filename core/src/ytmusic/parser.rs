@@ -2470,6 +2470,112 @@ pub fn parse_home_response(root: &Value) -> HomeResponse {
     }
 }
 
+fn walk_collect<'a>(v: &'a Value, key: &str, out: &mut Vec<&'a Value>) {
+    match v {
+        Value::Object(m) => {
+            if let Some(found) = m.get(key) {
+                out.push(found);
+            }
+            for child in m.values() {
+                walk_collect(child, key, out);
+            }
+        }
+        Value::Array(arr) => {
+            for child in arr {
+                walk_collect(child, key, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+pub fn parse_library_playlists(root: &Value) -> Vec<YtmPlaylistSummary> {
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    let mut two_rows = Vec::new();
+    walk_collect(root, "musicTwoRowItemRenderer", &mut two_rows);
+    for item in two_rows {
+        if let Some(pl) = parse_two_row_playlist_summary(item) {
+            if !pl.browse_id.is_empty() && seen.insert(pl.browse_id.clone()) {
+                out.push(pl);
+            }
+        }
+    }
+    let mut resp = Vec::new();
+    walk_collect(root, "musicResponsiveListItemRenderer", &mut resp);
+    for item in resp {
+        if let Some(pl) = parse_responsive_playlist(item) {
+            if !pl.browse_id.is_empty() && seen.insert(pl.browse_id.clone()) {
+                out.push(pl);
+            }
+        }
+    }
+    out
+}
+
+pub fn parse_library_albums(root: &Value) -> Vec<YtmAlbumSummary> {
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    let mut two_rows = Vec::new();
+    walk_collect(root, "musicTwoRowItemRenderer", &mut two_rows);
+    for item in two_rows {
+        if let Some(alb) = parse_two_row_album(item) {
+            if !alb.browse_id.is_empty() && seen.insert(alb.browse_id.clone()) {
+                out.push(alb);
+            }
+        }
+    }
+    let mut resp = Vec::new();
+    walk_collect(root, "musicResponsiveListItemRenderer", &mut resp);
+    for item in resp {
+        if let Some(alb) = parse_responsive_album(item) {
+            if !alb.browse_id.is_empty() && seen.insert(alb.browse_id.clone()) {
+                out.push(alb);
+            }
+        }
+    }
+    out
+}
+
+pub fn parse_library_artists(root: &Value) -> Vec<YtmArtistSummary> {
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    let mut resp = Vec::new();
+    walk_collect(root, "musicResponsiveListItemRenderer", &mut resp);
+    for item in resp {
+        if let Some(art) = parse_responsive_artist(item) {
+            if !art.browse_id.is_empty() && seen.insert(art.browse_id.clone()) {
+                out.push(art);
+            }
+        }
+    }
+    let mut two_rows = Vec::new();
+    walk_collect(root, "musicTwoRowItemRenderer", &mut two_rows);
+    for item in two_rows {
+        if let Some(art) = parse_two_row_artist_summary(item) {
+            if !art.browse_id.is_empty() && seen.insert(art.browse_id.clone()) {
+                out.push(art);
+            }
+        }
+    }
+    out
+}
+
+pub fn parse_library_tracks(root: &Value) -> Vec<YtmTrack> {
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    let mut resp = Vec::new();
+    walk_collect(root, "musicResponsiveListItemRenderer", &mut resp);
+    for item in resp {
+        if let Some((t, _)) = parse_responsive_track(item, &[], None, &[]) {
+            if seen.insert(t.video_id.clone()) {
+                out.push(t);
+            }
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

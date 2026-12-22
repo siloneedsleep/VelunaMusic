@@ -34,18 +34,18 @@
       f1_desc:
         "Lõi giải mã InnerTube, phân tích âm thanh và AutoMix viết bằng Rust dùng chung cho Windows (Tauri v2) và Android (Media3 + JNI), nhẹ hơn hẳn app nhúng nguyên nhân Chromium.",
       f1_compare: "App Electron thông thường",
-      f2_title: "Liquid Glass & DWM Mica",
+      f2_title: "WebGL Fluid, 120fps & FFT Visualizer",
       f2_desc:
-        "Nền kính mờ Windows 11 nguyên bản, viền phản xạ 1px sắc nét, thanh phát nhạc nổi và ánh sáng nền tự hòa theo ảnh bìa.",
-      f3_title: "Đồng bộ sâu với HaloIsland",
+        "Nền WebGL Fluid Mesh biến màu theo bìa nhạc, sóng phổ FFT 48 dải thời gian thực từ Rust, hiệu ứng lò xo 60–120fps, kính mờ Mica và trình phát nổi Mini-Player (PiP).",
+      f3_title: "Đồng bộ HaloIsland & Discord RPC",
       f3_desc:
-        "Kết nối trực tiếp qua Windows Named Pipe giúp HaloIsland nhận lời bài hát đồng bộ, màu chủ đạo, danh sách chờ Up Next và điều khiển Like / Shuffle / Repeat không độ trễ.",
-      f4_title: "Tự động cập nhật dưới nền",
+        "Hỗ trợ song song cả Veluna Full và Lite qua Named Pipe tới HaloIsland, kèm Discord Rich Presence thời gian thực, thanh tiến trình và nút nghe ngay.",
+      f4_title: "Đăng nhập Google 1 chạm & Tự cập nhật",
       f4_desc:
-        "Kiểm tra trực tiếp GitHub Releases (kênh Ổn định / Thử nghiệm), tự tải ngầm khi có mạng và cập nhật mượt ngay lần khởi động lại tiếp theo.",
-      f5_title: "Lời bài hát đồng bộ & tìm kiếm nhanh",
+        "Đồng bộ Bài hát đã thích, Playlist riêng tư, Album và Nghệ sĩ trực tiếp qua cửa sổ Google an toàn, kèm scrobble ListenBrainz/Last.fm và tự cập nhật từ GitHub.",
+      f5_title: "Karaoke động, EQ Bézier & Crossfade",
       f5_desc:
-        "Hiển thị lời bài hát cuộn mượt theo thời gian thực, hỗ trợ tìm kiếm YouTube Music tức thì và quản lý thư viện cá nhân gọn gàng.",
+        "Lời bài hát chuẩn từng chữ kiểu Apple Music, EQ 10 băng tần đường cong Bézier, Crossfade Smooth/Bass Swap, chỉnh tốc độ/cao độ, hẹn giờ ngủ và Spotlight (Ctrl+K).",
       f6_title: "Cá nhân hóa biểu tượng Veluna",
       f6_desc:
         "Chọn biểu tượng Veluna bo góc xanh mặc định hoặc tải ảnh cá nhân lên để tự động cắt vuông và đồng bộ làm ảnh đại diện toàn ứng dụng.",
@@ -63,7 +63,7 @@
       release_card_desc:
         "Hai phiên bản Windows 11 x64 dùng chung lõi Rust: Full Edition (Tauri v2 Liquid Glass + Smart Tray) và Lite Edition (Native Rust ~20 MB RAM), kèm mod HaloIsland và SHA-256.",
       edition_full_title: "VelunaMusic Full",
-      edition_full_desc: "Mica kính mờ, Karaoke chữ động, EQ 10 băng tần, Smart Tray (~20 MB nền)",
+      edition_full_desc: "WebGL Fluid 120fps, FFT Visualizer, Google 1 chạm, Discord RPC, PiP, Crossfade & Smart Tray",
       edition_lite_title: "VelunaMusic Lite",
       edition_lite_desc: "Siêu nhẹ ~20 MB RAM, không WebView2, đủ YouTube Music & HaloIsland IPC",
       pc_windhawk_note:
@@ -110,18 +110,18 @@
       f1_desc:
         "InnerTube resolution, audio analysis, and AutoMix run in a shared Rust core across Windows (Tauri v2) and Android (Media3 + JNI) without bundling a full Chromium browser.",
       f1_compare: "Typical Electron app",
-      f2_title: "Liquid Glass & DWM Mica",
+      f2_title: "WebGL Fluid, 120fps & FFT Visualizer",
       f2_desc:
-        "Native Windows 11 translucent backdrop, crisp 1px specular rims, floating playback dock, and subtle album-art ambient wash.",
-      f3_title: "Deep HaloIsland Ecosystem Sync",
+        "Cover-reactive WebGL fluid mesh canvas, 48-band real-time Rust FFT audio visualizer, 60–120fps spring physics, DWM Mica, and a floating Mini-Player (PiP).",
+      f3_title: "HaloIsland Sync & Discord RPC",
       f3_desc:
-        "Streams synced lyrics, accent color, Up Next queue, and instant Like / Shuffle / Repeat controls directly to HaloIsland over a local Windows Named Pipe.",
-      f4_title: "Silent Background Auto-Updates",
+        "Dual-pipe Named Pipe bridge for both Veluna Full and Lite into HaloIsland, plus live Discord Rich Presence with progress bar, cover art, and action buttons.",
+      f4_title: "1-Click Google Sign-In & Auto-Updates",
       f4_desc:
-        "Checks GitHub Releases (Stable / Nightly channels) automatically when online, staging updates silently for seamless application on next restart.",
-      f5_title: "Synced Lyrics & Instant Search",
+        "Sync Liked Songs, private playlists, albums, and subscriptions via an embedded Google sign-in window, with ListenBrainz/Last.fm scrobbling and GitHub Releases updates.",
+      f5_title: "Kinetic Karaoke, Bézier EQ & Crossfade",
       f5_desc:
-        "Smooth real-time lyrics synced to playback position, fast YouTube Music search, and a clean personal library workflow.",
+        "Apple Music-style word-by-word lyrics, 10-band Bézier EQ, Smooth/Bass Swap crossfade, speed & pitch control, sleep timer, and Spotlight (Ctrl+K).",
       f6_title: "Custom Veluna Icon & Avatar",
       f6_desc:
         "Keep the signature rounded blue Veluna emblem or upload your own image to auto-crop and sync across the sidebar, header, and HaloIsland.",
@@ -139,7 +139,7 @@
       release_card_desc:
         "Two Windows 11 x64 editions powered by the same Rust core: Full Edition (Tauri v2 Liquid Glass + Smart Tray) and Lite Edition (Native Rust ~20 MB RAM), paired with HaloIsland and SHA-256 checksums.",
       edition_full_title: "VelunaMusic Full",
-      edition_full_desc: "Windows 11 Mica, kinetic karaoke lyrics, 10-band EQ, Smart Tray (~20 MB idle)",
+      edition_full_desc: "WebGL Fluid 120fps, FFT Visualizer, 1-click Google login, Discord RPC, PiP, Crossfade & Smart Tray",
       edition_lite_title: "VelunaMusic Lite",
       edition_lite_desc: "Ultra-light ~20 MB RAM, zero WebView2, full YouTube Music & HaloIsland IPC",
       pc_windhawk_note:

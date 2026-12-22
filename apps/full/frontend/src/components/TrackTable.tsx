@@ -1,14 +1,7 @@
 import React from "react";
-import {
-  CheckCircle2,
-  Download,
-  Heart,
-  ListPlus,
-  Play,
-  Radio,
-  Trash2,
-} from "lucide-react";
+import { CheckCircle2, Download, ListPlus, Play, Radio, Trash2 } from "lucide-react";
 import { formatTime } from "../api";
+import { AnimatedEqBars, LikeHeartButton } from "../motion";
 import type { TrackItem } from "../types";
 
 interface Props {
@@ -25,6 +18,7 @@ interface Props {
   onRemoveOffline?: (videoId: string) => void;
   onOpenArtist?: (artistId: string) => void;
   onOpenAlbum?: (albumId: string) => void;
+  onContextTrack?: (e: React.MouseEvent, track: TrackItem) => void;
   showRemoveOffline?: boolean;
   lang: string;
 }
@@ -43,6 +37,7 @@ export const TrackTable: React.FC<Props> = ({
   onRemoveOffline,
   onOpenArtist,
   onOpenAlbum,
+  onContextTrack,
   showRemoveOffline,
   lang,
 }) => {
@@ -75,13 +70,17 @@ export const TrackTable: React.FC<Props> = ({
             <div
               key={`${track.id}-${idx}`}
               onDoubleClick={() => onPlayAt(idx)}
+              onContextMenu={(e) => {
+                if (onContextTrack) {
+                  e.preventDefault();
+                  onContextTrack(e, track);
+                }
+              }}
               className={`group grid grid-cols-[40px_minmax(0,2.2fr)_minmax(0,1.2fr)_116px_64px] items-center px-3 py-2 transition ${
-                isCurrent
-                  ? "bg-[rgba(var(--accent-rgb),0.12)]"
-                  : "hover:bg-white/[0.05]"
+                isCurrent ? "bg-[rgba(var(--accent-rgb),0.12)]" : "hover:bg-white/[0.05]"
               }`}
             >
-              {/* Index / Play button */}
+              {/* Index / 4-Bar Animated EQ / Play */}
               <div className="flex items-center justify-center">
                 <button
                   type="button"
@@ -89,14 +88,14 @@ export const TrackTable: React.FC<Props> = ({
                   className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition group-hover:bg-white/10 group-hover:text-white"
                 >
                   {isCurrent && playing ? (
-                    <span className="flex h-3.5 items-end gap-[2px]">
-                      <span className="h-3 w-[2.5px] animate-pulse rounded-full bg-[var(--accent)]" />
-                      <span className="h-2 w-[2.5px] animate-pulse rounded-full bg-[var(--accent)] [animation-delay:150ms]" />
-                      <span className="h-3.5 w-[2.5px] animate-pulse rounded-full bg-[var(--accent)] [animation-delay:300ms]" />
-                    </span>
+                    <AnimatedEqBars playing />
                   ) : (
                     <>
-                      <span className={`font-mono-num text-[12px] group-hover:hidden ${isCurrent ? "text-[var(--accent)] font-semibold" : ""}`}>
+                      <span
+                        className={`font-mono-num text-[12px] group-hover:hidden ${
+                          isCurrent ? "font-semibold text-[var(--accent)]" : ""
+                        }`}
+                      >
                         {idx + 1}
                       </span>
                       <Play className="hidden h-3.5 w-3.5 fill-current group-hover:block" />
@@ -117,7 +116,7 @@ export const TrackTable: React.FC<Props> = ({
                       src={track.artworkUrl}
                       alt=""
                       loading="lazy"
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                     />
                   )}
                 </button>
@@ -176,18 +175,12 @@ export const TrackTable: React.FC<Props> = ({
 
               {/* Quick actions */}
               <div className="flex items-center justify-end gap-0.5 opacity-80 transition group-hover:opacity-100">
-                <button
-                  type="button"
+                <LikeHeartButton
+                  liked={isLiked}
                   onClick={() => onToggleLike(track)}
                   title={isEn ? "Like" : "Thích"}
-                  className={`flex h-7 w-7 items-center justify-center rounded-lg transition ${
-                    isLiked
-                      ? "text-[var(--accent)]"
-                      : "text-zinc-500 hover:bg-white/10 hover:text-white"
-                  }`}
-                >
-                  <Heart className={`h-3.5 w-3.5 ${isLiked ? "fill-current" : ""}`} />
-                </button>
+                  className="h-7 w-7"
+                />
                 <button
                   type="button"
                   onClick={() => onEnqueue(track, false)}

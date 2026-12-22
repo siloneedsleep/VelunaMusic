@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
+import { motion } from "motion/react";
 import { Play } from "lucide-react";
 import { api, homeItemToTrack, ytmTrackToItem } from "../api";
-import type { Route, SearchResponse, TrackItem } from "../types";
+import { SPRINGS, TiltGlassCard } from "../motion";
+import type { ContextMenuTarget, MotionLevel, Route, SearchResponse, TrackItem } from "../types";
 import { TrackTable } from "./TrackTable";
 
 type TabKey = "all" | "songs" | "videos" | "albums" | "artists" | "playlists";
@@ -12,12 +14,14 @@ interface Props {
   playing: boolean;
   likedIds: Set<string>;
   offlineIds: Set<string>;
+  motionLevel: MotionLevel;
   onPlayTracks: (tracks: TrackItem[], startIndex: number) => void;
   onToggleLike: (track: TrackItem) => void;
   onEnqueue: (track: TrackItem, playNext: boolean) => void;
   onStartRadio: (track: TrackItem) => void;
   onDownloadOffline: (track: TrackItem) => void;
   onNavigate: (r: Route) => void;
+  onContextTarget: (e: React.MouseEvent, target: ContextMenuTarget) => void;
   lang: string;
 }
 
@@ -27,12 +31,14 @@ export const SearchView: React.FC<Props> = ({
   playing,
   likedIds,
   offlineIds,
+  motionLevel,
   onPlayTracks,
   onToggleLike,
   onEnqueue,
   onStartRadio,
   onDownloadOffline,
   onNavigate,
+  onContextTarget,
   lang,
 }) => {
   const isEn = lang === "en";
@@ -78,19 +84,26 @@ export const SearchView: React.FC<Props> = ({
         <h1 className="mt-1 text-[26px] font-bold tracking-tight text-white">“{query}”</h1>
       </div>
 
-      {/* Tabs */}
+      {/* Shared-Element Gliding Search Filter Tabs */}
       <div className="flex flex-wrap items-center gap-2">
         {tabs.map((t) => (
           <button
             key={t.key}
             type="button"
             onClick={() => setTab(t.key)}
-            className={`rounded-full border px-4 py-1.5 text-[12.5px] font-medium transition ${
+            className={`relative rounded-full border px-4 py-1.5 text-[12.5px] font-medium transition ${
               tab === t.key
-                ? "border-[var(--accent)]/60 bg-[rgba(var(--accent-rgb),0.20)] text-white"
+                ? "border-[var(--accent)]/60 text-white"
                 : "border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/[0.09] hover:text-white"
             }`}
           >
+            {tab === t.key && (
+              <motion.span
+                layoutId="search-tab-pill"
+                transition={SPRINGS.snappy}
+                className="absolute inset-0 -z-10 rounded-full bg-[rgba(var(--accent-rgb),0.22)]"
+              />
+            )}
             {t.label}
           </button>
         ))}
@@ -116,8 +129,8 @@ export const SearchView: React.FC<Props> = ({
               <h2 className="text-[17px] font-bold text-white">
                 {isEn ? "Top Result" : "Kết quả hàng đầu"}
               </h2>
-              <button
-                type="button"
+              <TiltGlassCard
+                motionLevel={motionLevel}
                 onClick={() => {
                   const top = res.top_result!;
                   if (top.type === "artist" && top.browse_id) {
@@ -131,7 +144,7 @@ export const SearchView: React.FC<Props> = ({
                     if (tr) onPlayTracks([tr, ...songTracks.filter((x) => x.id !== tr.id)], 0);
                   }
                 }}
-                className="glass-card group flex w-full max-w-[460px] items-center gap-4 rounded-2xl p-4 text-left"
+                className="flex w-full max-w-[480px] items-center gap-4 rounded-2xl p-4 text-left"
               >
                 <div
                   className={`relative h-20 w-20 shrink-0 overflow-hidden bg-white/[0.06] ring-1 ring-white/15 ${
@@ -160,16 +173,13 @@ export const SearchView: React.FC<Props> = ({
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-zinc-950 shadow-lg transition group-hover:scale-105">
                   <Play className="ml-0.5 h-5 w-5 fill-current" />
                 </span>
-              </button>
+              </TiltGlassCard>
             </section>
           )}
 
-          {/* Songs */}
-          {(tab === "all" || tab === "songs") && songTracks.length > 0 && (
+          {songTracks.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-[17px] font-bold text-white">
-                {isEn ? "Songs" : "Bài hát"}
-              </h2>
+              <h2 className="text-[17px] font-bold text-white">{isEn ? "Songs" : "Bài hát"}</h2>
               <TrackTable
                 tracks={songTracks}
                 currentTrackId={currentTrackId}
@@ -183,13 +193,13 @@ export const SearchView: React.FC<Props> = ({
                 onDownloadOffline={onDownloadOffline}
                 onOpenArtist={(id) => onNavigate({ view: "artist", id })}
                 onOpenAlbum={(id) => onNavigate({ view: "album", id })}
+                onContextTrack={(e, track) => onContextTarget(e, { kind: "track", track })}
                 lang={lang}
               />
             </section>
           )}
 
-          {/* Videos */}
-          {(tab === "all" || tab === "videos") && videoTracks.length > 0 && (
+          {videoTracks.length > 0 && (
             <section className="space-y-3">
               <h2 className="text-[17px] font-bold text-white">Video</h2>
               <TrackTable
@@ -204,109 +214,132 @@ export const SearchView: React.FC<Props> = ({
                 onStartRadio={onStartRadio}
                 onDownloadOffline={onDownloadOffline}
                 onOpenArtist={(id) => onNavigate({ view: "artist", id })}
+                onOpenAlbum={(id) => onNavigate({ view: "album", id })}
+                onContextTrack={(e, track) => onContextTarget(e, { kind: "track", track })}
                 lang={lang}
               />
             </section>
           )}
 
-          {/* Albums */}
-          {(tab === "all" || tab === "albums") && (res?.albums.length || 0) > 0 && (
+          {res?.albums && res.albums.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-[17px] font-bold text-white">Album</h2>
+              <h2 className="text-[17px] font-bold text-white">Albums</h2>
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-                {res!.albums.map((alb) => (
-                  <button
+                {res.albums.map((alb, idx) => (
+                  <TiltGlassCard
                     key={alb.browse_id}
-                    type="button"
+                    motionLevel={motionLevel}
+                    staggerIndex={idx}
                     onClick={() => onNavigate({ view: "album", id: alb.browse_id })}
-                    className="glass-card rounded-2xl p-3 text-left"
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      onContextTarget(e, {
+                        kind: "album",
+                        id: alb.browse_id,
+                        title: alb.title,
+                        subtitle: alb.artists.map((a) => a.name).join(", "),
+                        artworkUrl: alb.artworkUrl || alb.thumbnail || alb.thumbnails?.[alb.thumbnails.length - 1],
+                      });
+                    }}
+                    className="rounded-2xl p-3 text-left"
                   >
-                    <div className="aspect-square overflow-hidden rounded-xl bg-white/[0.06]">
-                      {(alb.artworkUrl || alb.thumbnail || alb.thumbnails[0]) && (
+                    <div className="aspect-square overflow-hidden rounded-xl bg-white/[0.05]">
+                      {(alb.artworkUrl || alb.thumbnail || alb.thumbnails?.[alb.thumbnails.length - 1]) && (
                         <img
                           src={alb.artworkUrl || alb.thumbnail || alb.thumbnails[alb.thumbnails.length - 1]}
                           alt=""
-                          className="h-full w-full object-cover"
+                          loading="lazy"
+                          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                         />
                       )}
                     </div>
-                    <div className="mt-2.5 truncate text-[13.5px] font-semibold text-white">
-                      {alb.title}
-                    </div>
+                    <div className="mt-2.5 truncate text-[13.5px] font-semibold text-white">{alb.title}</div>
                     <div className="truncate text-[12px] text-zinc-400">
-                      {alb.artists.map((a) => a.name).join(", ") || alb.year}
+                      {alb.artists.map((a) => a.name).join(", ")}
                     </div>
-                  </button>
+                  </TiltGlassCard>
                 ))}
               </div>
             </section>
           )}
 
-          {/* Artists */}
-          {(tab === "all" || tab === "artists") && (res?.artists.length || 0) > 0 && (
+          {res?.artists && res.artists.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-[17px] font-bold text-white">
-                {isEn ? "Artists" : "Nghệ sĩ"}
-              </h2>
+              <h2 className="text-[17px] font-bold text-white">{isEn ? "Artists" : "Nghệ sĩ"}</h2>
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-                {res!.artists.map((ar) => (
-                  <button
-                    key={ar.browse_id}
-                    type="button"
-                    onClick={() => onNavigate({ view: "artist", id: ar.browse_id })}
-                    className="glass-card rounded-2xl p-4 text-center"
+                {res.artists.map((art, idx) => (
+                  <TiltGlassCard
+                    key={art.browse_id}
+                    motionLevel={motionLevel}
+                    staggerIndex={idx}
+                    onClick={() => onNavigate({ view: "artist", id: art.browse_id })}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      onContextTarget(e, {
+                        kind: "artist",
+                        id: art.browse_id,
+                        title: art.name,
+                        subtitle: art.subscribers || "",
+                        artworkUrl: art.artworkUrl || art.thumbnail || art.thumbnails?.[art.thumbnails.length - 1],
+                      });
+                    }}
+                    className="rounded-2xl p-3 text-center"
                   >
-                    <div className="mx-auto aspect-square w-32 overflow-hidden rounded-full bg-white/[0.06] ring-1 ring-white/15">
-                      {(ar.artworkUrl || ar.thumbnail || ar.thumbnails[0]) && (
+                    <div className="mx-auto aspect-square w-36 overflow-hidden rounded-full bg-white/[0.05] ring-1 ring-white/10">
+                      {(art.artworkUrl || art.thumbnail || art.thumbnails?.[art.thumbnails.length - 1]) && (
                         <img
-                          src={ar.artworkUrl || ar.thumbnail || ar.thumbnails[ar.thumbnails.length - 1]}
+                          src={art.artworkUrl || art.thumbnail || art.thumbnails[art.thumbnails.length - 1]}
                           alt=""
-                          className="h-full w-full object-cover"
+                          loading="lazy"
+                          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                         />
                       )}
                     </div>
-                    <div className="mt-3 truncate text-[14px] font-semibold text-white">
-                      {ar.name}
+                    <div className="mt-2.5 truncate text-[13.5px] font-semibold text-white">{art.name}</div>
+                    <div className="truncate text-[12px] text-zinc-400">
+                      {art.subscribers || (isEn ? "Artist" : "Nghệ sĩ")}
                     </div>
-                    {ar.subscribers && (
-                      <div className="truncate text-[12px] text-zinc-400">{ar.subscribers}</div>
-                    )}
-                  </button>
+                  </TiltGlassCard>
                 ))}
               </div>
             </section>
           )}
 
-          {/* Playlists */}
-          {(tab === "all" || tab === "playlists") && (res?.playlists.length || 0) > 0 && (
+          {res?.playlists && res.playlists.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-[17px] font-bold text-white">Playlist</h2>
+              <h2 className="text-[17px] font-bold text-white">Playlists</h2>
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-                {res!.playlists.map((pl) => (
-                  <button
+                {res.playlists.map((pl, idx) => (
+                  <TiltGlassCard
                     key={pl.browse_id}
-                    type="button"
-                    onClick={() =>
-                      onNavigate({ view: "playlist", id: pl.playlist_id || pl.browse_id })
-                    }
-                    className="glass-card rounded-2xl p-3 text-left"
+                    motionLevel={motionLevel}
+                    staggerIndex={idx}
+                    onClick={() => onNavigate({ view: "playlist", id: pl.playlist_id || pl.browse_id })}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      onContextTarget(e, {
+                        kind: "playlist",
+                        id: pl.playlist_id || pl.browse_id,
+                        title: pl.title,
+                        subtitle: pl.author || "",
+                        artworkUrl: pl.artworkUrl || pl.thumbnail || pl.thumbnails?.[pl.thumbnails.length - 1],
+                      });
+                    }}
+                    className="rounded-2xl p-3 text-left"
                   >
-                    <div className="aspect-square overflow-hidden rounded-xl bg-white/[0.06]">
-                      {(pl.artworkUrl || pl.thumbnail || pl.thumbnails[0]) && (
+                    <div className="aspect-square overflow-hidden rounded-xl bg-white/[0.05]">
+                      {(pl.artworkUrl || pl.thumbnail || pl.thumbnails?.[pl.thumbnails.length - 1]) && (
                         <img
                           src={pl.artworkUrl || pl.thumbnail || pl.thumbnails[pl.thumbnails.length - 1]}
                           alt=""
-                          className="h-full w-full object-cover"
+                          loading="lazy"
+                          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                         />
                       )}
                     </div>
-                    <div className="mt-2.5 truncate text-[13.5px] font-semibold text-white">
-                      {pl.title}
-                    </div>
-                    <div className="truncate text-[12px] text-zinc-400">
-                      {pl.author || pl.track_count_text}
-                    </div>
-                  </button>
+                    <div className="mt-2.5 truncate text-[13.5px] font-semibold text-white">{pl.title}</div>
+                    <div className="truncate text-[12px] text-zinc-400">{pl.author || "Playlist"}</div>
+                  </TiltGlassCard>
                 ))}
               </div>
             </section>

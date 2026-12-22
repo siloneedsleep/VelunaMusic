@@ -1,5 +1,8 @@
 export type RepeatMode = "off" | "all" | "one";
 export type GlassPreset = "clear" | "frost" | "dark" | "solid";
+export type MotionLevel = "ultra" | "balanced" | "reduced";
+export type VisualizerStyle = "aurora" | "bars" | "halo" | "minimal" | "off";
+export type DiscordStatus = "disabled" | "waiting" | "connected";
 
 export interface TrackItem {
   id: string;
@@ -28,6 +31,21 @@ export interface StreamBadge {
   sampleRate?: number | null;
   lufsLabel?: string | null;
   offline: boolean;
+}
+
+export interface SpectrumPayload {
+  bands: number[];
+  bassEnergy: number;
+  level: number;
+}
+
+export interface DownloadProgressPayload {
+  total: number;
+  completed: number;
+  failed: number;
+  currentTrackId: string;
+  currentTitle: string;
+  done: boolean;
 }
 
 export interface LyricWord {
@@ -65,8 +83,18 @@ export interface AppSettings {
   accentColor: string;
   ambientEnabled: boolean;
   reduceMotion: boolean;
+  motionLevel: MotionLevel;
+  visualizerStyle: VisualizerStyle;
+  vinylSpin: boolean;
   minimizeToTray: boolean;
+  autostartEnabled: boolean;
   normalize: "normal" | "quiet" | "off" | string;
+  gapless: boolean;
+  crossfadeSecs: number;
+  crossfadeStyle: "smooth" | "linear" | "bass-swap" | string;
+  playbackSpeed: number;
+  keepPitch: boolean;
+  pitchSemitones: number;
   eqEnabled: boolean;
   eqPreset: string;
   eqGains: number[];
@@ -75,6 +103,13 @@ export interface AppSettings {
   haloIpcEnabled: boolean;
   smtcEnabled: boolean;
   discordRpcEnabled: boolean;
+  discordShowButtons: boolean;
+  discordHideWhenPaused: boolean;
+  discordAppId: string;
+  listenbrainzToken: string;
+  lastfmApiKey: string;
+  lastfmApiSecret: string;
+  lastfmSessionKey: string;
   autoplay: boolean;
   language: "vi" | "en" | string;
   avatarMode: "veluna" | "custom" | string;
@@ -106,6 +141,9 @@ export interface FullStatePayload {
   settings: AppSettings;
   offlineIds: string[];
   haloConnected: boolean;
+  discordStatus: DiscordStatus;
+  sleepTimerMode: string | null;
+  sleepTimerEndsAtMs: number | null;
 }
 
 export interface ProgressPayload {
@@ -268,14 +306,10 @@ export interface ArtistDetail {
   subscribers?: string | null;
   views?: string | null;
   thumbnails: string[];
-  mix_playlist_id?: string | null;
-  top_playlist_id?: string | null;
   top_songs: YtmTrack[];
   albums: YtmAlbumSummary[];
   singles: YtmAlbumSummary[];
-  playlists: YtmPlaylistSummary[];
   videos: YtmTrack[];
-  live_performances: YtmTrack[];
   related_artists: YtmArtistSummary[];
 }
 
@@ -284,6 +318,14 @@ export interface YtmAccountStatus {
   account_name?: string | null;
   account_handle?: string | null;
   avatar_url?: string | null;
+}
+
+export interface YtmLibrarySnapshot {
+  liked_songs: YtmTrack[];
+  playlists: YtmPlaylistSummary[];
+  albums: YtmAlbumSummary[];
+  artists: YtmArtistSummary[];
+  history: YtmTrack[];
 }
 
 export interface AudioDeviceItem {
@@ -305,6 +347,18 @@ export interface UpdateCheckResult {
   hasUpdate: boolean;
   releaseUrl: string;
   notes: string;
+}
+
+export type ContextMenuTarget =
+  | { kind: "track"; track: TrackItem }
+  | { kind: "album"; id: string; title: string; subtitle?: string; artworkUrl?: string | null }
+  | { kind: "playlist"; id: string; title: string; subtitle?: string; artworkUrl?: string | null }
+  | { kind: "artist"; id: string; title: string; subtitle?: string; artworkUrl?: string | null };
+
+export interface ContextMenuState {
+  x: number;
+  y: number;
+  target: ContextMenuTarget;
 }
 
 export type Route =

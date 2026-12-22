@@ -1362,7 +1362,7 @@ impl App {
             artist_pics: HashMap::new(),
             remote: crate::remote::Remote::new(),
             remote_enabled,
-            halo_ipc: crate::halo_ipc::HaloIpcState::new(),
+            halo_ipc: crate::halo_ipc::HaloIpcState::new_lite(),
             halo_cmd_rx,
             halo_cmd_tx: Some(halo_cmd_tx),
             halo_last_sync: std::time::Instant::now() - std::time::Duration::from_secs(5),

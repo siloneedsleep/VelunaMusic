@@ -1,11 +1,12 @@
 import React, { useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
-  Heart,
   ListMusic,
   Loader2,
   Maximize2,
   Mic2,
   Pause,
+  PictureInPicture2,
   Play,
   Repeat,
   Repeat1,
@@ -18,7 +19,9 @@ import {
   VolumeX,
 } from "lucide-react";
 import { formatTime } from "../api";
-import type { RepeatMode, StreamBadge, TrackItem } from "../types";
+import { LikeHeartButton, SPRINGS } from "../motion";
+import type { MotionLevel, RepeatMode, SpectrumPayload, StreamBadge, TrackItem, VisualizerStyle } from "../types";
+import { DockEdgeWave } from "./AudioVisualizer";
 
 interface Props {
   track: TrackItem | null;
@@ -35,6 +38,11 @@ interface Props {
   lyricsOpen: boolean;
   queueOpen: boolean;
   eqActive: boolean;
+  playbackSpeed: number;
+  accentColor: string;
+  visualizerStyle: VisualizerStyle;
+  motionLevel: MotionLevel;
+  spectrumRef: React.MutableRefObject<SpectrumPayload>;
   onTogglePlay: () => void;
   onPrev: () => void;
   onNext: () => void;
@@ -47,7 +55,9 @@ interface Props {
   onOpenNowPlaying: () => void;
   onToggleQueue: () => void;
   onOpenEq: () => void;
+  onToggleMini: () => void;
   onOpenArtist?: (artistId: string) => void;
+  onContextTrack?: (e: React.MouseEvent, track: TrackItem) => void;
   lang: string;
 }
 
@@ -66,6 +76,11 @@ export const PlayerDock: React.FC<Props> = ({
   lyricsOpen,
   queueOpen,
   eqActive,
+  playbackSpeed,
+  accentColor,
+  visualizerStyle,
+  motionLevel,
+  spectrumRef,
   onTogglePlay,
   onPrev,
   onNext,
@@ -78,7 +93,9 @@ export const PlayerDock: React.FC<Props> = ({
   onOpenNowPlaying,
   onToggleQueue,
   onOpenEq,
+  onToggleMini,
   onOpenArtist,
+  onContextTrack,
   lang,
 }) => {
   const isEn = lang === "en";
@@ -131,22 +148,40 @@ export const PlayerDock: React.FC<Props> = ({
     : null;
 
   return (
-    <footer className="glass-chrome relative z-30 flex h-[84px] shrink-0 items-center justify-between border-t px-4">
-      {/* Left: 56x56 Artwork + Meta + Heart + Codec Pill */}
+    <footer
+      onContextMenu={(e) => {
+        if (track && onContextTrack) onContextTrack(e, track);
+      }}
+      className="glass-chrome relative z-30 flex h-[86px] shrink-0 items-center justify-between border-t px-4"
+    >
+      {/* Subtle FFT Edge Wave along top hairline */}
+      <DockEdgeWave
+        enabled={visualizerStyle !== "off" && motionLevel !== "reduced"}
+        playing={playing}
+        accentColor={accentColor}
+        spectrumRef={spectrumRef}
+      />
+
+      {/* Left: 56x56 Shared-Element Artwork + Track Meta + Sparkle Heart + Codec Pill */}
       <div className="flex min-w-0 flex-1 items-center gap-3.5 pr-4">
-        <button
+        <motion.button
           type="button"
           disabled={!track}
+          whileTap={{ scale: 0.94 }}
           onClick={onOpenNowPlaying}
           title={isEn ? "Open Fullscreen Now Playing (L)" : "Mở chế độ Đang phát & Lời (L)"}
-          className="group relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-white/[0.06] ring-1 ring-white/10 transition hover:ring-white/25 disabled:opacity-50"
+          className="group relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-white/[0.06] ring-1 ring-white/12 transition hover:ring-white/30 disabled:opacity-50"
         >
-          {track?.artworkUrl ? (
-            <img
+          {!lyricsOpen && track?.artworkUrl ? (
+            <motion.img
+              layoutId={motionLevel === "reduced" ? undefined : "hero-cover-art"}
+              transition={SPRINGS.silky}
               src={track.artworkUrl}
               alt={track.title}
-              className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+              className="h-full w-full object-cover"
             />
+          ) : track?.artworkUrl ? (
+            <img src={track.artworkUrl} alt={track.title} className="h-full w-full object-cover opacity-60" />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-zinc-500">
               <Mic2 className="h-5 w-5" />
@@ -157,110 +192,159 @@ export const PlayerDock: React.FC<Props> = ({
               <Maximize2 className="h-4 w-4 text-white" />
             </span>
           )}
-        </button>
+        </motion.button>
 
-        <div className="min-w-0 flex-1">
-          {track ? (
-            <>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onOpenNowPlaying}
-                  className="truncate text-left text-[14px] font-semibold text-white transition hover:text-[var(--accent)]"
-                >
-                  {track.title}
-                </button>
-                <button
-                  type="button"
-                  onClick={onToggleLike}
-                  title={liked ? (isEn ? "Unlike" : "Bỏ thích") : isEn ? "Like" : "Thích"}
-                  className={`shrink-0 rounded-full p-1 transition ${
-                    liked
-                      ? "text-[var(--accent)] hover:bg-[rgba(var(--accent-rgb),0.15)]"
-                      : "text-zinc-500 hover:bg-white/8 hover:text-white"
-                  }`}
-                >
-                  <Heart className={`h-3.5 w-3.5 ${liked ? "fill-current" : ""}`} />
-                </button>
-              </div>
-              <div className="mt-0.5 flex items-center gap-2">
-                {track.artistId && onOpenArtist ? (
+        <div className="min-w-0 flex-1 overflow-hidden">
+          <AnimatePresence mode="wait">
+            {track ? (
+              <motion.div
+                key={track.id}
+                initial={motionLevel === "reduced" ? false : { opacity: 0, x: 10, filter: "blur(4px)" }}
+                animate={{ opacity: 1, x: 0, filter: "blur(0px)" }}
+                exit={motionLevel === "reduced" ? undefined : { opacity: 0, x: -10, filter: "blur(4px)" }}
+                transition={SPRINGS.snappy}
+              >
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => onOpenArtist(track.artistId!)}
-                    className="truncate text-[12.5px] text-zinc-400 transition hover:text-zinc-200 hover:underline"
+                    onClick={onOpenNowPlaying}
+                    className="truncate text-left text-[14px] font-semibold text-white transition hover:text-[var(--accent)]"
                   >
-                    {track.artist}
+                    {track.title}
                   </button>
-                ) : (
-                  <span className="truncate text-[12.5px] text-zinc-400">{track.artist}</span>
-                )}
-                {badgeText && (
-                  <span className="font-mono-num hidden shrink-0 rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-medium tracking-tight text-zinc-300 xl:inline-block">
-                    {badgeText}
-                  </span>
-                )}
-              </div>
-            </>
-          ) : (
-            <div className="text-[13px] text-zinc-500">
-              {isEn ? "Pick a song to start listening" : "Chọn một bài hát để bắt đầu nghe"}
-            </div>
-          )}
+                  <LikeHeartButton
+                    liked={liked}
+                    onClick={onToggleLike}
+                    title={liked ? (isEn ? "Unlike" : "Bỏ thích") : isEn ? "Like" : "Thích"}
+                    className="h-6 w-6 shrink-0"
+                  />
+                </div>
+                <div className="mt-0.5 flex items-center gap-2">
+                  {track.artistId && onOpenArtist ? (
+                    <button
+                      type="button"
+                      onClick={() => onOpenArtist(track.artistId!)}
+                      className="truncate text-[12.5px] text-zinc-400 transition hover:text-zinc-200 hover:underline"
+                    >
+                      {track.artist}
+                    </button>
+                  ) : (
+                    <span className="truncate text-[12.5px] text-zinc-400">{track.artist}</span>
+                  )}
+                  {badgeText && (
+                    <span className="font-mono-num hidden shrink-0 rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-medium tracking-tight text-zinc-300 xl:inline-block">
+                      {badgeText}
+                    </span>
+                  )}
+                  {Math.abs(playbackSpeed - 1.0) > 0.01 && (
+                    <span className="font-mono-num shrink-0 rounded-md border border-[var(--accent)]/35 bg-[rgba(var(--accent-rgb),0.14)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent)]">
+                      {playbackSpeed.toFixed(2)}x
+                    </span>
+                  )}
+                </div>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="empty"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="text-[13px] text-zinc-500"
+              >
+                {isEn ? "Pick a song to start listening" : "Chọn một bài hát để bắt đầu nghe"}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
 
-      {/* Center: Transport + Sleek Expanding Scrub Bar */}
+      {/* Center: Tactile Spring Transport + Expanding Scrub Bar */}
       <div className="flex w-full max-w-[540px] flex-col items-center gap-1.5 px-2">
         <div className="flex items-center gap-3">
-          <button
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.88 }}
+            transition={SPRINGS.snappy}
             onClick={onToggleShuffle}
             title={isEn ? "Shuffle" : "Phát ngẫu nhiên"}
             className={`flex h-7 w-7 items-center justify-center rounded-full transition ${
               shuffle
-                ? "text-[var(--accent)] bg-[rgba(var(--accent-rgb),0.14)]"
+                ? "bg-[rgba(var(--accent-rgb),0.16)] text-[var(--accent)]"
                 : "text-zinc-400 hover:bg-white/8 hover:text-white"
             }`}
           >
             <Shuffle className="h-3.5 w-3.5" />
-          </button>
+          </motion.button>
 
-          <button
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.88 }}
+            transition={SPRINGS.snappy}
             onClick={onPrev}
             title={isEn ? "Previous" : "Bài trước"}
             className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-200 transition hover:bg-white/10 hover:text-white"
           >
             <SkipBack className="h-4 w-4 fill-current" />
-          </button>
+          </motion.button>
 
-          <button
+          <motion.button
             type="button"
+            whileHover={{ scale: 1.06 }}
+            whileTap={{ scale: 0.90 }}
+            transition={SPRINGS.snappy}
             onClick={onTogglePlay}
             title={playing ? (isEn ? "Pause (Space)" : "Tạm dừng (Space)") : isEn ? "Play (Space)" : "Phát (Space)"}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-zinc-950 shadow-[0_0_24px_rgba(var(--accent-rgb),0.35)] transition hover:scale-105 active:scale-95"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-zinc-950 shadow-[0_0_24px_rgba(var(--accent-rgb),0.40)]"
           >
-            {loading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : playing ? (
-              <Pause className="h-4 w-4 fill-current" />
-            ) : (
-              <Play className="ml-0.5 h-4 w-4 fill-current" />
-            )}
-          </button>
+            <AnimatePresence mode="wait" initial={false}>
+              {loading ? (
+                <motion.span
+                  key="load"
+                  initial={{ scale: 0.6, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.6, opacity: 0 }}
+                  transition={{ duration: 0.12 }}
+                >
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                </motion.span>
+              ) : playing ? (
+                <motion.span
+                  key="pause"
+                  initial={{ scale: 0.6, rotate: -20, opacity: 0 }}
+                  animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                  exit={{ scale: 0.6, rotate: 20, opacity: 0 }}
+                  transition={{ duration: 0.14 }}
+                >
+                  <Pause className="h-4 w-4 fill-current" />
+                </motion.span>
+              ) : (
+                <motion.span
+                  key="play"
+                  initial={{ scale: 0.6, rotate: 20, opacity: 0 }}
+                  animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                  exit={{ scale: 0.6, rotate: -20, opacity: 0 }}
+                  transition={{ duration: 0.14 }}
+                >
+                  <Play className="ml-0.5 h-4 w-4 fill-current" />
+                </motion.span>
+              )}
+            </AnimatePresence>
+          </motion.button>
 
-          <button
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.88 }}
+            transition={SPRINGS.snappy}
             onClick={onNext}
             title={isEn ? "Next" : "Bài tiếp theo"}
             className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-200 transition hover:bg-white/10 hover:text-white"
           >
             <SkipForward className="h-4 w-4 fill-current" />
-          </button>
+          </motion.button>
 
-          <button
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.88 }}
+            transition={SPRINGS.snappy}
             onClick={onCycleRepeat}
             title={
               repeat === "one"
@@ -277,19 +361,15 @@ export const PlayerDock: React.FC<Props> = ({
             }
             className={`flex h-7 w-7 items-center justify-center rounded-full transition ${
               repeat !== "off"
-                ? "text-[var(--accent)] bg-[rgba(var(--accent-rgb),0.14)]"
+                ? "bg-[rgba(var(--accent-rgb),0.16)] text-[var(--accent)]"
                 : "text-zinc-400 hover:bg-white/8 hover:text-white"
             }`}
           >
-            {repeat === "one" ? (
-              <Repeat1 className="h-3.5 w-3.5" />
-            ) : (
-              <Repeat className="h-3.5 w-3.5" />
-            )}
-          </button>
+            {repeat === "one" ? <Repeat1 className="h-3.5 w-3.5" /> : <Repeat className="h-3.5 w-3.5" />}
+          </motion.button>
         </div>
 
-        {/* Scrub Bar (3px -> 5px on hover + time tooltip) */}
+        {/* Scrub Bar (3px -> 5px on hover + tabular-nums tooltip) */}
         <div className="flex w-full items-center gap-2.5">
           <span className="font-mono-num w-10 text-right text-[11px] text-zinc-400">
             {formatTime(effectivePos)}
@@ -305,7 +385,7 @@ export const PlayerDock: React.FC<Props> = ({
           >
             {hoverPct !== null && durationMs > 0 && (
               <div
-                className="font-mono-num pointer-events-none absolute -top-6 -translate-x-1/2 rounded-md border border-white/15 bg-zinc-950/90 px-1.5 py-0.5 text-[10px] text-white shadow-lg"
+                className="font-mono-num pointer-events-none absolute -top-6 -translate-x-1/2 rounded-md border border-white/15 bg-zinc-950/92 px-1.5 py-0.5 text-[10px] text-white shadow-lg"
                 style={{ left: `${hoverPct * 100}%` }}
               >
                 {formatTime(hoverPct * durationMs)}
@@ -329,10 +409,11 @@ export const PlayerDock: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Right: Lyrics (L), Queue (Q), EQ (E), Mute + Volume */}
-      <div className="flex flex-1 items-center justify-end gap-1.5 pl-4">
-        <button
+      {/* Right: Lyrics, Queue, EQ, PiP, Mute + Volume */}
+      <div className="flex flex-1 items-center justify-end gap-1 pl-4">
+        <motion.button
           type="button"
+          whileTap={{ scale: 0.9 }}
           onClick={onOpenNowPlaying}
           title={isEn ? "Lyrics Theater (L)" : "Lời bài hát toàn màn hình (L)"}
           className={`flex h-8 w-8 items-center justify-center rounded-xl transition ${
@@ -342,10 +423,11 @@ export const PlayerDock: React.FC<Props> = ({
           }`}
         >
           <Mic2 className="h-4 w-4" />
-        </button>
+        </motion.button>
 
-        <button
+        <motion.button
           type="button"
+          whileTap={{ scale: 0.9 }}
           onClick={onToggleQueue}
           title={isEn ? "Queue (Q)" : "Danh sách chờ (Q)"}
           className={`flex h-8 w-8 items-center justify-center rounded-xl transition ${
@@ -355,12 +437,13 @@ export const PlayerDock: React.FC<Props> = ({
           }`}
         >
           <ListMusic className="h-4 w-4" />
-        </button>
+        </motion.button>
 
-        <button
+        <motion.button
           type="button"
+          whileTap={{ scale: 0.9 }}
           onClick={onOpenEq}
-          title={isEn ? "Equalizer (E)" : "Bộ chỉnh âm EQ (E)"}
+          title={isEn ? "Equalizer & DSP (E)" : "Bộ chỉnh âm EQ & DSP (E)"}
           className={`flex h-8 w-8 items-center justify-center rounded-xl transition ${
             eqActive
               ? "bg-[rgba(var(--accent-rgb),0.18)] text-[var(--accent)]"
@@ -368,9 +451,19 @@ export const PlayerDock: React.FC<Props> = ({
           }`}
         >
           <SlidersHorizontal className="h-4 w-4" />
-        </button>
+        </motion.button>
 
-        <div className="ml-1 flex items-center gap-2">
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.9 }}
+          onClick={onToggleMini}
+          title={isEn ? "Mini-Player (PiP)" : "Trình phát thu nhỏ (PiP)"}
+          className="hidden h-8 w-8 items-center justify-center rounded-xl text-zinc-400 transition hover:bg-white/8 hover:text-white sm:flex"
+        >
+          <PictureInPicture2 className="h-4 w-4" />
+        </motion.button>
+
+        <div className="ml-1 flex items-center gap-1.5">
           <button
             type="button"
             onClick={onToggleMute}

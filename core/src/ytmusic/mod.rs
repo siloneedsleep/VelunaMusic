@@ -9,11 +9,13 @@ use cipher::CipherEngine;
 use client::{InnerTubeClient, InnerTubeClientKind};
 use models::{
     AlbumDetail, ArtistDetail, ExploreResponse, HomeResponse, LyricsResult, PlaylistDetail,
-    SearchFilter, SearchResponse, StreamInfo, UpNextResponse, YtmAccountStatus, YtmError,
+    SearchFilter, SearchResponse, StreamInfo, UpNextResponse, YtmAccountStatus, YtmAlbumSummary,
+    YtmArtistSummary, YtmError, YtmLibrarySnapshot, YtmPlaylistSummary, YtmTrack,
 };
 use parser::{
     fetch_lyrics, parse_account_status, parse_album_detail, parse_artist_detail,
-    parse_explore_response, parse_home_response, parse_playlist_continuation,
+    parse_explore_response, parse_home_response, parse_library_albums, parse_library_artists,
+    parse_library_playlists, parse_library_tracks, parse_playlist_continuation,
     parse_playlist_detail, parse_search_response, parse_search_suggestions,
     parse_up_next_response, swap_album_videos_for_songs,
 };
@@ -94,6 +96,159 @@ impl YtMusicService {
         let _ = self
             .client
             .post_innertube_signed_in(endpoint, json!({ "target": { "videoId": video_id } }))
+            .await?;
+        Ok(())
+    }
+
+    pub async fn get_library_playlists(&self) -> Result<Vec<YtmPlaylistSummary>, YtmError> {
+        let raw = self
+            .client
+            .post_innertube_signed_in("browse", json!({ "browseId": "FEmusic_liked_playlists" }))
+            .await?;
+        Ok(parse_library_playlists(&raw))
+    }
+
+    pub async fn get_library_albums(&self) -> Result<Vec<YtmAlbumSummary>, YtmError> {
+        let raw = self
+            .client
+            .post_innertube_signed_in("browse", json!({ "browseId": "FEmusic_liked_albums" }))
+            .await?;
+        Ok(parse_library_albums(&raw))
+    }
+
+    pub async fn get_library_artists(&self) -> Result<Vec<YtmArtistSummary>, YtmError> {
+        let raw = self
+            .client
+            .post_innertube_signed_in(
+                "browse",
+                json!({ "browseId": "FEmusic_library_corpus_artists" }),
+            )
+            .await?;
+        let mut artists = parse_library_artists(&raw);
+        if artists.is_empty() {
+            if let Ok(alt) = self
+                .client
+                .post_innertube_signed_in(
+                    "browse",
+                    json!({ "browseId": "FEmusic_library_corpus_track_artists" }),
+                )
+                .await
+            {
+                artists = parse_library_artists(&alt);
+            }
+        }
+        Ok(artists)
+    }
+
+    pub async fn get_library_history(&self) -> Result<Vec<YtmTrack>, YtmError> {
+        let raw = self
+            .client
+            .post_innertube_signed_in("browse", json!({ "browseId": "FEmusic_history" }))
+            .await?;
+        Ok(parse_library_tracks(&raw))
+    }
+
+    pub async fn get_library_snapshot(&self) -> Result<YtmLibrarySnapshot, YtmError> {
+        if !self.has_auth_cookies() {
+            return Ok(YtmLibrarySnapshot::default());
+        }
+        let (liked, playlists, albums, artists, history) = tokio::join!(
+            self.get_playlist("FEmusic_liked_videos", None),
+            self.get_library_playlists(),
+            self.get_library_albums(),
+            self.get_library_artists(),
+            self.get_library_history(),
+        );
+        Ok(YtmLibrarySnapshot {
+            liked_songs: liked.map(|p| p.tracks).unwrap_or_default(),
+            playlists: playlists.unwrap_or_default(),
+            albums: albums.unwrap_or_default(),
+            artists: artists.unwrap_or_default(),
+            history: history.unwrap_or_default(),
+        })
+    }
+
+    pub async fn create_playlist(
+        &self,
+        title: &str,
+        description: &str,
+        privacy: &str,
+        video_ids: &[String],
+    ) -> Result<String, YtmError> {
+        let priv_status = match privacy.to_ascii_uppercase().as_str() {
+            "PUBLIC" => "PUBLIC",
+            "UNLISTED" => "UNLISTED",
+            _ => "PRIVATE",
+        };
+        let mut payload = json!({
+            "title": title.trim(),
+            "description": description.trim(),
+            "privacyStatus": priv_status,
+        });
+        let valid: Vec<&String> = video_ids.iter().filter(|v| valid_video_id(v)).collect();
+        if !valid.is_empty() {
+            payload["videoIds"] = json!(valid);
+        }
+        let raw = self
+            .client
+            .post_innertube_signed_in("playlist/create", payload)
+            .await?;
+        raw.get("playlistId")
+            .and_then(|v| v.as_str())
+            .map(str::to_string)
+            .ok_or_else(|| YtmError::Protocol("Missing playlistId in response".into()))
+    }
+
+    pub async fn add_to_playlist(
+        &self,
+        playlist_id: &str,
+        video_ids: &[String],
+    ) -> Result<(), YtmError> {
+        let pid = playlist_id.trim().strip_prefix("VL").unwrap_or(playlist_id.trim());
+        let actions: Vec<serde_json::Value> = video_ids
+            .iter()
+            .filter(|v| valid_video_id(v))
+            .map(|v| {
+                json!({
+                    "action": "ACTION_ADD_VIDEO",
+                    "addedVideoId": v,
+                    "dedupeOption": "DEDUPE_OPTION_SKIP",
+                })
+            })
+            .collect();
+        if actions.is_empty() {
+            return Err(YtmError::Protocol("No valid video IDs to add".into()));
+        }
+        let _ = self
+            .client
+            .post_innertube_signed_in(
+                "browse/edit_playlist",
+                json!({
+                    "playlistId": pid,
+                    "actions": actions,
+                }),
+            )
+            .await?;
+        Ok(())
+    }
+
+    pub async fn subscribe_channel(
+        &self,
+        channel_id: &str,
+        subscribe: bool,
+    ) -> Result<(), YtmError> {
+        let cid = channel_id.trim();
+        if cid.is_empty() {
+            return Err(YtmError::Protocol("Empty channel ID".into()));
+        }
+        let endpoint = if subscribe {
+            "subscription/subscribe"
+        } else {
+            "subscription/unsubscribe"
+        };
+        let _ = self
+            .client
+            .post_innertube_signed_in(endpoint, json!({ "channelIds": [cid] }))
             .await?;
         Ok(())
     }

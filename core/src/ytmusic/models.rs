@@ -388,3 +388,12 @@ pub struct YtmAccountStatus {
     pub account_handle: Option<String>,
     pub avatar_url: Option<String>,
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct YtmLibrarySnapshot {
+    pub liked_songs: Vec<YtmTrack>,
+    pub playlists: Vec<YtmPlaylistSummary>,
+    pub albums: Vec<YtmAlbumSummary>,
+    pub artists: Vec<YtmArtistSummary>,
+    pub history: Vec<YtmTrack>,
+}
