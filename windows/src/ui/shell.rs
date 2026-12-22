@@ -673,19 +673,19 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
             ui.multiply_opacity(a);
         }
         let (r, _) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::hover());
-        let icon_tex = ui.ctx().data_mut(|d| {
-            let id = egui::Id::new("veluna-brand-icon-tex");
-            if let Some(tex) = d.get_temp::<egui::TextureHandle>(id) {
-                return Some(tex);
-            }
+        let icon_id = egui::Id::NULL.with("veluna-brand-icon-tex");
+        let mut icon_tex = ui.ctx().data(|d| d.get_temp::<egui::TextureHandle>(icon_id));
+        if icon_tex.is_none() {
             let bytes = include_bytes!("../../assets/icon/icon.png");
-            let img = image::load_from_memory(bytes).ok()?.to_rgba8();
-            let size = [img.width() as usize, img.height() as usize];
-            let color = egui::ColorImage::from_rgba_unmultiplied(size, img.as_raw());
-            let tex = ui.ctx().load_texture("veluna-brand-icon", color, egui::TextureOptions::LINEAR);
-            d.insert_temp(id, tex.clone());
-            Some(tex)
-        });
+            if let Ok(img) = image::load_from_memory(bytes) {
+                let img = img.to_rgba8();
+                let size = [img.width() as usize, img.height() as usize];
+                let color = egui::ColorImage::from_rgba_unmultiplied(size, img.as_raw());
+                let tex = ui.ctx().load_texture("veluna-brand-icon", color, egui::TextureOptions::LINEAR);
+                ui.ctx().data_mut(|d| d.insert_temp(icon_id, tex.clone()));
+                icon_tex = Some(tex);
+            }
+        }
         if let Some(tex) = icon_tex {
             ui.painter().image(
                 tex.id(),
