@@ -736,8 +736,8 @@ namespace FileTrayLayout {
     constexpr float kClearBtnTop = 16.0f;
     constexpr float kPasteBtnGap = 4.0f;
 
-    constexpr float kTriggerMarginX = 28.0f;
-    constexpr float kTriggerMarginY = 16.0f;
+    constexpr float kTriggerMarginX = 2.0f;
+    constexpr float kTriggerMarginY = 2.0f;
     constexpr float kDropZoneMaxWidth = 240.0f;
     constexpr float kDropZoneMaxHeight = 132.0f;
 
@@ -22975,33 +22975,29 @@ DWORD PickTrayDropEffect(DWORD allowed) {
 
 bool IsPointInFileTrayZone(POINT screenPt) {
     HWND hwnd = g_hwnd;
-    if (!hwnd) return false;
+    if (!hwnd || !g_pillClientRect.valid) return false;
+
+    const PillClientRect& r = g_pillClientRect;
+    if (r.right - r.left <= 1.0f || r.bottom - r.top <= 1.0f) return false;
+
+    POINT tl = {static_cast<LONG>(std::lround(r.left)),
+                static_cast<LONG>(std::lround(r.top))};
+    POINT br = {static_cast<LONG>(std::lround(r.right)),
+                static_cast<LONG>(std::lround(r.bottom))};
+    ClientToScreen(hwnd, &tl);
+    ClientToScreen(hwnd, &br);
+
+    RECT exactPill = {tl.x, tl.y, br.x, br.y};
+    InflateRect(&exactPill, 2, 2);
+    if (!PtInRect(&exactPill, screenPt)) return false;
+
     const float scale = std::max(0.5f, GetSettingsCopy().sizeScale);
-
-    RECT baseRect = {};
-    if (g_pillClientRect.valid) {
-        POINT tl = {static_cast<LONG>(std::lround(g_pillClientRect.left)),
-                    static_cast<LONG>(std::lround(g_pillClientRect.top))};
-        POINT br = {static_cast<LONG>(std::lround(g_pillClientRect.right)),
-                    static_cast<LONG>(std::lround(g_pillClientRect.bottom))};
-        ClientToScreen(hwnd, &tl);
-        ClientToScreen(hwnd, &br);
-        baseRect = {tl.x, tl.y, br.x, br.y};
-    } else {
-        baseRect = GetIslandDockRect();
-    }
-
-    const float baseW = static_cast<float>(baseRect.right - baseRect.left);
-    const float baseH = static_cast<float>(baseRect.bottom - baseRect.top);
-    const float cx = (baseRect.left + baseRect.right) * 0.5f;
-    const float cy = (baseRect.top + baseRect.bottom) * 0.5f;
-
-    const float halfW = std::min(
-        baseW * 0.5f + FileTrayLayout::kTriggerMarginX * scale,
-        FileTrayLayout::kDropZoneMaxWidth * 0.5f * scale);
-    const float halfH = std::min(
-        baseH * 0.5f + FileTrayLayout::kTriggerMarginY * scale,
-        FileTrayLayout::kDropZoneMaxHeight * 0.5f * scale);
+    const float baseW = static_cast<float>(br.x - tl.x);
+    const float baseH = static_cast<float>(br.y - tl.y);
+    const float cx = (tl.x + br.x) * 0.5f;
+    const float cy = (tl.y + br.y) * 0.5f;
+    const float halfW = std::min(baseW * 0.5f + 2.0f, FileTrayLayout::kDropZoneMaxWidth * 0.5f * scale);
+    const float halfH = std::min(baseH * 0.5f + 2.0f, FileTrayLayout::kDropZoneMaxHeight * 0.5f * scale);
 
     const RECT zone = {
         static_cast<LONG>(std::lround(cx - halfW)),
@@ -23406,30 +23402,20 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
 
         case WM_NCHITTEST: {
+            if (!g_pillClientRect.valid) {
+                return HTTRANSPARENT;
+            }
             POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
             ScreenToClient(hwnd, &pt);
 
-
-            if (g_pillClientRect.valid) {
-                const PillClientRect& r = g_pillClientRect;
-                if (pt.x < r.left || pt.x > r.right || pt.y < r.top || pt.y > r.bottom) {
-                    return HTTRANSPARENT;
-                }
-                return HTCLIENT;
+            const PillClientRect& r = g_pillClientRect;
+            if (r.right - r.left <= 1.0f || r.bottom - r.top <= 1.0f) {
+                return HTTRANSPARENT;
             }
-
-            RECT clientRect = {};
-            GetClientRect(hwnd, &clientRect);
-
-            const int minX = static_cast<int>(kRenderPadX);
-            const int maxX = clientRect.right - static_cast<int>(kRenderPadX);
-            const int minY = (g_settings.notchStyle || g_settings.borderMergedMode) ? 0 : static_cast<int>(kRenderPadY);
-            const int maxY = clientRect.bottom - static_cast<int>(kRenderPadY);
-
-            if (maxX > minX && maxY > minY) {
-                if (pt.x < minX || pt.x > maxX || pt.y < minY || pt.y > maxY) {
-                    return HTTRANSPARENT;
-                }
+            constexpr float kHitTolerance = 2.0f;
+            if (pt.x < r.left - kHitTolerance || pt.x > r.right + kHitTolerance ||
+                pt.y < r.top - kHitTolerance || pt.y > r.bottom + kHitTolerance) {
+                return HTTRANSPARENT;
             }
             return HTCLIENT;
         }
@@ -24894,14 +24880,18 @@ DWORD WINAPI RenderThreadProc(void*) {
             g_state.system.renderFps = ClampInt(static_cast<int>(1.0f / std::max(dt, 0.001f) + 0.5f), 0, 1000);
         }
 
-        const bool cursorOnPill = hover ||
-                                  g_scrubbing.load(std::memory_order_relaxed) ||
-                                  g_trayDragOver.load(std::memory_order_relaxed) ||
-                                  ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0 && PtInRect(&pillRect, cursor));
+        bool cursorInExactPill = false;
+        if (widthSpring.value > 1.0f && heightSpring.value > 1.0f) {
+            RECT exactPillRect = pillRect;
+            InflateRect(&exactPillRect, 2, 2);
+            cursorInExactPill = PtInRect(&exactPillRect, cursor) != FALSE;
+        }
+        const bool cursorOnPill = cursorInExactPill ||
+                                  g_scrubbing.load(std::memory_order_relaxed);
 
 
         const bool ctrlHeld = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
-        const bool ctrlHoverCT = hover && ctrlHeld && !g_lookupUi.open;
+        const bool ctrlHoverCT = cursorInExactPill && ctrlHeld && !g_lookupUi.open;
 
         SetClickThrough(hwnd, !cursorOnPill || ctrlHoverCT);
 
