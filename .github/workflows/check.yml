@@ -13,9 +13,19 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cargo test --locked -p veluna-core
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: apps/full/frontend/package-lock.json
+      - name: Build Full Edition frontend
+        run: |
+          npm --prefix apps/full/frontend ci
+          npm --prefix apps/full/frontend run build
+      - run: cargo test --locked -p veluna-core -- --skip ytmusic_live_
+      - run: cargo test --locked -p veluna-desktop-core
       - run: cargo build --locked -p velunamusic --release --features custom-protocol
-      - run: cargo test --locked -p velunamusic --release --features custom-protocol
+      - run: cargo build --locked -p velunamusic-lite --release
       - run: node --test tests/*.test.mjs
   android:
     runs-on: ubuntu-latest

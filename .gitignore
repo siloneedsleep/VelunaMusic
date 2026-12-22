@@ -4,6 +4,8 @@
 /android/local.properties
 /.vercel/
 /windows/gen/
+/apps/full/frontend/node_modules/
+/apps/full/dist/
 /android/app/src/main/jniLibs/
 *.jks
 *.keystore

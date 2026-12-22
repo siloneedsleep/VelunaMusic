@@ -107,6 +107,7 @@ test("site CNAME, HTML structure, CSP compliance, downloads, and legal disclosur
   const html = readUtf8("site/index.html");
   assert.match(html, /id="release-status-line"/);
   assert.match(html, /href="\/downloads\/VelunaMusic-PC\.exe"/);
+  assert.match(html, /href="\/downloads\/VelunaMusic-Lite-PC\.exe"/);
   assert.match(html, /href="\/downloads\/VelunaMusic-Android\.apk"/);
   assert.match(html, /href="\/downloads\/HaloIsland-Android\.apk"/);
   assert.match(html, /href="\/downloads\/HaloIsland\.wh\.cpp"/);
@@ -175,6 +176,7 @@ test("site CNAME, HTML structure, CSP compliance, downloads, and legal disclosur
     false
   );
   assert.ok(vercel.redirects.some((r) => r.source === "/downloads/VelunaMusic-PC.exe"));
+  assert.ok(vercel.redirects.some((r) => r.source === "/downloads/VelunaMusic-Lite-PC.exe"));
   assert.ok(vercel.redirects.some((r) => r.source === "/downloads/VelunaMusic-Android.apk"));
   assert.ok(vercel.redirects.some((r) => r.source === "/downloads/HaloIsland-Android.apk"));
   assert.ok(vercel.headers.some((h) => h.source === "/(.*)" && h.headers.some((x) => x.key === "Content-Security-Policy")));

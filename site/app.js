@@ -61,7 +61,11 @@
       android_step_3: "Mở VelunaMusic phát nhạc để đảo tự động đồng bộ.",
       hub_pc_title: "Windows PC",
       release_card_desc:
-        "Gói chạy trực tiếp cho Windows 11 x64 kèm mod Windhawk HaloIsland và mã kiểm tra SHA-256 trên GitHub Releases.",
+        "Hai phiên bản Windows 11 x64 dùng chung lõi Rust: Full Edition (Tauri v2 Liquid Glass + Smart Tray) và Lite Edition (Native Rust ~20 MB RAM), kèm mod HaloIsland và SHA-256.",
+      edition_full_title: "VelunaMusic Full",
+      edition_full_desc: "Mica kính mờ, Karaoke chữ động, EQ 10 băng tần, Smart Tray (~20 MB nền)",
+      edition_lite_title: "VelunaMusic Lite",
+      edition_lite_desc: "Siêu nhẹ ~20 MB RAM, không WebView2, đủ YouTube Music & HaloIsland IPC",
       pc_windhawk_note:
         "Cài HaloIsland PC: Mở Windhawk → Create a new mod → dán nội dung file HaloIsland.wh.cpp → nhấn Compile Mod.",
       asset_download: "Tải về",
@@ -133,7 +137,11 @@
       android_step_3: "Play music in VelunaMusic to sync automatically with the island.",
       hub_pc_title: "Windows PC",
       release_card_desc:
-        "Standalone Windows 11 x64 binary paired with the HaloIsland Windhawk mod and SHA-256 checksums.",
+        "Two Windows 11 x64 editions powered by the same Rust core: Full Edition (Tauri v2 Liquid Glass + Smart Tray) and Lite Edition (Native Rust ~20 MB RAM), paired with HaloIsland and SHA-256 checksums.",
+      edition_full_title: "VelunaMusic Full",
+      edition_full_desc: "Windows 11 Mica, kinetic karaoke lyrics, 10-band EQ, Smart Tray (~20 MB idle)",
+      edition_lite_title: "VelunaMusic Lite",
+      edition_lite_desc: "Ultra-light ~20 MB RAM, zero WebView2, full YouTube Music & HaloIsland IPC",
       pc_windhawk_note:
         "Install HaloIsland PC: Open Windhawk → Create a new mod → paste HaloIsland.wh.cpp → click Compile Mod.",
       asset_download: "Download",

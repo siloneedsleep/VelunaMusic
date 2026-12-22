@@ -1,0 +1,81 @@
+[package]
+name = "veluna-desktop-core"
+version = "2.0.0"
+edition = "2024"
+license = "GPL-3.0-only"
+repository = "https://github.com/siloneedsleep/VelunaMusic"
+description = "Shared UI-agnostic Windows/Desktop audio, playback, and platform bridge core for VelunaMusic editions"
+build = "build.rs"
+
+[dependencies]
+veluna-core = { path = "../core" }
+anyhow = "1.0.104"
+base64 = "0.22.1"
+bytes = "1.12.1"
+chacha20poly1305 = "0.10.1"
+crc32fast = "1.5.2"
+crossbeam-channel = "0.5.17"
+directories = "6.0.0"
+discord-rich-presence = "1.1.0"
+flate2 = { version = "1.1.10", default-features = false, features = ["zlib-rs"] }
+fluent-templates = "0.15.1"
+futures-util = { version = "0.3.34", default-features = false, features = ["std", "sink"] }
+getrandom = "0.3.4"
+hkdf = "0.12.4"
+hmac = "0.12.1"
+liblzma = { version = "0.4.9", features = ["static"] }
+localzone = "0.3.1"
+log = "0.4.34"
+lofty = "0.25.5"
+md-5 = "0.10"
+mdns-sd = "0.22.0"
+mp4ameta = "0.13.0"
+mpeg2ts-reader = "0.18.2"
+native-tls = "0.2"
+num-bigint = "0.4.8"
+ogg = "0.9.2"
+plist = "1.10.4"
+realfft = "3.5"
+reqwest = { version = "0.12", default-features = false, features = ["default-tls", "gzip", "json", "socks"] }
+rodio = { version = "0.23.0", default-features = false, features = ["playback", "symphonia-aac", "symphonia-isomp4", "symphonia-mp3"] }
+roxmltree = "0.21.1"
+rquickjs = "0.14.0"
+rubato = "5.1.0"
+rusty-opus = "1.0.2"
+rusty_mp3 = "1.2.5"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+sha1 = "0.10.7"
+sha2 = "0.10.9"
+souvlaki = "0.8.3"
+symphonia = { version = "0.5.5", default-features = false, features = ["mkv", "ogg", "aac"] }
+sys-locale = "0.3.2"
+tar = { version = "0.4.46", default-features = false }
+tokio = { version = "1.53.2", features = ["rt-multi-thread", "macros", "sync", "time", "net", "io-util"] }
+tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect", "native-tls"] }
+unicode-normalization = "0.1.26"
+url = "2.5.8"
+uuid = { version = "1.27", features = ["v4"] }
+zip = { version = "9.8.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3.6.3", features = ["windows-native"] }
+windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Media_Audio", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_IO", "Win32_System_Kernel", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Pipes", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_HiDpi", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3.6.3", features = ["sync-secret-service", "crypto-rust"] }
+openssl = { version = "0.10", features = ["vendored"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3.6.3", features = ["apple-native"] }
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+cpal = "0.18.2"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+env_logger = { version = "0.11.11", default-features = false, features = ["humantime"] }
+tempfile = "3"
+tokio = { version = "1.53.2", features = ["test-util"] }

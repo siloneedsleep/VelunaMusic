@@ -37,6 +37,7 @@ function renderRelease() {
   const latestTag = document.getElementById("latest-tag");
   const latestDate = document.getElementById("latest-date");
   const winMeta = document.getElementById("asset-win-meta");
+  const winLiteMeta = document.getElementById("asset-win-lite-meta");
   const shaLink = document.getElementById("asset-sha-link");
   const mobileTag = document.getElementById("mobile-tag");
   const mobileDate = document.getElementById("mobile-date");
@@ -48,8 +49,9 @@ function renderRelease() {
     const pub = formatDate(cachedRelease.published_at, lang);
     const assets = Array.isArray(cachedRelease.assets) ? cachedRelease.assets : [];
     const winAsset =
-      assets.find((a) => /windows.*\.exe$/i.test(a.name) && a.size > 0) ||
-      assets.find((a) => /\.exe$/i.test(a.name) && a.size > 0);
+      assets.find((a) => !/lite/i.test(a.name) && /windows.*\.exe$/i.test(a.name) && a.size > 0) ||
+      assets.find((a) => !/lite/i.test(a.name) && /\.exe$/i.test(a.name) && a.size > 0);
+    const winLiteAsset = assets.find((a) => /lite.*\.exe$/i.test(a.name) && a.size > 0);
     const shaAsset = assets.find((a) => /sha256/i.test(a.name));
 
     if (heroTag) heroTag.textContent = `${tag} · Windows x64`;
@@ -61,6 +63,11 @@ function renderRelease() {
       const sizeStr = formatBytes(winAsset.size);
       if (heroMeta) heroMeta.textContent = sizeStr || "EXE";
       if (winMeta) winMeta.textContent = `Windows 11 x64 · ${sizeStr}`;
+    }
+
+    if (winLiteAsset && winLiteMeta) {
+      const liteSize = formatBytes(winLiteAsset.size);
+      winLiteMeta.textContent = `Windows 11 x64 · ${liteSize} · Native Rust`;
     }
 
     if (

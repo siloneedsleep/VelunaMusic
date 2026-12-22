@@ -1,6 +1,6 @@
 // ==WindhawkMod==
 // @id              halo-island
-// @name            HaloIsland
+// @name            HaloIsland (English)
 // @description     A GPU Liquid Glass Dynamic Island for Windows 11 with modular dashboards, VelunaMusic companion bridge, and taskbar dock.
 // @version         1.0.0
 // @author          Silo
@@ -30,7 +30,7 @@
 - **Kinetic Motion Physics**: G2 continuous superellipse corners, velocity-coupled elastic spring deformation, a triple-helix **Comet** timeline scrubber, and angular-momentum vinyl artwork (`DiscMotion`).
 - **15+ Modular Dashboards**: SMTC multi-source media switcher, 24-band WASAPI FFT visualizers (`Bars`, `Orb`, `Plasma`, `Led`), synced karaoke lyrics with disk caching and Bluetooth latency profiles, monthly calendar, `wttr.in` weather, hardware monitor (CPU, GPU, RAM, Disk, Network) + compact performance HUD, drag-and-drop File Tray shelf, Quick Lookup, Pomodoro focus timer, toast notifications, clipboard previews, Bluetooth battery alerts, volume/brightness/battery/Caps Lock HUDs, Do Not Disturb, and mic/camera privacy dots.
 - **Native VelunaMusic Companion Bridge**: Connects lazily over `\\.\pipe\veluna_halo_v1` (verified via SQOS, same-session/same-user SID, and `VelunaMusic.exe` server identity) when [VelunaMusic](https://github.com/siloneedsleep/VelunaMusic) is running—unlocking zero-network synced karaoke lyrics, **Like**, **Shuffle**, **Repeat**, and **Up Next** queue controls on the island, album-accent & avatar sync, and **Minimize-to-Island** handoff. Sleeps at 0% CPU and falls back seamlessly to Windows SMTC + LRCLIB when VelunaMusic is closed.
-- **Bilingual Interface (`English` & `Tiếng Việt`)**: Automatically follows your Windows UI language or switches explicitly via `Modules -> Interface language`.
+- **English Edition**: Clean English interface and metadata (switchable via `Modules -> Interface language`).
 
 ## Quick Interactions
 - **Hover / Click**: Expand the active dashboard (media, clock, calendar, weather, hardware monitor, file tray, or lyrics).
@@ -257,13 +257,13 @@ HaloIsland builds upon open-source concepts and MIT-licensed Windhawk mod founda
     - "120": 120 FPS
     - "144": 144 FPS
 - Modules:
-  - Language: auto
+  - Language: en
     $name: Interface language
     $description: Display language for HUD labels and context menus.
     $options:
     - auto: Automatic (follow Windows)
     - en: English
-    - vi: Vietnamese (Tiếng Việt)
+    - vi: Vietnamese
   - VelunaIntegration: true
     $name: VelunaMusic ecosystem bridge
     $description: Connect lazily to VelunaMusic via local Named Pipe for zero-latency synced lyrics, Like/Shuffle/Repeat controls, Up Next queue, custom avatar sync, and Minimize-to-Island handoff. Falls back to SMTC when closed.
@@ -735,6 +735,11 @@ namespace FileTrayLayout {
     constexpr float kClearBtnSize = 24.0f;
     constexpr float kClearBtnTop = 16.0f;
     constexpr float kPasteBtnGap = 4.0f;
+
+    constexpr float kTriggerMarginX = 2.0f;
+    constexpr float kTriggerMarginY = 2.0f;
+    constexpr float kDropZoneMaxWidth = 240.0f;
+    constexpr float kDropZoneMaxHeight = 132.0f;
 
     constexpr int VisibleRowCapacity(float contentHeight) {
         const float span = contentHeight - kListBottomInset - kListTop + kRowGap;
@@ -1619,6 +1624,7 @@ bool g_hotkeyRegistered = false;
 
 std::atomic<bool> g_autoHiddenParked = false;
 std::atomic<bool> g_fullscreenOverrideVisible = false;
+std::atomic<bool> g_fullscreenHoverReveal = false;
 std::atomic<bool> g_isFullscreen = false;
 std::atomic<double> g_hotkeyUnhideUntil = 0.0;
 FILETIME g_prevIdleTime = {};
@@ -1878,108 +1884,7 @@ std::wstring FormatIslandDate(const SYSTEMTIME& local, const std::wstring& custo
 
 const wchar_t* Loc(const wchar_t* key) {
     if (!key) return L"";
-    if (!IsVietnameseUi()) return key;
-    struct Row { const wchar_t* en; const wchar_t* vi; };
-    static constexpr Row kVi[] = {
-        {L"Media", L"Nhạc"},
-        {L"Calendar", L"Lịch"},
-        {L"Weather", L"Thời tiết"},
-        {L"Hardware Monitor", L"Giám sát phần cứng"},
-        {L"File Tray", L"Khay tệp"},
-        {L"Bluetooth", L"Bluetooth"},
-        {L"Copied", L"Đã sao chép"},
-        {L"Volume", L"Âm lượng"},
-        {L"Brightness", L"Độ sáng"},
-        {L"Muted", L"Đã tắt tiếng"},
-        {L"Low Battery", L"Pin yếu"},
-        {L"Charging", L"Đang sạc"},
-        {L"Connected", L"Đã kết nối"},
-        {L"Disconnected", L"Đã ngắt kết nối"},
-        {L"Do Not Disturb", L"Không làm phiền"},
-        {L"On", L"Bật"},
-        {L"Off", L"Tắt"},
-        {L"Caps Lock", L"Caps Lock"},
-        {L"Num Lock", L"Num Lock"},
-        {L"Clipboard", L"Bộ nhớ tạm"},
-        {L"Lyrics", L"Lời bài hát"},
-        {L"Fetching lyrics...", L"Đang tải lời bài hát..."},
-        {L"No lyrics found", L"Không tìm thấy lời"},
-        {L"No lyrics found for this track.", L"Không tìm thấy lời cho bài hát này."},
-        {L"No synced lyrics", L"Chưa có lời đồng bộ"},
-        {L"Drag files here", L"Kéo thả tệp vào đây"},
-        {L"Feels Like", L"Cảm giác như"},
-        {L"Humidity", L"Độ ẩm"},
-        {L"Wind", L"Gió"},
-        {L"Loading...", L"Đang tải..."},
-        {L"Locating...", L"Đang định vị..."},
-        {L"Auto", L"Tự động"},
-        {L"Media source", L"Nguồn phát"},
-        {L"Unknown", L"Không rõ"},
-        {L"Clear", L"Xóa"},
-        {L"Recent", L"Gần đây"},
-        {L"Look up", L"Tra cứu"},
-        {L"Looking up...", L"Đang tra cứu..."},
-        {L"No result found", L"Không tìm thấy kết quả"},
-        {L"Search a word or phrase", L"Tìm từ hoặc cụm từ"},
-        {L"Type a word or phrase, then press Enter", L"Nhập từ hoặc cụm từ rồi nhấn Enter"},
-        {L"Playing from %s", L"Đang phát từ %s"},
-        {L"Paused on %s", L"Đã tạm dừng tại %s"},
-        {L"Show Island", L"Hiện đảo nổi"},
-        {L"Hide Island", L"Ẩn đảo nổi"},
-        {L"Dismiss", L"Đóng"},
-        {L"Focus Timer", L"Đồng hồ tập trung"},
-        {L"Break Timer", L"Nghỉ giải lao"},
-        {L"Start 25 min Focus", L"Bắt đầu tập trung 25 phút"},
-        {L"Start 50 min Focus", L"Bắt đầu tập trung 50 phút"},
-        {L"Start 5 min Break", L"Bắt đầu nghỉ 5 phút"},
-        {L"Pause Timer", L"Tạm dừng đồng hồ"},
-        {L"Resume Timer", L"Tiếp tục đồng hồ"},
-        {L"Stop Timer", L"Dừng đồng hồ"},
-        {L"Paste from clipboard", L"Dán từ bộ nhớ tạm"},
-        {L"Clear tray", L"Xóa khay tệp"},
-        {L"Pin expanded", L"Ghim mở rộng"},
-        {L"Hide game overlay", L"Ẩn lớp phủ hiệu năng"},
-        {L"Show game overlay", L"Hiện lớp phủ hiệu năng"},
-        {L"G2 Pill", L"Viên thuốc G2"},
-        {L"Windows 11 Flyout", L"Bảng nổi Windows 11"},
-        {L"Top Notch", L"Tai thỏ cạnh trên"},
-        {L"Top Notch (unavailable at bottom)", L"Tai thỏ cạnh trên (không khả dụng ở đáy)"},
-        {L"Shape style", L"Kiểu hình dạng"},
-        {L"Expand on click", L"Mở rộng khi bấm"},
-        {L"Expand on hover", L"Mở rộng khi rê chuột"},
-        {L"Show lyrics on collapsed island", L"Hiện lời bài hát khi thu gọn"},
-        {L"Pin lyrics as first tab", L"Ghim lời bài hát làm thẻ đầu"},
-        {L"Show lyrics in media tab", L"Hiện nút lời trong thẻ nhạc"},
-        {L"Clear lyrics cache", L"Xóa bộ đệm lời bài hát"},
-        {L"Lyrics sync", L"Đồng bộ lời bài hát"},
-        {L"Speakers", L"Loa"},
-        {L"Earlier +10 ms", L"Sớm hơn +10 ms"},
-        {L"Earlier +50 ms", L"Sớm hơn +50 ms"},
-        {L"Earlier +250 ms", L"Sớm hơn +250 ms"},
-        {L"Later -10 ms", L"Trễ hơn -10 ms"},
-        {L"Later -50 ms", L"Trễ hơn -50 ms"},
-        {L"Later -250 ms", L"Trễ hơn -250 ms"},
-        {L"Reset this profile", L"Đặt lại cấu hình này"},
-        {L"100% (opaque)", L"100% (đục hoàn toàn)"},
-        {L"Theme default", L"Mặc định chủ đề"},
-        {L"Transparency", L"Độ trong suốt"},
-        {L"Custom Colors", L"Màu tùy chỉnh"},
-        {L"Theme", L"Giao diện"},
-        {L"Open Windhawk settings", L"Mở cài đặt Windhawk"},
-        {L"Obsidian (default)", L"Đá núi lửa (mặc định)"},
-        {L"Graphite", L"Than chì"},
-        {L"Slate", L"Đá phiến"},
-        {L"Nord", L"Bắc Âu (Nord)"},
-        {L"Evergreen", L"Xanh thường xuân"},
-        {L"Espresso", L"Cà phê espresso"},
-        {L"Plum", L"Mận tím"},
-        {L"Porcelain (light)", L"Sứ (sáng)"},
-        {L"Up Next", L"Tiếp theo"},
-        {L"Queue empty", L"Danh sách phát trống"},
-    };
-    for (const Row& r : kVi) {
-        if (wcscmp(key, r.en) == 0) return r.vi;
-    }
+    (void)IsVietnameseUi();
     return key;
 }
 
@@ -2555,6 +2460,8 @@ D2D1_COLOR_F EnsureContrastAgainstBackground(D2D1_COLOR_F candidate, D2D1_COLOR_
 }
 
 
+inline HMONITOR GetAnchorMonitorFor(int targetMonitor);
+
 bool IsForegroundFullscreen(HWND targetHwnd) {
     HWND fg = GetForegroundWindow();
     if (!fg || fg == targetHwnd || fg == GetDesktopWindow() || fg == GetShellWindow()) {
@@ -2566,26 +2473,48 @@ bool IsForegroundFullscreen(HWND targetHwnd) {
     wchar_t className[256] = {};
     GetClassNameW(fg, className, 256);
     if (wcscmp(className, L"WorkerW") == 0 || wcscmp(className, L"Progman") == 0 ||
-        wcscmp(className, L"Shell_TrayWnd") == 0) {
+        wcscmp(className, L"Shell_TrayWnd") == 0 ||
+        wcscmp(className, L"Shell_SecondaryTrayWnd") == 0 ||
+        wcscmp(className, L"NotifyIconOverflowWindow") == 0) {
+        return false;
+    }
+
+    HMONITOR hMon = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
+    HMONITOR anchorMon = GetAnchorMonitorFor(g_settings.targetMonitor);
+    if (anchorMon && hMon != anchorMon) {
+        return false;
+    }
+
+    MONITORINFO mi = { sizeof(MONITORINFO) };
+    if (!GetMonitorInfoW(hMon, &mi)) {
         return false;
     }
 
     RECT clientRect = {};
-    if (!GetClientRect(fg, &clientRect)) return false;
-    POINT pt = {0, 0};
-    ClientToScreen(fg, &pt);
-    clientRect.left += pt.x;
-    clientRect.right += pt.x;
-    clientRect.top += pt.y;
-    clientRect.bottom += pt.y;
+    if (GetClientRect(fg, &clientRect)) {
+        POINT pt = {0, 0};
+        ClientToScreen(fg, &pt);
+        clientRect.left += pt.x;
+        clientRect.right += pt.x;
+        clientRect.top += pt.y;
+        clientRect.bottom += pt.y;
 
-    HMONITOR hMon = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
-    MONITORINFO mi = { sizeof(MONITORINFO) };
-    if (GetMonitorInfoW(hMon, &mi)) {
-        if (clientRect.left <= mi.rcMonitor.left &&
-            clientRect.top <= mi.rcMonitor.top &&
-            clientRect.right >= mi.rcMonitor.right &&
-            clientRect.bottom >= mi.rcMonitor.bottom) {
+        if (clientRect.left <= mi.rcMonitor.left + 1 &&
+            clientRect.top <= mi.rcMonitor.top + 1 &&
+            clientRect.right >= mi.rcMonitor.right - 1 &&
+            clientRect.bottom >= mi.rcMonitor.bottom - 1) {
+            return true;
+        }
+    }
+
+    const LONG_PTR style = GetWindowLongPtrW(fg, GWL_STYLE);
+    if ((style & WS_CAPTION) == 0) {
+        RECT winRect = {};
+        if (GetWindowRect(fg, &winRect) &&
+            winRect.left <= mi.rcMonitor.left + 1 &&
+            winRect.top <= mi.rcMonitor.top + 1 &&
+            winRect.right >= mi.rcMonitor.right - 1 &&
+            winRect.bottom >= mi.rcMonitor.bottom - 1) {
             return true;
         }
     }
@@ -4056,8 +3985,8 @@ void EnsureTopmost(HWND hwnd, const RECT* pillScreenRect = nullptr) {
 RECT GetIslandDockRect() {
     RECT work = GetAnchorWorkRect();
     const float scale = g_settings.sizeScale;
-    const int dockWidth = static_cast<int>(std::max(280.0f, 340.0f * scale));
-    const int dockHeight = static_cast<int>(std::max(48.0f, 56.0f * scale));
+    const int dockWidth = static_cast<int>(std::max(160.0f, 200.0f * scale));
+    const int dockHeight = static_cast<int>(std::max(36.0f, 44.0f * scale));
     const bool flushTop = g_settings.notchStyle || g_settings.borderMergedMode;
 
     int x = work.left + (work.right - work.left - dockWidth) / 2;
@@ -4103,6 +4032,54 @@ RECT GetIslandDockRect() {
     } else {
         r.top = std::min(y, static_cast<int>(work.top));
         r.bottom = y + dockHeight;
+    }
+    return r;
+}
+
+namespace FullscreenRevealLayout {
+    constexpr float kMinHalfWidth = 90.0f;
+    constexpr float kMarginX = 24.0f;
+    constexpr int kStripHeight = 12;
+    constexpr int kExpandedHoldMargin = 16;
+    constexpr double kHideGraceSeconds = 0.50;
+}
+
+RECT GetFullscreenRevealRect(float pillWidthPx = 0.0f) {
+    RECT work = GetAnchorWorkRect();
+    HMONITOR mon = GetAnchorMonitorFor(g_settings.targetMonitor);
+    MONITORINFO mi = {sizeof(mi)};
+    const RECT bounds = GetMonitorInfoW(mon, &mi) ? mi.rcMonitor : work;
+
+    const float halfWidth = std::max(pillWidthPx * 0.5f, FullscreenRevealLayout::kMinHalfWidth) +
+                            FullscreenRevealLayout::kMarginX;
+    const int revealWidth = static_cast<int>(std::lround(halfWidth * 2.0f));
+
+    int centerX = (bounds.left + bounds.right) / 2;
+    switch (g_settings.position) {
+        case Position::TopLeft:
+        case Position::BottomLeft:
+            centerX = bounds.left + 16 + static_cast<int>(std::lround(
+                std::max(pillWidthPx * 0.5f, FullscreenRevealLayout::kMinHalfWidth)));
+            break;
+        case Position::TopRight:
+        case Position::BottomRight:
+            centerX = bounds.right - 16 - static_cast<int>(std::lround(
+                std::max(pillWidthPx * 0.5f, FullscreenRevealLayout::kMinHalfWidth)));
+            break;
+        default:
+            break;
+    }
+    centerX += g_settings.offsetX;
+
+    RECT r;
+    r.left = centerX - revealWidth / 2;
+    r.right = r.left + revealWidth;
+    if (IsBottomPosition(g_settings.position)) {
+        r.bottom = bounds.bottom;
+        r.top = bounds.bottom - FullscreenRevealLayout::kStripHeight;
+    } else {
+        r.top = bounds.top;
+        r.bottom = bounds.top + FullscreenRevealLayout::kStripHeight;
     }
     return r;
 }
@@ -22350,18 +22327,23 @@ std::atomic<int64_t> g_lastMouseWakeCheckMs = 0;
 
 LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
     if (nCode == HC_ACTION && wParam == WM_MOUSEMOVE &&
-        g_settings.unhideOnHover &&
         g_autoHiddenParked.load(std::memory_order_relaxed)) {
-        const int64_t nowMs = static_cast<int64_t>(GetTickCount64());
-        const int64_t last = g_lastMouseWakeCheckMs.load(std::memory_order_relaxed);
-        if (nowMs - last >= 60) {
-            g_lastMouseWakeCheckMs.store(nowMs, std::memory_order_relaxed);
-            auto* info = reinterpret_cast<MSLLHOOKSTRUCT*>(lParam);
-            HWND hwnd = g_hwnd;
-            RECT dockRect = GetIslandDockRect();
-            if (hwnd && PtInRect(&dockRect, info->pt)) {
-                g_autoHiddenParked = false;
-                PostMessageW(hwnd, WM_APP_MOUSE_WAKE, 0, 0);
+        const bool inFs = g_isFullscreen.load(std::memory_order_relaxed);
+        if (inFs || g_settings.unhideOnHover) {
+            const int64_t nowMs = static_cast<int64_t>(GetTickCount64());
+            const int64_t last = g_lastMouseWakeCheckMs.load(std::memory_order_relaxed);
+            if (nowMs - last >= 60) {
+                g_lastMouseWakeCheckMs.store(nowMs, std::memory_order_relaxed);
+                auto* info = reinterpret_cast<MSLLHOOKSTRUCT*>(lParam);
+                HWND hwnd = g_hwnd;
+                const RECT hitRect = inFs ? GetFullscreenRevealRect() : GetIslandDockRect();
+                if (hwnd && PtInRect(&hitRect, info->pt)) {
+                    if (inFs) {
+                        g_fullscreenHoverReveal.store(true, std::memory_order_relaxed);
+                    }
+                    g_autoHiddenParked = false;
+                    PostMessageW(hwnd, WM_APP_MOUSE_WAKE, 0, 0);
+                }
             }
         }
     }
@@ -22370,7 +22352,7 @@ LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
 
 
 static bool MouseWakeHookWanted() {
-    return g_settings.unhideOnHover &&
+    return (g_settings.unhideOnHover || g_isFullscreen.load(std::memory_order_relaxed)) &&
            g_autoHiddenParked.load(std::memory_order_relaxed);
 }
 
@@ -22890,6 +22872,41 @@ DWORD PickTrayDropEffect(DWORD allowed) {
 }
 
 
+bool IsPointInFileTrayZone(POINT screenPt) {
+    HWND hwnd = g_hwnd;
+    if (!hwnd || !g_pillClientRect.valid) return false;
+
+    const PillClientRect& r = g_pillClientRect;
+    if (r.right - r.left <= 1.0f || r.bottom - r.top <= 1.0f) return false;
+
+    POINT tl = {static_cast<LONG>(std::lround(r.left)),
+                static_cast<LONG>(std::lround(r.top))};
+    POINT br = {static_cast<LONG>(std::lround(r.right)),
+                static_cast<LONG>(std::lround(r.bottom))};
+    ClientToScreen(hwnd, &tl);
+    ClientToScreen(hwnd, &br);
+
+    RECT exactPill = {tl.x, tl.y, br.x, br.y};
+    InflateRect(&exactPill, 2, 2);
+    if (!PtInRect(&exactPill, screenPt)) return false;
+
+    const float scale = std::max(0.5f, GetSettingsCopy().sizeScale);
+    const float baseW = static_cast<float>(br.x - tl.x);
+    const float baseH = static_cast<float>(br.y - tl.y);
+    const float cx = (tl.x + br.x) * 0.5f;
+    const float cy = (tl.y + br.y) * 0.5f;
+    const float halfW = std::min(baseW * 0.5f + 2.0f, FileTrayLayout::kDropZoneMaxWidth * 0.5f * scale);
+    const float halfH = std::min(baseH * 0.5f + 2.0f, FileTrayLayout::kDropZoneMaxHeight * 0.5f * scale);
+
+    const RECT zone = {
+        static_cast<LONG>(std::lround(cx - halfW)),
+        static_cast<LONG>(std::lround(cy - halfH)),
+        static_cast<LONG>(std::lround(cx + halfW)),
+        static_cast<LONG>(std::lround(cy + halfH))
+    };
+    return PtInRect(&zone, screenPt) != FALSE;
+}
+
 class TrayDropTarget final : public IDropTarget {
    public:
     STDMETHODIMP QueryInterface(REFIID riid, void** ppv) override {
@@ -22909,14 +22926,17 @@ class TrayDropTarget final : public IDropTarget {
         return static_cast<ULONG>(r);
     }
 
-    STDMETHODIMP DragEnter(IDataObject* data, DWORD, POINTL, DWORD* effect) override {
+    STDMETHODIMP DragEnter(IDataObject* data, DWORD, POINTL pt, DWORD* effect) override {
         accept_ = false;
+        overZone_ = false;
         if (!g_trayInternalDrag.load() && TrayModuleEnabled() && data) {
             FORMATETC fmt = {CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
             accept_ = (data->QueryGetData(&fmt) == S_OK);
         }
 
-        if (accept_) {
+        const bool inZone = accept_ && IsPointInFileTrayZone(POINT{pt.x, pt.y});
+        if (inZone) {
+            overZone_ = true;
             tab_ = FileTrayTabIndex(GetSettingsCopy());
             if (tab_ >= 0) {
                 g_idleTab = tab_;
@@ -22927,32 +22947,51 @@ class TrayDropTarget final : public IDropTarget {
             TriggerNudge();
         }
         if (effect) {
-            *effect = accept_ ? PickTrayDropEffect(*effect) : DROPEFFECT_NONE;
+            *effect = inZone ? PickTrayDropEffect(*effect) : DROPEFFECT_NONE;
         }
         return S_OK;
     }
 
-    STDMETHODIMP DragOver(DWORD, POINTL, DWORD* effect) override {
-        if (accept_ && tab_ >= 0) {
+    STDMETHODIMP DragOver(DWORD, POINTL pt, DWORD* effect) override {
+        const bool inZone = accept_ && IsPointInFileTrayZone(POINT{pt.x, pt.y});
+        if (inZone != overZone_) {
+            overZone_ = inZone;
+            if (inZone) {
+                tab_ = FileTrayTabIndex(GetSettingsCopy());
+                if (tab_ >= 0) {
+                    g_idleTab = tab_;
+                }
+                g_trayDragOver = true;
+                g_clickExpanded = true;
+                g_layoutDirty = true;
+                TriggerNudge();
+            } else {
+                g_trayDragOver = false;
+                g_layoutDirty = true;
+            }
+        } else if (inZone && tab_ >= 0) {
             g_idleTab = tab_;
         }
         if (effect) {
-            *effect = accept_ ? PickTrayDropEffect(*effect) : DROPEFFECT_NONE;
+            *effect = inZone ? PickTrayDropEffect(*effect) : DROPEFFECT_NONE;
         }
         return S_OK;
     }
 
     STDMETHODIMP DragLeave() override {
         accept_ = false;
+        overZone_ = false;
         g_trayDragOver = false;
         g_layoutDirty = true;
         return S_OK;
     }
 
-    STDMETHODIMP Drop(IDataObject* data, DWORD, POINTL, DWORD* effect) override {
+    STDMETHODIMP Drop(IDataObject* data, DWORD, POINTL pt, DWORD* effect) override {
         std::vector<std::wstring> paths;
-        const bool ok = accept_ && ExtractDropPaths(data, &paths);
+        const bool inZone = accept_ && IsPointInFileTrayZone(POINT{pt.x, pt.y});
+        const bool ok = inZone && ExtractDropPaths(data, &paths);
         accept_ = false;
+        overZone_ = false;
 
         if (ok) {
             AddPathsToFileTray(paths);
@@ -22974,6 +23013,7 @@ class TrayDropTarget final : public IDropTarget {
    private:
     std::atomic<LONG> refs_{1};
     bool accept_ = false;
+    bool overZone_ = false;
     int tab_ = -1;
 };
 
@@ -23088,7 +23128,12 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
         case WM_DROPFILES: {
             HDROP drop = reinterpret_cast<HDROP>(wParam);
-            if (!g_settings.fileTrayModule) {
+            POINT dropPt = {};
+            const bool hasPt = DragQueryPoint(drop, &dropPt) != FALSE;
+            if (hasPt) {
+                ClientToScreen(hwnd, &dropPt);
+            }
+            if (!g_settings.fileTrayModule || (hasPt && !IsPointInFileTrayZone(dropPt))) {
                 DragFinish(drop);
                 return 0;
             }
@@ -23256,30 +23301,20 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
 
         case WM_NCHITTEST: {
+            if (!g_pillClientRect.valid) {
+                return HTTRANSPARENT;
+            }
             POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
             ScreenToClient(hwnd, &pt);
 
-
-            if (g_pillClientRect.valid) {
-                const PillClientRect& r = g_pillClientRect;
-                if (pt.x < r.left || pt.x > r.right || pt.y < r.top || pt.y > r.bottom) {
-                    return HTTRANSPARENT;
-                }
-                return HTCLIENT;
+            const PillClientRect& r = g_pillClientRect;
+            if (r.right - r.left <= 1.0f || r.bottom - r.top <= 1.0f) {
+                return HTTRANSPARENT;
             }
-
-            RECT clientRect = {};
-            GetClientRect(hwnd, &clientRect);
-
-            const int minX = static_cast<int>(kRenderPadX);
-            const int maxX = clientRect.right - static_cast<int>(kRenderPadX);
-            const int minY = (g_settings.notchStyle || g_settings.borderMergedMode) ? 0 : static_cast<int>(kRenderPadY);
-            const int maxY = clientRect.bottom - static_cast<int>(kRenderPadY);
-
-            if (maxX > minX && maxY > minY) {
-                if (pt.x < minX || pt.x > maxX || pt.y < minY || pt.y > maxY) {
-                    return HTTRANSPARENT;
-                }
+            constexpr float kHitTolerance = 2.0f;
+            if (pt.x < r.left - kHitTolerance || pt.x > r.right + kHitTolerance ||
+                pt.y < r.top - kHitTolerance || pt.y > r.bottom + kHitTolerance) {
+                return HTTRANSPARENT;
             }
             return HTCLIENT;
         }
@@ -24234,14 +24269,34 @@ DWORD WINAPI RenderThreadProc(void*) {
 
                 setHighResTimer(false);
                 if (parkedForFullscreen) {
-                    MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, 1500, QS_ALLINPUT);
-                    const bool stillFullscreen =
-                        g_settings.autoHideFullscreen && IsForegroundFullscreen(hwnd);
-                    g_isFullscreen.store(stillFullscreen, std::memory_order_relaxed);
-                    if (!stillFullscreen) {
-                        g_fullscreenOverrideVisible = false;
-                        g_autoHiddenParked = false;
-                    } else if (g_fullscreenOverrideVisible.load()) {
+                    static double lastParkedFsCheck = 0.0;
+                    MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, 60, QS_ALLINPUT);
+
+                    POINT pollPt = {};
+                    if (GetCursorPos(&pollPt)) {
+                        const RECT revealRect = GetFullscreenRevealRect();
+                        if (PtInRect(&revealRect, pollPt)) {
+                            g_fullscreenHoverReveal.store(true, std::memory_order_relaxed);
+                            g_autoHiddenParked = false;
+                            nextFrameTarget = std::chrono::steady_clock::now();
+                            continue;
+                        }
+                    }
+
+                    const double pollNow = NowSeconds();
+                    if (pollNow - lastParkedFsCheck >= 0.5) {
+                        lastParkedFsCheck = pollNow;
+                        const bool stillFullscreen =
+                            g_settings.autoHideFullscreen && IsForegroundFullscreen(hwnd);
+                        g_isFullscreen.store(stillFullscreen, std::memory_order_relaxed);
+                        if (!stillFullscreen) {
+                            g_fullscreenOverrideVisible = false;
+                            g_fullscreenHoverReveal = false;
+                            g_autoHiddenParked = false;
+                        }
+                    }
+                    if (g_fullscreenOverrideVisible.load() ||
+                        g_fullscreenHoverReveal.load(std::memory_order_relaxed)) {
                         g_autoHiddenParked = false;
                     }
                 } else {
@@ -24270,6 +24325,8 @@ DWORD WINAPI RenderThreadProc(void*) {
             wasAutoHiddenParked = false;
             justUnhidden = true;
             ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
             lastInteractionTime = NowSeconds();
             g_layoutDirty = true;
             previousFrame = std::chrono::steady_clock::now();
@@ -24478,21 +24535,59 @@ DWORD WINAPI RenderThreadProc(void*) {
 
         static bool isFullscreen = false;
         static double lastFullscreenCheck = -1.0;
+        static double fullscreenRevealHoldUntil = 0.0;
         if (now - lastFullscreenCheck > 0.5) {
             const bool newFullscreen = g_settings.autoHideFullscreen && IsForegroundFullscreen(hwnd);
             if (isFullscreen && !newFullscreen) {
-
-
                 g_fullscreenOverrideVisible = false;
+                g_fullscreenHoverReveal = false;
+                fullscreenRevealHoldUntil = 0.0;
             }
             isFullscreen = newFullscreen;
             g_isFullscreen.store(isFullscreen, std::memory_order_relaxed);
             lastFullscreenCheck = now;
         }
 
+        bool fullscreenHoverRevealed = false;
+        if (isFullscreen) {
+            const float currentPillW =
+                widthSpring.value > 1.0f ? widthSpring.value : 0.0f;
+            const RECT revealRect = GetFullscreenRevealRect(currentPillW);
+            const bool inRevealStrip = PtInRect(&revealRect, cursor) != FALSE;
+            const bool wakeFromReveal = g_fullscreenHoverReveal.exchange(false, std::memory_order_relaxed);
+            RECT holdPillRect = pillRect;
+            InflateRect(&holdPillRect,
+                        FullscreenRevealLayout::kExpandedHoldMargin,
+                        FullscreenRevealLayout::kExpandedHoldMargin);
+            const bool hoveringRevealedPill =
+                widthSpring.value > 1.0f && heightSpring.value > 1.0f &&
+                (hover || PtInRect(&holdPillRect, cursor) != FALSE);
+            if (inRevealStrip || wakeFromReveal || hoveringRevealedPill) {
+                const bool wasHiddenInFs = (now >= fullscreenRevealHoldUntil);
+                fullscreenRevealHoldUntil = now + FullscreenRevealLayout::kHideGraceSeconds;
+                if (wakeFromReveal || wasHiddenInFs) {
+                    ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+                    SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                    if (wakeFromReveal) {
+                        justUnhidden = false;
+                        nudgeSpring.value = -10.0f;
+                        nudgeSpring.velocity = 0.0f;
+                        nudgeSpring.target = 0.0f;
+                    }
+                }
+            }
+            fullscreenHoverRevealed = (now < fullscreenRevealHoldUntil);
+        }
+
+        const bool fullscreenSuppressed =
+            isFullscreen &&
+            !g_fullscreenOverrideVisible.load(std::memory_order_relaxed) &&
+            !fullscreenHoverRevealed;
 
         static double lastTopmostCheck = 0.0;
-        if (!isFullscreen && !g_manuallyHidden.load() && !g_autoHiddenParked.load() &&
+        if ((!isFullscreen || !fullscreenSuppressed) &&
+            !g_manuallyHidden.load() && !g_autoHiddenParked.load() &&
             now - lastTopmostCheck > 1.0) {
             EnsureTopmost(hwnd, &pillRect);
             lastTopmostCheck = now;
@@ -24588,8 +24683,6 @@ DWORD WINAPI RenderThreadProc(void*) {
             }
         }
 
-        const bool fullscreenSuppressed =
-            isFullscreen && !g_fullscreenOverrideVisible.load(std::memory_order_relaxed);
         if ((isHidden || fullscreenSuppressed) && !privacyActive && !pinned && !isHoverExpanded && !isTransientAlert) {
             primary.width = 0.0f;
             primary.height = 0.0f;
@@ -24686,14 +24779,18 @@ DWORD WINAPI RenderThreadProc(void*) {
             g_state.system.renderFps = ClampInt(static_cast<int>(1.0f / std::max(dt, 0.001f) + 0.5f), 0, 1000);
         }
 
-        const bool cursorOnPill = hover ||
-                                  g_scrubbing.load(std::memory_order_relaxed) ||
-                                  g_trayDragOver.load(std::memory_order_relaxed) ||
-                                  ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0 && PtInRect(&pillRect, cursor));
+        bool cursorInExactPill = false;
+        if (widthSpring.value > 1.0f && heightSpring.value > 1.0f) {
+            RECT exactPillRect = pillRect;
+            InflateRect(&exactPillRect, 2, 2);
+            cursorInExactPill = PtInRect(&exactPillRect, cursor) != FALSE;
+        }
+        const bool cursorOnPill = cursorInExactPill ||
+                                  g_scrubbing.load(std::memory_order_relaxed);
 
 
         const bool ctrlHeld = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
-        const bool ctrlHoverCT = hover && ctrlHeld && !g_lookupUi.open;
+        const bool ctrlHoverCT = cursorInExactPill && ctrlHeld && !g_lookupUi.open;
 
         SetClickThrough(hwnd, !cursorOnPill || ctrlHoverCT);
 
