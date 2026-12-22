@@ -321,6 +321,10 @@ impl HaloIpcState {
         }
     }
 
+    pub fn has_clients(&self) -> bool {
+        self.tx.receiver_count() > 0
+    }
+
     pub fn trigger_crossfade(&self, direction: i32) {
         let dir = if direction < 0 { -1 } else { 1 };
         if let Some(line) = format_crossfade_trigger_line(dir) {

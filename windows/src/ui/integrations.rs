@@ -87,7 +87,9 @@ impl App {
         }
 
         // Drain inbound commands from HaloIsland.
+        let mut state_dirty = false;
         while let Ok(cmd) = self.halo_cmd_rx.try_recv() {
+            state_dirty = true;
             match cmd.cmd.as_str() {
                 "play_pause" | "toggle" => self.toggle(),
                 "play" => {
@@ -102,36 +104,54 @@ impl App {
                 }
                 "next" => self.next(),
                 "prev" | "previous" => self.prev(),
-                "seek" => {
+                "seek_ms" | "seek" => {
                     if let Some(ms) = cmd.position_ms {
-                        self.seek_to(Duration::from_millis(ms.max(0) as u64));
-                    }
-                }
-                "shuffle" => self.toggle_shuffle(),
-                "repeat" => {
-                    self.queue.repeat = match self.queue.repeat {
-                        super::Repeat::Off => super::Repeat::All,
-                        super::Repeat::All => super::Repeat::One,
-                        super::Repeat::One => super::Repeat::Off,
-                    };
-                }
-                "play_queue_index" => {
-                    if let Some(idx) = cmd.index {
-                        let idx = idx.max(0) as usize;
-                        if idx < self.queue.entries.len() {
-                            self.queue.index = Some(idx);
-                            self.play_current();
+                        let clamped_ms = ms.max(0) as u64;
+                        let secs = (clamped_ms as f32) / 1000.0;
+                        let len = self.seek_length();
+                        if len > 0.0 {
+                            self.apply(super::Action::Seek(secs.min(len)));
+                        } else {
+                            self.seek_to(Duration::from_millis(clamped_ms));
                         }
                     }
                 }
-                "show" | "restore" | "focus" => {
-                    self.in_tray = false;
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                "toggle_shuffle" | "shuffle" => self.toggle_shuffle(),
+                "toggle_like" | "like" => {
+                    let want_like = !self.heard_liked();
+                    if self.logged_in {
+                        if let Some(action) = self.heard_like_action(want_like) {
+                            self.apply(action);
+                        }
+                    } else if let Some(heard) = self.playing_track().cloned() {
+                        self.set_liked(std::slice::from_ref(&heard), want_like);
+                        if !want_like {
+                            self.ratings
+                                .confirm(&heard.id, crate::ytm::SongRating::Indifferent);
+                        }
+                    }
                 }
-                _ => {}
+                "cycle_repeat" | "repeat" => {
+                    self.queue.repeat = self.queue.repeat.next();
+                }
+                "play_queue_item" | "play_queue_index" => {
+                    if let Some(idx) = cmd.index {
+                        let idx = idx.max(0) as usize;
+                        if idx < self.queue.entries.len() {
+                            self.apply(super::Action::QueueJump(idx));
+                        }
+                    }
+                }
+                "focus_window" | "show" | "restore" | "focus" => {
+                    self.bring_back(ctx, crate::wayland_window());
+                }
+                _ => {
+                    state_dirty = false;
+                }
             }
+        }
+        if state_dirty {
+            self.halo_last_key.clear();
         }
 
         let minimized = self.in_tray || ctx.input(|i| i.viewport().minimized == Some(true));
@@ -200,6 +220,43 @@ impl App {
                 })
                 .collect();
             self.halo_ipc.update_queue(&queue_items);
+        }
+
+        // Push current synced lyric line whenever it changes.
+        if let Some(lyrics) = self.lyric_choice() {
+            let synced = lyrics.sync != crate::lyrics::Sync::None;
+            if synced && !lyrics.lines.is_empty() {
+                let pos32 = pos_ms.clamp(0, i32::MAX as i64) as i32;
+                let active_idx = lyrics
+                    .lines
+                    .iter()
+                    .enumerate()
+                    .rfind(|(_, l)| !l.instrumental && !l.text.trim().is_empty() && l.start <= pos32)
+                    .map(|(i, _)| i);
+                if let Some(i) = active_idx {
+                    let cur = &lyrics.lines[i];
+                    let next_line = lyrics
+                        .lines
+                        .iter()
+                        .skip(i + 1)
+                        .find(|l| !l.instrumental && !l.text.trim().is_empty());
+                    let line_end = next_line
+                        .map(|n| n.start as i64)
+                        .unwrap_or_else(|| cur.end().max(cur.start + 3000) as i64);
+                    self.halo_ipc.update_lyric(&crate::halo_ipc::HaloLyricPayload {
+                        current: cur.text.clone(),
+                        next: next_line.map(|n| n.text.clone()).unwrap_or_default(),
+                        line_start_ms: cur.start as i64,
+                        line_end_ms: line_end,
+                        synced: true,
+                    });
+                }
+            }
+        }
+
+        // Keep periodic position & lyric updates flowing while covered or minimized in tray.
+        if self.playing() && self.halo_ipc.has_clients() {
+            ctx.request_repaint_after(Duration::from_millis(350));
         }
     }
 
