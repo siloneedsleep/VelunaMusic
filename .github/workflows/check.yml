@@ -13,9 +13,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cargo test --locked -p veluna-core
-      - run: cargo build --locked -p velunamusic --release --features custom-protocol
-      - run: cargo test --locked -p velunamusic --release --features custom-protocol
+      - run: cargo test --locked -p veluna-core -- --skip ytmusic_live_
+      - run: cargo test --locked -p veluna-desktop-core
+      - run: cargo build --locked -p velunamusic-lite --release
       - run: node --test tests/*.test.mjs
   android:
     runs-on: ubuntu-latest

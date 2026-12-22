@@ -1576,6 +1576,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "egui-pop-phosphor"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "508f4928508368b3b78ccd06ada328c79b50484a2071c6478f223b9d05cbc327"
+dependencies = [
+ "egui",
+]
+
+[[package]]
 name = "egui-wgpu"
 version = "0.37.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3970,6 +3979,7 @@ dependencies = [
  "objc2-core-foundation",
  "objc2-core-graphics",
  "objc2-foundation 0.3.2",
+ "objc2-quartz-core 0.3.2",
 ]
 
 [[package]]
@@ -7064,6 +7074,68 @@ dependencies = [
 ]
 
 [[package]]
+name = "veluna-desktop-core"
+version = "2.0.0"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "bytes",
+ "chacha20poly1305",
+ "cpal",
+ "crc32fast",
+ "crossbeam-channel",
+ "directories",
+ "discord-rich-presence",
+ "env_logger",
+ "flate2",
+ "fluent-templates",
+ "futures-util",
+ "getrandom 0.3.4",
+ "hkdf",
+ "hmac",
+ "keyring",
+ "libc",
+ "liblzma",
+ "localzone",
+ "lofty",
+ "log",
+ "md-5",
+ "mdns-sd",
+ "mp4ameta",
+ "mpeg2ts-reader",
+ "native-tls",
+ "num-bigint",
+ "ogg",
+ "openssl",
+ "plist",
+ "realfft",
+ "reqwest",
+ "rodio",
+ "roxmltree",
+ "rquickjs",
+ "rubato",
+ "rusty-opus",
+ "rusty_mp3",
+ "serde",
+ "serde_json",
+ "sha1 0.10.7",
+ "sha2",
+ "souvlaki",
+ "symphonia",
+ "sys-locale",
+ "tar",
+ "tempfile",
+ "tokio",
+ "tokio-tungstenite",
+ "unicode-normalization",
+ "url",
+ "uuid 1.29.3",
+ "veluna-core",
+ "windows 0.62.2",
+ "zip",
+]
+
+[[package]]
 name = "veluna-mcp"
 version = "1.1.0"
 dependencies = [
@@ -7076,73 +7148,55 @@ dependencies = [
 ]
 
 [[package]]
-name = "velunamusic"
-version = "1.1.0"
+name = "velunamusic-lite"
+version = "2.0.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
  "bytes",
- "chacha20poly1305",
  "cpal",
  "crc32fast",
  "crossbeam-channel",
  "dbus",
  "directories",
- "discord-rich-presence",
  "eframe",
  "egui",
+ "egui-pop-phosphor",
  "egui_extras",
  "egui_system_font_provider",
  "env_logger",
  "flate2",
- "fluent-templates",
  "futures-util",
- "getrandom 0.3.4",
  "global-hotkey",
  "gtk",
- "hkdf",
  "hmac",
  "image",
- "keyring",
  "libc",
- "liblzma",
- "localzone",
  "lofty",
  "log",
  "md-5",
- "mdns-sd",
  "memmap2",
  "mp4ameta",
- "mpeg2ts-reader",
- "native-tls",
- "num-bigint",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
- "ogg",
  "openh264",
  "openssl",
- "plist",
  "raw-window-handle",
  "realfft",
  "reqwest",
  "rfd",
  "rodio",
  "roxmltree",
- "rquickjs",
  "rubato",
- "rusty-opus",
- "rusty_mp3",
  "serde",
  "serde_json",
  "sha1 0.10.7",
  "sha2",
  "skrifa",
  "souvlaki",
- "symphonia",
  "sys-locale",
  "tao",
- "tar",
  "tempfile",
  "tokio",
  "tokio-tungstenite",
@@ -7152,12 +7206,14 @@ dependencies = [
  "unicode-segmentation",
  "url",
  "uuid 1.29.3",
+ "veluna-core",
+ "veluna-desktop-core",
  "wgpu",
+ "window-vibrancy",
  "windows 0.62.2",
  "winresource",
  "wry",
  "x11rb",
- "zip",
 ]
 
 [[package]]
@@ -7737,6 +7793,22 @@ name = "winapi-x86_64-pc-windows-gnu"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "712e227841d057c1ee1cd2fb22fa7e5a5461ae8e48fa2ca79ec42cfc1931183f"
+
+[[package]]
+name = "window-vibrancy"
+version = "0.8.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "111e51caca442cafd9bab396628ac4d814880eaea4e63dfd76a12e9f342b5580"
+dependencies = [
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-foundation",
+ "objc2-foundation 0.3.2",
+ "objc2-quartz-core 0.3.2",
+ "raw-window-handle",
+ "windows-sys 0.61.2",
+ "windows-version",
+]
 
 [[package]]
 name = "windowfunctions"
