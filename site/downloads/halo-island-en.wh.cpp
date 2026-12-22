@@ -14,14 +14,33 @@
 /*
 # HaloIsland
 
-**HaloIsland** brings a GPU-accelerated **Liquid Glass Dynamic Island** to Windows 11, combining real-time `Windows.Graphics.Capture` refraction, G2 continuous superellipse geometry, 15+ modular desktop dashboards, taskbar docking, and a native **VelunaMusic** companion bridge inside an isolated Windhawk tool process.
+**HaloIsland** brings a GPU-accelerated **Liquid Glass Dynamic Island** to Windows 11, combining real-time `Windows.Graphics.Capture` chromatic refraction, **live Adaptive Glass Contrast**, G2 continuous superellipse geometry, 15+ modular desktop dashboards, taskbar docking, and a native **VelunaMusic** companion bridge inside an isolated Windhawk tool process.
 
-## What Makes HaloIsland Distinct
-- **Real GPU Liquid Glass & Motion Physics**: Captures the live desktop behind the pill via `Windows.Graphics.Capture` (polled synchronously on the render thread), applies 16-bit float Gaussian blur, aligned 3-channel RGB chromatic edge refraction, dithered anti-banding, Fresnel specular rim lighting, pointer-reactive highlights, G2 continuous corners, velocity-coupled elastic spring deformation, a triple-helix Comet progress scrubber, and momentum-driven vinyl artwork (`DiscMotion`).
-- **Modular Multi-Tab Desktop Hub**: Hosts media transport & multi-source switching, 24-band WASAPI FFT audio visualizers (`Bars`, `Orb`, `Plasma`, `Led`), synced karaoke lyrics with disk caching and Bluetooth latency profiles, monthly calendar, weather, hardware monitor (CPU, GPU, RAM, Disk, Network) + compact game overlay, drag-and-drop File Tray shelf, Quick Lookup, Pomodoro focus timer, toast notifications, clipboard previews, Bluetooth battery alerts, volume/brightness/battery/Caps Lock HUDs, Do Not Disturb, and mic/camera privacy indicators.
-- **Native VelunaMusic Companion Bridge**: Connects lazily over local Named Pipe `\\.\pipe\veluna_halo_v1` (verified via SQOS, same-session/same-user SID, and `VelunaMusic.exe` server identity) when [VelunaMusic](https://github.com/siloneedsleep/VelunaMusic) is running—unlocking zero-network synced karaoke lyrics, tactile **Like**, **Shuffle**, **Repeat**, and **Up Next** queue controls directly on the island, instant album-accent & custom avatar sync, and **Minimize-to-Island** handoff. Automatically sleeps at 0% CPU and falls back to standard Windows SMTC + LRCLIB when VelunaMusic is closed.
-- **Dedicated Tool-Mod Process Isolation**: Runs exclusively in a dedicated `windhawk.exe` tool-mod process—never injecting into `explorer.exe` or other applications. If you also want window minimize/restore/close animations, install `windows-animations` separately with zero conflicts.
-- **Bilingual Interface (`English` & `Tiếng Việt`)**: Automatically matches your Windows UI language or lets you choose English (`en`) or Vietnamese (`vi`) explicitly.
+## Why HaloIsland Stands Out
+| Capability | HaloIsland | Typical Desktop Island Mods |
+| --- | --- | --- |
+| **Process Safety** | Runs isolated in a dedicated `windhawk.exe` tool-mod process (zero `explorer.exe` injection) | Often injects into `explorer.exe` or hooks shell XAML |
+| **Backdrop Optics** | Live WGC 16-bit float Gaussian blur + 3-channel RGB edge refraction + pointer-reactive speculars | Static flat fill or single-pass DWM blur |
+| **Adaptive Legibility** | Zero-stall async GPU luminance sensing adjusts glass scrim, WCAG accent contrast, and dual-layer Fresnel rims (or switches smoothly between Dark & Light Glass) | Fixed dark/light theme that washes out over bright/dark windows |
+| **Motion Physics** | G2 superellipse corners, velocity-coupled elastic spring morphing, triple-helix Comet scrubber, `DiscMotion` vinyl spin | Linear/ease transitions and static progress bars |
+| **Companion IPC** | Lazy local Named Pipe bridge (`\\.\pipe\veluna_halo_v1`) with 0% idle CPU & automatic SMTC fallback | SMTC-only media controls |
+
+## Core Features
+- **Real GPU Liquid Glass & Adaptive Contrast**: Captures the live desktop behind the pill via `Windows.Graphics.Capture`, applies 16-bit float Gaussian blur, aligned 3-channel RGB chromatic edge refraction, dithered anti-banding, and dual-layer Fresnel specular rims. An 8-point double-buffered non-blocking GPU luminance probe (`D3D11_MAP_FLAG_DO_NOT_WAIT`) samples the live backdrop behind the pill to keep typography, icons, accents (WCAG >= 3.0), and capsule rims sharp over any window—choose **Smart scrim & rim** (default) or **Dynamic light/dark glass** auto-polarity in *Themes*.
+- **Kinetic Motion Physics**: G2 continuous superellipse corners, velocity-coupled elastic spring deformation, a triple-helix **Comet** timeline scrubber, and angular-momentum vinyl artwork (`DiscMotion`).
+- **15+ Modular Dashboards**: SMTC multi-source media switcher, 24-band WASAPI FFT visualizers (`Bars`, `Orb`, `Plasma`, `Led`), synced karaoke lyrics with disk caching and Bluetooth latency profiles, monthly calendar, `wttr.in` weather, hardware monitor (CPU, GPU, RAM, Disk, Network) + compact performance HUD, drag-and-drop File Tray shelf, Quick Lookup, Pomodoro focus timer, toast notifications, clipboard previews, Bluetooth battery alerts, volume/brightness/battery/Caps Lock HUDs, Do Not Disturb, and mic/camera privacy dots.
+- **Native VelunaMusic Companion Bridge**: Connects lazily over `\\.\pipe\veluna_halo_v1` (verified via SQOS, same-session/same-user SID, and `VelunaMusic.exe` server identity) when [VelunaMusic](https://github.com/siloneedsleep/VelunaMusic) is running—unlocking zero-network synced karaoke lyrics, **Like**, **Shuffle**, **Repeat**, and **Up Next** queue controls on the island, album-accent & avatar sync, and **Minimize-to-Island** handoff. Sleeps at 0% CPU and falls back seamlessly to Windows SMTC + LRCLIB when VelunaMusic is closed.
+- **Bilingual Interface (`English` & `Tiếng Việt`)**: Automatically follows your Windows UI language or switches explicitly via `Modules -> Interface language`.
+
+## Quick Interactions
+- **Hover / Click**: Expand the active dashboard (media, clock, calendar, weather, hardware monitor, file tray, or lyrics).
+- **Mouse Wheel / Swipe**: Switch smoothly between expanded dashboard tabs.
+- **Double-Click**: Pin or unpin the expanded island.
+- **Right-Click**: Quick access to themes, opacity, shape style, timers, lyrics sync offsets, and Windhawk settings.
+- **Middle-Click**: Toggle system audio mute.
+- **Hold `Ctrl` + Hover**: Make the island ghost-translucent and click-through to interact with titlebars or buttons behind it.
+- **Drag & Drop Files**: Drop files or snippets onto the island to stage them in the **File Tray** and drag them back out into any app.
+- **Default Hotkeys**: `Ctrl + Alt + D` (show/hide island) · `Ctrl + Alt + Space` (Quick Lookup).
 
 ## Network & Privacy Disclosure
 HaloIsland contacts external services only for optional online features, each of which can be disabled in Settings:
@@ -30,10 +49,11 @@ HaloIsland contacts external services only for optional online features, each of
 - **Quick Lookup (`https://api.dictionaryapi.dev`, `https://en.wikipedia.org`, `https://en.wiktionary.org`)**: Sends only the word/phrase you explicitly type or select when pressing the Quick Lookup hotkey (`Ctrl+Alt+Space`). Disable via **Modules -> Quick Lookup**.
 
 ## Permissions & Notes
-- **Screen Capture Exclusion**: While GPU Liquid Glass is enabled, the HUD window sets `WDA_EXCLUDEFROMCAPTURE` so `Windows.Graphics.Capture` does not capture the island itself in a feedback loop. As a result, the island is hidden from screenshots and screen recordings.
+- **Screen Capture Exclusion**: While GPU Liquid Glass is enabled, the HUD window sets `WDA_EXCLUDEFROMCAPTURE` so `Windows.Graphics.Capture` does not capture the island itself in a feedback loop. As a result, the island is hidden from screenshots and screen recordings (disable **Themes -> Liquid Glass optics** temporarily when recording demos).
 - **Transparency Effects**: Keep Windows *Settings -> Personalization -> Colors -> Transparency effects* enabled for DWM Acrylic fallback and glass depth.
 - **Toast Notifications**: To mirror Windows toast notifications on the island, enable *Settings -> Privacy & security -> Notifications -> Notification access* if prompted by Windows.
 - **Click-Through Safety**: The HUD window toggles `WS_EX_TRANSPARENT` dynamically outside the visible pill bounds and supports `Ctrl` hover click-through so underlying titlebars and close (`X`) buttons remain accessible at all times.
+- **Zero Explorer Injection**: HaloIsland never injects into `explorer.exe`. If you also want window minimize/restore/close animations, install `windows-animations` separately with zero conflicts.
 
 ## Credits & Acknowledgments
 HaloIsland builds upon open-source concepts and MIT-licensed Windhawk mod foundations from:
@@ -120,6 +140,13 @@ HaloIsland builds upon open-source concepts and MIT-licensed Windhawk mod founda
   - LiquidGlass: true
     $name: Liquid Glass optics (WGC + GPU)
     $description: Enable live Windows.Graphics.Capture blur and RGB chromatic edge refraction on the GPU.
+  - AdaptiveGlassContrast: scrim
+    $name: Adaptive glass contrast (WGC)
+    $description: Sample real-time background luminance behind the island to preserve text legibility, WCAG accent contrast, and Fresnel rim visibility across bright and dark windows.
+    $options:
+    - scrim: Smart scrim & rim (default)
+    - polarity: Dynamic light/dark glass
+    - off: Off
   - BackdropMaterial: acrylic
     $name: Fallback DWM backdrop
     $description: Used when Liquid Glass WGC capture is disabled or unavailable.
@@ -955,6 +982,12 @@ enum class BackdropMaterial {
     Acrylic,
 };
 
+enum class AdaptiveGlassContrast {
+    Off,
+    Scrim,
+    Polarity,
+};
+
 enum class ContourBorderMode {
     Default,
     Auto,
@@ -1060,6 +1093,7 @@ struct Settings {
     float accentBloom = 1.0f;
     float textScale = 1.0f;
     bool liquidGlass = true;
+    AdaptiveGlassContrast adaptiveGlassContrast = AdaptiveGlassContrast::Scrim;
     BackdropMaterial backdropMaterial = BackdropMaterial::Acrylic;
     float backdropTint = 0.55f;
     float backdropFillAlpha = 0.45f;
@@ -1532,6 +1566,7 @@ std::atomic<int> g_idleTab = 0;
 std::atomic<bool> g_uiVietnamese{false};
 std::atomic<bool> g_velunaQueueOpen{false};
 std::atomic<int> g_hoveredVelunaBtn{-1};
+std::atomic<int> g_pressedVelunaBtn{-1};
 std::atomic<int> g_hoveredVelunaQueueRow{-1};
 
 
@@ -1672,6 +1707,11 @@ int ActiveMediaSourceIndex(const SharedState& state) {
 std::wstring GetPreferredMediaSource() {
     std::lock_guard lock(g_mediaSourceMutex);
     return g_preferredMediaSource;
+}
+
+std::wstring GetDockOverrideMediaSource() {
+    std::lock_guard lock(g_mediaSourceMutex);
+    return g_dockOverrideAumid;
 }
 
 
@@ -1976,16 +2016,23 @@ int VelunaControlHitTest(const MediaContentPoint& pt, bool connected) {
     const float startX = (pt.width - totalW) * 0.5f;
     const float top = VelunaUiLayout::kBarTop;
     const float bottom = top + VelunaUiLayout::kBtnH;
-    if (pt.y < top - 3.0f || pt.y > bottom + 3.0f) {
+    if (pt.y < top - 4.0f || pt.y > bottom + 6.0f) {
         return -1;
     }
+    int best = -1;
+    float bestDist = 1e9f;
     for (int i = 0; i < 4; ++i) {
         const float left = startX + i * (VelunaUiLayout::kBtnW + VelunaUiLayout::kBtnGap);
-        if (pt.x >= left - 2.0f && pt.x <= left + VelunaUiLayout::kBtnW + 2.0f) {
-            return i;
+        if (pt.x >= left - 3.0f && pt.x <= left + VelunaUiLayout::kBtnW + 3.0f) {
+            const float center = left + VelunaUiLayout::kBtnW * 0.5f;
+            const float dist = std::fabs(pt.x - center);
+            if (dist < bestDist) {
+                bestDist = dist;
+                best = i;
+            }
         }
     }
-    return -1;
+    return best;
 }
 
 int VelunaQueueRowHitTest(const MediaContentPoint& pt, bool connected, bool queueOpen, int count) {
@@ -2886,6 +2933,16 @@ void LoadSettings() {
         }
     }
     next.liquidGlass = Wh_GetIntSetting(L"Themes.LiquidGlass") != 0;
+    {
+        const std::wstring adaptive = GetStringSettingCopy(L"Themes.AdaptiveGlassContrast");
+        if (EqualsNoCase(adaptive, L"off")) {
+            next.adaptiveGlassContrast = AdaptiveGlassContrast::Off;
+        } else if (EqualsNoCase(adaptive, L"polarity")) {
+            next.adaptiveGlassContrast = AdaptiveGlassContrast::Polarity;
+        } else {
+            next.adaptiveGlassContrast = AdaptiveGlassContrast::Scrim;
+        }
+    }
     next.backdropTint = Clamp(Wh_GetIntSetting(L"Themes.BackdropTint") / 100.0f, 0.0f, 1.0f);
     next.backdropFillAlpha = Clamp(Wh_GetIntSetting(L"Themes.BackdropFillOpacity") / 100.0f, 0.0f, 1.0f);
 
@@ -3801,7 +3858,7 @@ POINT ComputeOverlayOrigin(int height, float pillWidth, float* subX) {
 
 
 constexpr float kStageContentWidth = 880.0f;
-constexpr float kStageContentHeight = 320.0f;
+constexpr float kStageContentHeight = 400.0f;
 
 
 constexpr bool kUseDirtyRect = true;
@@ -5056,6 +5113,8 @@ std::wstring ChooseMediaSourceAumid(MediaSourceTracker& tracker, const std::wstr
 namespace HaloVelunaBridge {
 bool IsActiveLocked(const SharedState& state);
 bool IsActiveForControls();
+bool IsBarVisibleLocked(const SharedState& state);
+bool IsBarVisible();
 bool SendCommand(const std::string& jsonLine);
 bool SendSeekMs(int64_t posMs);
 bool SendPlayQueueItem(int index);
@@ -8058,22 +8117,41 @@ bool IsVelunaSourceId(const std::wstring& aumid) {
     return low.find(L"veluna") != std::wstring::npos;
 }
 
-bool IsActiveLocked(const SharedState& state) {
-    if (!state.veluna.connected) return false;
-    if (state.veluna.trackId.empty() && state.veluna.title.empty()) return false;
+bool IsSourceBlockedLocked(const SharedState& state) {
+    if (!state.veluna.connected) return true;
     const std::wstring pref = GetPreferredMediaSource();
-    if (!pref.empty() && !IsVelunaSourceId(pref)) return false;
+    if (!pref.empty() && !IsVelunaSourceId(pref)) return true;
+    const std::wstring dock = GetDockOverrideMediaSource();
+    if (!dock.empty() && !IsVelunaSourceId(dock)) return true;
     if (!state.media.sourceAppUserModelId.empty() &&
         !IsVelunaSourceId(state.media.sourceAppUserModelId) &&
         state.media.playing && !state.veluna.playing) {
-        return false;
+        return true;
     }
+    return false;
+}
+
+bool IsActiveLocked(const SharedState& state) {
+    if (IsSourceBlockedLocked(state)) return false;
+    if (state.veluna.trackId.empty() && state.veluna.title.empty()) return false;
     return true;
 }
 
 bool IsActiveForControls() {
     std::lock_guard lock(g_stateMutex);
     return IsActiveLocked(g_state);
+}
+
+bool IsBarVisibleLocked(const SharedState& state) {
+    if (IsSourceBlockedLocked(state)) return false;
+    if (!state.veluna.trackId.empty() || !state.veluna.title.empty()) return true;
+    return state.media.sourceAppUserModelId.empty() ||
+           IsVelunaSourceId(state.media.sourceAppUserModelId);
+}
+
+bool IsBarVisible() {
+    std::lock_guard lock(g_stateMutex);
+    return IsBarVisibleLocked(g_state);
 }
 
 void ClosePipeHandleLocked() {
@@ -8594,6 +8672,7 @@ void ClearDisconnectedState() {
     }
     g_velunaQueueOpen.store(false, std::memory_order_relaxed);
     g_hoveredVelunaBtn.store(-1, std::memory_order_relaxed);
+    g_pressedVelunaBtn.store(-1, std::memory_order_relaxed);
     g_hoveredVelunaQueueRow.store(-1, std::memory_order_relaxed);
     if (wasConnected) {
         if (g_mediaRefreshEvent) {
@@ -11219,7 +11298,7 @@ winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSession Resolv
 
 
 void SendMediaTransportCommand(int cmd) {
-    if (HaloVelunaBridge::IsActiveForControls()) {
+    if (HaloVelunaBridge::IsBarVisible()) {
         const char* jsonCmd = nullptr;
         if (cmd == 0) jsonCmd = "{\"cmd\":\"prev\"}";
         else if (cmd == 1) jsonCmd = "{\"cmd\":\"play_pause\"}";
@@ -11338,7 +11417,7 @@ BOOL CALLBACK EnumWindowsProc(HWND hwnd, LPARAM lParam) {
 }
 
 void OpenRelevantApp() {
-    if (HaloVelunaBridge::IsActiveForControls()) {
+    if (HaloVelunaBridge::IsBarVisible()) {
         if (HaloVelunaBridge::SendCommand("{\"cmd\":\"focus_window\"}")) {
             return;
         }
@@ -12319,13 +12398,13 @@ class WgcLiquidGlass {
 
     bool PollLatestFrame() {
         if (!running_ || !framePool_ || !d3dDevice_ || !d3dCtx_) return false;
-        bool updated = false;
+        bool updated = TryCollectLuminance();
         try {
             winrt::Windows::Graphics::Capture::Direct3D11CaptureFrame latest{nullptr};
             while (auto next = framePool_.TryGetNextFrame()) {
                 latest = std::move(next);
             }
-            if (!latest) return false;
+            if (!latest) return updated;
             auto surface = latest.Surface();
             winrt::com_ptr<HaloIDirect3DDxgiInterfaceAccess> access;
             if (SUCCEEDED(reinterpret_cast<IUnknown*>(winrt::get_abi(surface))->QueryInterface(
@@ -12357,6 +12436,51 @@ class WgcLiquidGlass {
         return updated;
     }
 
+    bool HasLuminance() const {
+        return hasLuminance_;
+    }
+
+    float SampledLuminance() const {
+        return sampledLuminance_;
+    }
+
+    void ScheduleLuminanceSample(D2D1_RECT_F localRect, POINT stageOrigin, double now) {
+        TryCollectLuminance();
+        if (!running_ || !copyTex_ || copyW_ == 0 || copyH_ == 0 || !d3dCtx_) return;
+        if (now - lumLastSampleAt_ < 0.08) return;
+        if (!EnsureLumStaging()) return;
+
+        const int slot = lumWriteSlot_;
+        if (lumPending_[slot]) return;
+
+        const float sx = static_cast<float>(stageOrigin.x - monitorRect_.left) + localRect.left;
+        const float sy = static_cast<float>(stageOrigin.y - monitorRect_.top) + localRect.top;
+        const float w = localRect.right - localRect.left;
+        const float h = localRect.bottom - localRect.top;
+        if (w <= 4.0f || h <= 4.0f) return;
+
+        UINT idx = 0;
+        for (UINT row = 0; row < kLumSampleRows; ++row) {
+            const float fy = (static_cast<float>(row) + 0.5f) / static_cast<float>(kLumSampleRows);
+            const float py = sy + h * (0.18f + 0.64f * fy);
+            const UINT iy = static_cast<UINT>(std::clamp(static_cast<int>(std::lround(py)),
+                                                         0, static_cast<int>(copyH_ - 1)));
+            for (UINT col = 0; col < kLumSampleCols; ++col) {
+                const float fx = (static_cast<float>(col) + 0.5f) / static_cast<float>(kLumSampleCols);
+                const float px = sx + w * (0.12f + 0.76f * fx);
+                const UINT ix = static_cast<UINT>(std::clamp(static_cast<int>(std::lround(px)),
+                                                             0, static_cast<int>(copyW_ - 1)));
+                D3D11_BOX box = {ix, iy, 0, ix + 1, iy + 1, 1};
+                d3dCtx_->CopySubresourceRegion(
+                    lumStaging_[slot].Get(), 0, idx, 0, 0, copyTex_.Get(), 0, &box);
+                ++idx;
+            }
+        }
+        lumPending_[slot] = true;
+        lumWriteSlot_ ^= 1;
+        lumLastSampleAt_ = now;
+    }
+
     void Stop() {
         if (session_) {
             try { session_.Close(); } catch (...) {}
@@ -12370,6 +12494,10 @@ class WgcLiquidGlass {
         copyTex_.Reset();
         copyW_ = 0;
         copyH_ = 0;
+        lumPending_[0] = lumPending_[1] = false;
+        lumLastSampleAt_ = -1e9;
+        hasLuminance_ = false;
+        sampledLuminance_ = -1.0f;
         hasFrame_.store(false, std::memory_order_release);
         running_ = false;
         monitor_ = nullptr;
@@ -12377,6 +12505,7 @@ class WgcLiquidGlass {
 
     void Shutdown() {
         Stop();
+        for (auto& s : lumStaging_) s.Reset();
         blurEffect_.Reset();
         shiftEffect_.Reset();
         cropEffect_.Reset();
@@ -12480,6 +12609,73 @@ class WgcLiquidGlass {
     }
 
    private:
+    static constexpr UINT kLumSampleCols = 4;
+    static constexpr UINT kLumSampleRows = 2;
+    static constexpr UINT kLumSampleCount = kLumSampleCols * kLumSampleRows;
+
+    bool EnsureLumStaging() {
+        if (lumStaging_[0] && lumStaging_[1]) return true;
+        if (!d3dDevice_) return false;
+        D3D11_TEXTURE2D_DESC desc = {};
+        desc.Width = kLumSampleCount;
+        desc.Height = 1;
+        desc.MipLevels = 1;
+        desc.ArraySize = 1;
+        desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+        desc.SampleDesc.Count = 1;
+        desc.SampleDesc.Quality = 0;
+        desc.Usage = D3D11_USAGE_STAGING;
+        desc.BindFlags = 0;
+        desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        desc.MiscFlags = 0;
+        for (int i = 0; i < 2; ++i) {
+            lumStaging_[i].Reset();
+            if (FAILED(d3dDevice_->CreateTexture2D(&desc, nullptr, &lumStaging_[i])) || !lumStaging_[i]) {
+                lumStaging_[0].Reset();
+                lumStaging_[1].Reset();
+                return false;
+            }
+            lumPending_[i] = false;
+        }
+        return true;
+    }
+
+    bool TryCollectLuminance() {
+        if (!d3dCtx_) return false;
+        bool updated = false;
+        for (int offset = 0; offset < 2; ++offset) {
+            const int slot = (lumWriteSlot_ + 1 + offset) & 1;
+            if (!lumPending_[slot] || !lumStaging_[slot]) continue;
+            D3D11_MAPPED_SUBRESOURCE mapped = {};
+            const HRESULT hr = d3dCtx_->Map(
+                lumStaging_[slot].Get(), 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &mapped);
+            if (hr == DXGI_ERROR_WAS_STILL_DRAWING) {
+                continue;
+            }
+            lumPending_[slot] = false;
+            if (SUCCEEDED(hr) && mapped.pData) {
+                const auto* px = static_cast<const uint8_t*>(mapped.pData);
+                std::array<float, kLumSampleCount> lums{};
+                for (UINT i = 0; i < kLumSampleCount; ++i) {
+                    const float b = px[i * 4 + 0] / 255.0f;
+                    const float g = px[i * 4 + 1] / 255.0f;
+                    const float r = px[i * 4 + 2] / 255.0f;
+                    lums[i] = 0.2126f * r + 0.7152f * g + 0.0722f * b;
+                }
+                d3dCtx_->Unmap(lumStaging_[slot].Get(), 0);
+                std::sort(lums.begin(), lums.end());
+                float sum = 0.0f;
+                for (UINT i = 1; i + 1 < kLumSampleCount; ++i) {
+                    sum += lums[i];
+                }
+                sampledLuminance_ = Clamp(sum / static_cast<float>(kLumSampleCount - 2), 0.0f, 1.0f);
+                hasLuminance_ = true;
+                updated = true;
+            }
+        }
+        return updated;
+    }
+
     bool EnsureDither(ID2D1DeviceContext* ctx, bool fp16) {
         if (ditherEffect_) return true;
         std::array<BYTE, 64 * 64 * 4> noise{};
@@ -12590,6 +12786,12 @@ class WgcLiquidGlass {
     RECT monitorRect_ = {};
     ComPtr<ID3D11Texture2D> copyTex_;
     UINT copyW_ = 0, copyH_ = 0;
+    std::array<ComPtr<ID3D11Texture2D>, 2> lumStaging_;
+    std::array<bool, 2> lumPending_{false, false};
+    int lumWriteSlot_ = 0;
+    double lumLastSampleAt_ = -1e9;
+    float sampledLuminance_ = -1.0f;
+    bool hasLuminance_ = false;
     ComPtr<ID2D1Effect> cropEffect_;
     ComPtr<ID2D1Effect> blurEffect_;
     ComPtr<ID2D1Effect> shiftEffect_;
@@ -12837,39 +13039,40 @@ class Renderer {
         target_->Clear(D2D1::ColorF(0, 0.0f));
         BeginFrameResources();
 
-        EnsureBrushes(settings, state, now);
-        settingsOpacity_ = settings.pillOpacity;
+        const Settings effectiveSettings = ComputeAdaptiveSettings(settings, now);
+        EnsureBrushes(effectiveSettings, state, now);
+        settingsOpacity_ = effectiveSettings.pillOpacity;
 
         const bool gameMetricsPresent = primary.kind == IslandKind::Idle &&
-            (settings.gameOverlay || g_gameOverlayPinned.load());
+            (effectiveSettings.gameOverlay || g_gameOverlayPinned.load());
 
         islandHiding_ = primary.width < 1.0f && primary.height < 1.0f && !secondary;
 
-        const float hoverScale = (settings.expandOnHover && ((hover && !gameMetricsPresent) || pinned)) ? 1.025f : 1.0f;
+        const float hoverScale = (effectiveSettings.expandOnHover && ((hover && !gameMetricsPresent) || pinned)) ? 1.025f : 1.0f;
         const float scale = hoverScale;
         hoverScale_ = scale;
 
 
         if (width >= 2.0f && height >= 2.0f) {
             if (secondary) {
-                const float gap = 12.0f * settings.sizeScale;
+                const float gap = 12.0f * effectiveSettings.sizeScale;
                 const float maxH = std::max(primary.height, secondary->height);
 
 
-                const bool hangFromTop = settings.notchStyle || settings.borderMergedMode;
+                const bool hangFromTop = effectiveSettings.notchStyle || effectiveSettings.borderMergedMode;
                 const float pTop = hangFromTop ? top : top + (maxH - primary.height) * 0.5f;
                 const float sTop = hangFromTop ? top : top + (maxH - secondary->height) * 0.5f;
 
-                DrawPill(state, settings, primary,
+                DrawPill(state, effectiveSettings, primary,
                          D2D1::RectF(left, pTop, left + primary.width, pTop + primary.height),
                          scale, now);
-                DrawPill(state, settings, *secondary,
+                DrawPill(state, effectiveSettings, *secondary,
                          D2D1::RectF(left + primary.width + gap, sTop,
                                       left + primary.width + gap + secondary->width,
                                       sTop + secondary->height),
                          scale, now);
             } else {
-                DrawPill(state, settings, primary,
+                DrawPill(state, effectiveSettings, primary,
                          D2D1::RectF(left, top, left + width, top + height), scale, now);
             }
         }
@@ -12967,9 +13170,7 @@ class Renderer {
         camDotBrush_.Reset();
         camGlowBrush_.Reset();
         weatherDescFormat_.Reset();
-        micGlowBrush_.Reset();
-        camDotBrush_.Reset();
-        camGlowBrush_.Reset();
+        ShutdownGpu();
         target_.Reset();
         textFormat_.Reset();
         smallTextFormat_.Reset();
@@ -13403,17 +13604,119 @@ class Renderer {
         lastFontFamily_ = fontFamily;
     }
 
+    Settings ComputeAdaptiveSettings(const Settings& base, double now) {
+        Settings out = base;
+        adaptiveEffectiveFillAlpha_ = base.backdropFillAlpha;
+        adaptiveContrastActive_ = false;
+
+        const bool enabled =
+            useGpuDcomp_ && base.liquidGlass &&
+            base.adaptiveGlassContrast != AdaptiveGlassContrast::Off &&
+            wgcGlass_.HasLuminance();
+
+        const double dt = (adaptiveLastTime_ >= 0.0)
+            ? std::clamp(now - adaptiveLastTime_, 0.001, 0.05)
+            : 0.016;
+        adaptiveLastTime_ = now;
+
+        if (!enabled) {
+            const float targetLight = RelativeLuminance(base.pillBgColor) >= 0.45 ? 1.0f : 0.0f;
+            adaptiveLightMix_ = targetLight;
+            adaptivePolarityLight_ = (targetLight > 0.5f);
+            adaptiveBgLumInit_ = false;
+            return out;
+        }
+
+        const float targetLum = Clamp(wgcGlass_.SampledLuminance(), 0.0f, 1.0f);
+        if (!adaptiveBgLumInit_) {
+            adaptiveBgLum_ = targetLum;
+            adaptiveBgLumInit_ = true;
+            adaptivePolarityLight_ = (targetLum > 0.52f);
+            adaptiveLightMix_ = adaptivePolarityLight_ ? 1.0f : 0.0f;
+        } else {
+            const float kLum = 1.0f - static_cast<float>(std::exp(-dt / 0.16));
+            adaptiveBgLum_ += (targetLum - adaptiveBgLum_) * kLum;
+            if (std::fabs(targetLum - adaptiveBgLum_) > 0.003f) {
+                g_layoutDirty = true;
+            }
+        }
+
+        adaptiveContrastActive_ = true;
+        const bool baseOnDark = RelativeLuminance(base.pillBgColor) < 0.45;
+
+        if (base.adaptiveGlassContrast == AdaptiveGlassContrast::Polarity) {
+            if (!adaptivePolarityLight_ && adaptiveBgLum_ > 0.58f) {
+                adaptivePolarityLight_ = true;
+            } else if (adaptivePolarityLight_ && adaptiveBgLum_ < 0.42f) {
+                adaptivePolarityLight_ = false;
+            }
+            const float targetMix = adaptivePolarityLight_ ? 1.0f : 0.0f;
+            const float kPol = 1.0f - static_cast<float>(std::exp(-dt / 0.18));
+            adaptiveLightMix_ += (targetMix - adaptiveLightMix_) * kPol;
+            if (std::fabs(targetMix - adaptiveLightMix_) > 0.003f) {
+                g_layoutDirty = true;
+            } else {
+                adaptiveLightMix_ = targetMix;
+            }
+
+            const D2D1_COLOR_F darkBg = baseOnDark ? base.pillBgColor : D2D1::ColorF(0.045f, 0.048f, 0.062f, 1.0f);
+            const D2D1_COLOR_F darkPri = baseOnDark ? base.textPrimaryColor : D2D1::ColorF(1.0f, 1.0f, 1.0f, 1.0f);
+            const D2D1_COLOR_F darkSec = baseOnDark ? base.textSecondaryColor : D2D1::ColorF(0.68f, 0.70f, 0.76f, 1.0f);
+            const D2D1_COLOR_F darkRim = baseOnDark ? base.contourBorderColor : D2D1::ColorF(0.18f, 0.19f, 0.23f, 1.0f);
+
+            const D2D1_COLOR_F lightBg = !baseOnDark ? base.pillBgColor : D2D1::ColorF(0.955f, 0.962f, 0.978f, 1.0f);
+            const D2D1_COLOR_F lightPri = !baseOnDark ? base.textPrimaryColor : D2D1::ColorF(0.075f, 0.085f, 0.110f, 1.0f);
+            const D2D1_COLOR_F lightSec = !baseOnDark ? base.textSecondaryColor : D2D1::ColorF(0.275f, 0.310f, 0.370f, 1.0f);
+            const D2D1_COLOR_F lightRim = !baseOnDark ? base.contourBorderColor : D2D1::ColorF(0.78f, 0.81f, 0.86f, 1.0f);
+
+            const float m = SmoothStep01(adaptiveLightMix_);
+            out.pillBgColor = MixColor(darkBg, lightBg, m);
+            out.textPrimaryColor = MixColor(darkPri, lightPri, m);
+            out.textSecondaryColor = MixColor(darkSec, lightSec, m);
+            out.contourBorderColor = MixColor(darkRim, lightRim, m);
+
+            const float midTension = 1.0f - std::fabs(adaptiveBgLum_ * 2.0f - 1.0f);
+            const float transitionBoost = 4.0f * m * (1.0f - m) * 0.16f;
+            out.backdropFillAlpha = Clamp(base.backdropFillAlpha + midTension * 0.14f + transitionBoost, 0.28f, 0.86f);
+        } else {
+            if (baseOnDark) {
+                const float brightBack = SmoothStep01((adaptiveBgLum_ - 0.30f) / 0.55f);
+                out.backdropFillAlpha = Clamp(base.backdropFillAlpha + brightBack * 0.26f, 0.25f, 0.84f);
+                out.textSecondaryColor = MixColor(base.textSecondaryColor, base.textPrimaryColor, brightBack * 0.24f);
+                out.contourBorderColor = MixColor(base.contourBorderColor, D2D1::ColorF(0.06f, 0.07f, 0.10f, 1.0f), brightBack * 0.45f);
+            } else {
+                const float darkBack = SmoothStep01((0.62f - adaptiveBgLum_) / 0.52f);
+                out.backdropFillAlpha = Clamp(base.backdropFillAlpha + darkBack * 0.28f, 0.30f, 0.88f);
+                out.textSecondaryColor = MixColor(base.textSecondaryColor, base.textPrimaryColor, darkBack * 0.22f);
+                out.contourBorderColor = MixColor(base.contourBorderColor, D2D1::ColorF(0.95f, 0.96f, 0.99f, 1.0f), darkBack * 0.40f);
+            }
+        }
+
+        adaptiveEffectiveFillAlpha_ = out.backdropFillAlpha;
+        return out;
+    }
+
     void EnsureBrushes(const Settings& settings, const SharedState& state, double now) {
+        D2D1_COLOR_F effectiveBg = settings.pillBgColor;
+        if (adaptiveContrastActive_) {
+            const float fillA = Clamp(adaptiveEffectiveFillAlpha_, 0.0f, 1.0f);
+            const D2D1_COLOR_F liveBack = D2D1::ColorF(adaptiveBgLum_, adaptiveBgLum_, adaptiveBgLum_, 1.0f);
+            effectiveBg = MixColor(liveBack, settings.pillBgColor, fillA);
+        }
+
         D2D1_COLOR_F targetAccent = settings.customAccent;
         if (settings.accentMode == AccentMode::System) {
             targetAccent = GetSystemAccentColor();
+            if (adaptiveContrastActive_) {
+                targetAccent = EnsureContrastAgainstBackground(targetAccent, effectiveBg);
+            }
         } else if (settings.accentMode == AccentMode::Auto && state.media.art) {
-
             targetAccent = state.media.art->sampledAccent;
+            if (adaptiveContrastActive_) {
+                targetAccent = EnsureContrastAgainstBackground(targetAccent, effectiveBg);
+            }
         } else {
-
-
-            targetAccent = EnsureContrastAgainstBackground(targetAccent, settings.pillBgColor);
+            targetAccent = EnsureContrastAgainstBackground(targetAccent, effectiveBg);
         }
 
 
@@ -13735,14 +14038,23 @@ class Renderer {
                 glassDrawn = wgcGlass_.DrawGlassBackdrop(d2dContext_.Get(), rect, stageOrigin_, radius, isMorphing, glassMask.Get());
                 if (glassDrawn) {
                     glassDrawnThisFrame_ = true;
+                    if (settings.adaptiveGlassContrast != AdaptiveGlassContrast::Off) {
+                        wgcGlass_.ScheduleLuminanceSample(rect, stageOrigin_, now);
+                    }
                 }
             }
         }
         DrawPillSurface(rect, radius, activity.kind, settings);
         if (glassDrawn || settings.liquidGlass) {
+            const float bgLum = adaptiveContrastActive_ ? adaptiveBgLum_ : (material_.onDark ? 0.15f : 0.85f);
+            const float brightBackdrop = SmoothStep01((bgLum - 0.45f) / 0.45f);
+            const float specTopAlpha = material_.onDark
+                ? (0.30f - 0.10f * brightBackdrop)
+                : (0.46f - 0.14f * brightBackdrop);
+            const float specBotAlpha = material_.onDark ? 0.05f : 0.10f;
             const D2D1_GRADIENT_STOP fresnelStops[2] = {
-                {0.0f, D2D1::ColorF(1.0f, 1.0f, 1.0f, material_.onDark ? 0.28f : 0.42f)},
-                {1.0f, D2D1::ColorF(1.0f, 1.0f, 1.0f, material_.onDark ? 0.04f : 0.08f)},
+                {0.0f, D2D1::ColorF(1.0f, 1.0f, 1.0f, specTopAlpha)},
+                {1.0f, D2D1::ColorF(1.0f, 1.0f, 1.0f, specBotAlpha)},
             };
             ComPtr<ID2D1GradientStopCollection> fStops;
             ComPtr<ID2D1LinearGradientBrush> fBrush;
@@ -13751,6 +14063,24 @@ class Renderer {
                     D2D1::LinearGradientBrushProperties(D2D1::Point2F(rect.left, rect.top), D2D1::Point2F(rect.right, rect.bottom)),
                     fStops.Get(), &fBrush)) && fBrush) {
                 DrawIslandShape(rect, radius, settings.w11Style, settings.notchStyle, fBrush.Get(), 1.15f);
+            }
+            if (adaptiveContrastActive_ && brightBackdrop > 0.02f) {
+                const float darkRimTop = (material_.onDark ? 0.22f : 0.18f) * brightBackdrop;
+                const float darkRimBot = (material_.onDark ? 0.34f : 0.26f) * brightBackdrop;
+                const D2D1_GRADIENT_STOP darkStops[2] = {
+                    {0.0f, D2D1::ColorF(0.05f, 0.06f, 0.09f, darkRimTop)},
+                    {1.0f, D2D1::ColorF(0.05f, 0.06f, 0.09f, darkRimBot)},
+                };
+                ComPtr<ID2D1GradientStopCollection> dStops;
+                ComPtr<ID2D1LinearGradientBrush> dBrush;
+                if (SUCCEEDED(target_->CreateGradientStopCollection(darkStops, 2, &dStops)) && dStops &&
+                    SUCCEEDED(target_->CreateLinearGradientBrush(
+                        D2D1::LinearGradientBrushProperties(D2D1::Point2F(rect.left, rect.top), D2D1::Point2F(rect.right, rect.bottom)),
+                        dStops.Get(), &dBrush)) && dBrush) {
+                    const D2D1_RECT_F outerRect = D2D1::RectF(rect.left - 0.5f, rect.top - 0.5f,
+                                                              rect.right + 0.5f, rect.bottom + 0.5f);
+                    DrawIslandShape(outerRect, radius + 0.5f, settings.w11Style, settings.notchStyle, dBrush.Get(), 1.0f);
+                }
             }
             POINT ptCur = {};
             if (GetCursorPos(&ptCur) && ScreenToClient(hwnd_, &ptCur)) {
@@ -14081,8 +14411,7 @@ class Renderer {
 
         D2D1_COLOR_F bg = pillBgColor_;
         bg.a = Clamp(bg.a * settingsOpacity_, 0.0f, 1.0f);
-        if (settings.backdropMaterial != BackdropMaterial::None) {
-
+        if (glassDrawnThisFrame_ || settings.backdropMaterial != BackdropMaterial::None) {
             bg.a = std::min(bg.a, settings.backdropFillAlpha);
         }
         if (ID2D1SolidColorBrush* fillBrush = AcquireBrush(bg)) {
@@ -16936,7 +17265,7 @@ class Renderer {
                 if (settings.mediaTabLyrics) {
                     DrawImmersiveLyricsButton(rect, immersiveMix);
                 }
-                if (state.veluna.connected && immersiveMix < 0.5f &&
+                if (HaloVelunaBridge::IsBarVisibleLocked(state) && immersiveMix < 0.5f &&
                     (rect.bottom - rect.top) >= MediaLayout::kExpandedHeight + 18.0f) {
                     DrawVelunaBarAndQueue(state, rect);
                 }
@@ -18055,6 +18384,7 @@ class Renderer {
         const float startX = rect.left + (w - totalW) * 0.5f;
         const float top = rect.top + VelunaUiLayout::kBarTop;
         const int hovBtn = g_hoveredVelunaBtn.load(std::memory_order_relaxed);
+        const int pressBtn = g_pressedVelunaBtn.load(std::memory_order_relaxed);
         const bool qOpen = g_velunaQueueOpen.load(std::memory_order_relaxed);
 
         const wchar_t* repLabel = L"\u21BA Off";
@@ -18085,9 +18415,10 @@ class Renderer {
         for (int i = 0; i < 4; ++i) {
             const float left = startX + i * (VelunaUiLayout::kBtnW + VelunaUiLayout::kBtnGap);
             const D2D1_RECT_F btn = D2D1::RectF(left, top, left + VelunaUiLayout::kBtnW, top + VelunaUiLayout::kBtnH);
-            const bool isHov = (hovBtn == i);
+            const bool isPressed = (pressBtn == i);
+            const bool isHov = (hovBtn == i) || isPressed;
             const bool isOn = activeFlags[i];
-            D2D1_COLOR_F bgCol = D2D1::ColorF(1.0f, 1.0f, 1.0f, isHov ? 0.14f : 0.06f);
+            D2D1_COLOR_F bgCol = D2D1::ColorF(1.0f, 1.0f, 1.0f, isPressed ? 0.22f : (isHov ? 0.14f : 0.06f));
             if (isOn) {
                 if (i == 1) {
                     bgCol = D2D1::ColorF(0.96f, 0.28f, 0.44f, isHov ? 0.34f : 0.24f);
@@ -21540,6 +21871,13 @@ class Renderer {
     bool useGpuDcomp_ = false;
     bool glassDrawnThisFrame_ = false;
     bool lastCaptureExcluded_ = false;
+    float adaptiveBgLum_ = 0.15f;
+    bool adaptiveBgLumInit_ = false;
+    float adaptiveLightMix_ = 0.0f;
+    bool adaptivePolarityLight_ = false;
+    double adaptiveLastTime_ = -1.0;
+    float adaptiveEffectiveFillAlpha_ = 0.45f;
+    bool adaptiveContrastActive_ = false;
     PopupProgressMotion cometMotion_;
     PopupCometSpeedMotion cometSpeed_;
     DiscMotion discMotion_;
@@ -22992,7 +23330,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 const int currentTab = NormalizedTabIndex(g_settings);
                 if (mediaActive && currentTab == MediaTabIndex(g_settings)) {
                     const MediaContentPoint cp = MediaContentFromClient(pt.x, pt.y);
-                    const bool velunaOn = HaloVelunaBridge::IsActiveForControls();
+                    const bool velunaOn = HaloVelunaBridge::IsBarVisible();
                     const bool hoverClickable = MediaArtHitTest(cp) ||
                                                MediaTransportHitTest(cp) != -1 ||
                                                MediaScrubFractionFromContent(cp) >= 0.0f ||
@@ -23064,6 +23402,32 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                             g_pressedSourceSlot = dock.slot;
                             g_layoutDirty = true;
                             return 0;
+                        }
+                    }
+
+                    {
+                        bool velunaOn = false;
+                        int qCount = 0;
+                        {
+                            std::lock_guard lock(g_stateMutex);
+                            velunaOn = HaloVelunaBridge::IsBarVisibleLocked(g_state);
+                            qCount = static_cast<int>(g_state.veluna.upNext.size());
+                        }
+                        if (velunaOn) {
+                            const int vBtn = VelunaControlHitTest(cp, true);
+                            if (vBtn >= 0) {
+                                g_pressedVelunaBtn.store(vBtn, std::memory_order_relaxed);
+                                SetCapture(hwnd);
+                                g_layoutDirty = true;
+                                return 0;
+                            }
+                            const int qRow = VelunaQueueRowHitTest(
+                                cp, true, g_velunaQueueOpen.load(std::memory_order_relaxed), qCount);
+                            if (qRow >= 0) {
+                                SetCapture(hwnd);
+                                g_layoutDirty = true;
+                                return 0;
+                            }
                         }
                     }
 
@@ -23162,7 +23526,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                     int qCount = 0;
                     {
                         std::lock_guard lock(g_stateMutex);
-                        velunaOn = HaloVelunaBridge::IsActiveLocked(g_state);
+                        velunaOn = HaloVelunaBridge::IsBarVisibleLocked(g_state);
                         qCount = static_cast<int>(g_state.veluna.upNext.size());
                     }
                     if (velunaOn) {
@@ -23259,6 +23623,9 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 if (g_pressedMediaButton.exchange(-1) != -1) {
                     g_layoutDirty = true;
                 }
+                if (g_pressedVelunaBtn.exchange(-1) != -1) {
+                    g_layoutDirty = true;
+                }
                 if (g_hoveredMediaButton.exchange(-1) != -1) {
                     g_layoutDirty = true;
                 }
@@ -23288,6 +23655,11 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                     return 0;
                 }
 
+                const int pressedVelunaBtn = g_pressedVelunaBtn.exchange(-1, std::memory_order_relaxed);
+                if (pressedVelunaBtn != -1) {
+                    ReleaseCapture();
+                    g_layoutDirty = true;
+                }
                 if (g_pressedMediaButton.load() != -1) {
                     g_pressedMediaButton = -1;
                     ReleaseCapture();
@@ -23459,7 +23831,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                         int targetQueueIndex = -1;
                         {
                             std::lock_guard lock(g_stateMutex);
-                            velunaOn = HaloVelunaBridge::IsActiveLocked(g_state);
+                            velunaOn = HaloVelunaBridge::IsBarVisibleLocked(g_state);
                             qCount = static_cast<int>(g_state.veluna.upNext.size());
                             const int qRow = VelunaQueueRowHitTest(
                                 cp, velunaOn, g_velunaQueueOpen.load(std::memory_order_relaxed), qCount);
@@ -23468,7 +23840,12 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                             }
                         }
                         if (velunaOn) {
-                            const int vBtn = VelunaControlHitTest(cp, true);
+                            int vBtn = VelunaControlHitTest(cp, true);
+                            if (vBtn < 0 && pressedVelunaBtn >= 0 && cp.valid &&
+                                cp.y >= VelunaUiLayout::kBarTop - 8.0f &&
+                                cp.y <= VelunaUiLayout::kBarTop + VelunaUiLayout::kBtnH + 10.0f) {
+                                vBtn = pressedVelunaBtn;
+                            }
                             if (vBtn == 0) {
                                 HaloVelunaBridge::SendCommand("{\"cmd\":\"toggle_shuffle\"}");
                                 g_layoutDirty = true;
@@ -23490,6 +23867,9 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                             if (targetQueueIndex >= 0) {
                                 HaloVelunaBridge::SendPlayQueueItem(targetQueueIndex);
                                 g_layoutDirty = true;
+                                return 0;
+                            }
+                            if (cp.valid && cp.y >= VelunaUiLayout::kBarTop - 4.0f) {
                                 return 0;
                             }
                         }
@@ -24175,7 +24555,7 @@ DWORD WINAPI RenderThreadProc(void*) {
         if (primary.kind == IslandKind::Media) {
             if (!isFullscreen && (isHoverExpanded || pinned || recentTrackChange)) {
                 primary.width = MediaLayout::kExpandedWidth * g_settings.sizeScale;
-                const bool velunaExpanded = snapshot.veluna.connected &&
+                const bool velunaExpanded = HaloVelunaBridge::IsBarVisibleLocked(snapshot) &&
                                             NormalizedTabIndex(g_settings) == MediaTabIndex(g_settings) &&
                                             !g_immersiveLyrics.load(std::memory_order_relaxed);
                 const float velunaExtra = VelunaUiLayout::ExtraHeight(
@@ -24523,6 +24903,7 @@ DWORD WINAPI RenderThreadProc(void*) {
                 !DwmBackdrop::Available()) {
                 renderSettings.backdropMaterial = BackdropMaterial::None;
             }
+            renderer.SetSpringVelocity(widthSpring.velocity, heightSpring.velocity);
             renderer.Render(snapshot, renderSettings, primary, secondary,
                             widthSpring.value, heightSpring.value, nudgeSpring.value,
                             hover, pinned, now);
