@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<paths>
-    <cache-path name="halo_artwork" path="halo_share/" />
-    <files-path name="halo_avatar" path="halo_share/" />
-    <cache-path name="apk_updates" path="updates/" />
-</paths>
