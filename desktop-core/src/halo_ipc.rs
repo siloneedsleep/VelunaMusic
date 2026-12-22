@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 use tokio::sync::broadcast;
 
 pub const PIPE_NAME: &str = r"\\.\pipe\veluna_halo_v1";
+pub const PIPE_NAME_LITE: &str = r"\\.\pipe\veluna_halo_lite_v1";
 const MAX_LINE_BYTES: usize = 256 * 1024;
 const MAX_ARTWORK_BYTES: usize = 8 * 1024 * 1024;
 const MAX_CACHE_FILES: usize = 32;
@@ -110,6 +111,8 @@ pub struct HaloIpcState {
     tx: broadcast::Sender<String>,
     snapshot: Arc<Mutex<HaloSnapshot>>,
     cache_dir: PathBuf,
+    pipe_name: &'static str,
+    app_name: &'static str,
     rt: Option<tokio::runtime::Handle>,
 }
 
@@ -121,12 +124,22 @@ impl Default for HaloIpcState {
 
 impl HaloIpcState {
     pub fn new() -> Self {
+        Self::new_with_pipe(PIPE_NAME, "VelunaMusic")
+    }
+
+    pub fn new_lite() -> Self {
+        Self::new_with_pipe(PIPE_NAME_LITE, "VelunaMusic Lite")
+    }
+
+    pub fn new_with_pipe(pipe_name: &'static str, app_name: &'static str) -> Self {
         let (tx, _) = broadcast::channel(64);
         let cache_dir = default_halo_cache_dir();
         Self {
             tx,
             snapshot: Arc::new(Mutex::new(HaloSnapshot::default())),
             cache_dir,
+            pipe_name,
+            app_name,
             rt: None,
         }
     }
@@ -138,7 +151,7 @@ impl HaloIpcState {
         avatar_png: Option<&[u8]>,
     ) {
         let avatar_path = self.prepare_avatar_file(avatar_png).unwrap_or_default();
-        if let Some(hello) = format_hello_line(&avatar_path) {
+        if let Some(hello) = format_hello_line_for_app(&avatar_path, self.app_name) {
             if let Ok(mut snap) = self.snapshot.lock() {
                 snap.hello_line = Some(hello.clone());
             }
@@ -148,6 +161,7 @@ impl HaloIpcState {
         let (rt_tx, rt_rx) = crossbeam_channel::bounded(1);
         let tx = self.tx.clone();
         let snapshot = Arc::clone(&self.snapshot);
+        let pipe_name = self.pipe_name;
         let _ = std::thread::Builder::new()
             .name("veluna-halo-ipc".into())
             .spawn(move || {
@@ -161,11 +175,11 @@ impl HaloIpcState {
                 let _ = rt_tx.send(Some(rt.handle().clone()));
                 #[cfg(target_os = "windows")]
                 {
-                    rt.block_on(run_named_pipe_server(PIPE_NAME, tx, snapshot, cmd_tx, wake));
+                    rt.block_on(run_named_pipe_server(pipe_name, tx, snapshot, cmd_tx, wake));
                 }
                 #[cfg(not(target_os = "windows"))]
                 {
-                    let _ = (tx, snapshot, cmd_tx, wake);
+                    let _ = (pipe_name, tx, snapshot, cmd_tx, wake);
                 }
             });
         if let Ok(Some(handle)) = rt_rx.recv() {
@@ -353,9 +367,14 @@ fn to_ndjson(value: &serde_json::Value) -> Option<String> {
 }
 
 pub fn format_hello_line(avatar_path: &str) -> Option<String> {
+    format_hello_line_for_app(avatar_path, "VelunaMusic")
+}
+
+pub fn format_hello_line_for_app(avatar_path: &str, app_name: &str) -> Option<String> {
     to_ndjson(&serde_json::json!({
         "type": "hello",
         "avatar_path": avatar_path,
+        "app": app_name,
     }))
 }
 

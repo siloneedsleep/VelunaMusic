@@ -22,7 +22,7 @@ fn apply_native_backdrop(window: &WebviewWindow) {
     }
 }
 
-fn show_or_recreate_main_window(app: &AppHandle) {
+pub fn show_or_recreate_main_window(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         let _ = w.show();
@@ -79,6 +79,7 @@ fn setup_tray(app: &AppHandle, engine: Arc<EngineState>) -> tauri::Result<()> {
             "tray_prev" => eng_menu.prev_track(),
             "tray_show_hide" => {
                 if let Some(w) = app.get_webview_window("main") {
+                    eng_menu.halo.update_window_minimized(true);
                     if eng_menu.settings.lock().unwrap().minimize_to_tray {
                         let _ = w.destroy();
                     } else {
@@ -86,6 +87,7 @@ fn setup_tray(app: &AppHandle, engine: Arc<EngineState>) -> tauri::Result<()> {
                     }
                 } else {
                     show_or_recreate_main_window(app);
+                    eng_menu.halo.update_window_minimized(false);
                 }
             }
             "tray_quit" => {
@@ -101,8 +103,8 @@ fn setup_tray(app: &AppHandle, engine: Arc<EngineState>) -> tauri::Result<()> {
                 ..
             } = event
             {
-                let _ = &eng_click;
                 show_or_recreate_main_window(tray.app_handle());
+                eng_click.halo.update_window_minimized(false);
             }
         })
         .build(app)?;
@@ -134,8 +136,7 @@ fn main() {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 let to_tray = engine_win.settings.lock().unwrap().minimize_to_tray;
                 if to_tray && !engine_win.quitting.load(Ordering::Relaxed) {
-                    // Let WebView2 window destroy cleanly so background RAM drops to ~20 MB;
-                    // RunEvent::ExitRequested keeps the Rust audio/IPC backend running in tray.
+                    engine_win.halo.update_window_minimized(true);
                     let _ = api;
                 } else {
                     engine_win.shutdown();

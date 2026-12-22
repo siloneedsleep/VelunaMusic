@@ -456,6 +456,7 @@ impl EngineState {
         });
         self.smtc.send(SmtcMsg::SetDirect(true));
         self.push_halo_track(&track, 0, track.duration_ms, true);
+        self.sync_halo_queue();
         self.emit_event("track-changed", &track);
         self.emit_full_state();
 
@@ -742,9 +743,11 @@ impl EngineState {
         if playing {
             self.audio.send(AudioCmd::Pause);
             self.playback.set_playing(false);
+            self.sync_halo_now_with_playing(Some(false));
         } else {
             self.audio.send(AudioCmd::Resume);
             self.playback.set_playing(true);
+            self.sync_halo_now_with_playing(Some(true));
         }
         self.emit_full_state();
     }
@@ -752,12 +755,14 @@ impl EngineState {
     pub fn pause(&self) {
         self.audio.send(AudioCmd::Pause);
         self.playback.set_playing(false);
+        self.sync_halo_now_with_playing(Some(false));
         self.emit_full_state();
     }
 
     pub fn resume(&self) {
         self.audio.send(AudioCmd::Resume);
         self.playback.set_playing(true);
+        self.sync_halo_now_with_playing(Some(true));
         self.emit_full_state();
     }
 
@@ -766,16 +771,24 @@ impl EngineState {
         self.audio.send(AudioCmd::Seek(dur));
         let playing = self.audio.status.playing.load(Ordering::Relaxed);
         self.smtc.send(SmtcMsg::Seeked { playing, at: dur });
+        let dur_ms = self
+            .audio
+            .status
+            .duration()
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        if let Some(track) = {
+            let rt = self.runtime.lock().unwrap();
+            rt.current_index.and_then(|i| rt.queue.get(i)).cloned()
+        } {
+            let effective_dur = if dur_ms > 0 { dur_ms } else { track.duration_ms };
+            self.push_halo_track(&track, position_ms, effective_dur, playing);
+        }
         self.emit_event(
             "progress",
             ProgressPayload {
                 position_ms,
-                duration_ms: self
-                    .audio
-                    .status
-                    .duration()
-                    .map(|d| d.as_millis() as u64)
-                    .unwrap_or(0),
+                duration_ms: dur_ms,
                 playing,
                 loading: false,
             },
@@ -899,12 +912,14 @@ impl EngineState {
     pub fn toggle_shuffle(&self) {
         let snap = self.playback.snapshot();
         self.playback.set_mode(!snap.shuffle, snap.repeat);
+        self.sync_halo_now_with_playing(None);
         self.emit_full_state();
     }
 
     pub fn cycle_repeat(&self) {
         let snap = self.playback.snapshot();
         self.playback.set_mode(snap.shuffle, snap.repeat.next());
+        self.sync_halo_now_with_playing(None);
         self.emit_full_state();
     }
 
@@ -934,6 +949,7 @@ impl EngineState {
         };
         if is_current {
             self.playback.set_liked(now_liked);
+            self.sync_halo_now_with_playing(None);
         }
         if self.ytm.has_auth_cookies() {
             let ytm = Arc::clone(&self.ytm);
@@ -1074,10 +1090,12 @@ impl EngineState {
         }
         let items: Vec<HaloQueueItem> = {
             let rt = self.runtime.lock().unwrap();
+            let start = rt.current_index.map(|i| i + 1).unwrap_or(0);
             rt.queue
                 .iter()
                 .enumerate()
-                .take(24)
+                .skip(start)
+                .take(5)
                 .map(|(i, t)| HaloQueueItem {
                     index: i as i32,
                     id: t.id.clone(),
@@ -1087,6 +1105,25 @@ impl EngineState {
                 .collect()
         };
         self.halo.update_queue(&items);
+    }
+
+    fn sync_halo_now_with_playing(&self, playing_override: Option<bool>) {
+        let track_opt = {
+            let rt = self.runtime.lock().unwrap();
+            rt.current_index.and_then(|i| rt.queue.get(i)).cloned()
+        };
+        if let Some(track) = track_opt {
+            let playing = playing_override
+                .unwrap_or_else(|| self.audio.status.playing.load(Ordering::Relaxed));
+            let pos_ms = self.audio.status.position_smooth().as_millis() as u64;
+            let dur_ms = self
+                .audio
+                .status
+                .duration()
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or(track.duration_ms);
+            self.push_halo_track(&track, pos_ms, dur_ms, playing);
+        }
     }
 
     fn push_halo_track(&self, track: &TrackItem, pos_ms: u64, dur_ms: u64, playing: bool) {
@@ -1179,19 +1216,33 @@ impl EngineState {
                             "toggle" | "play_pause" => engine.toggle_play(),
                             "play" => engine.resume(),
                             "pause" => engine.pause(),
-                            "next" => engine.next_track(),
-                            "prev" | "previous" => engine.prev_track(),
+                            "next" => {
+                                engine.halo.trigger_crossfade(1);
+                                engine.next_track();
+                            }
+                            "prev" | "previous" => {
+                                engine.halo.trigger_crossfade(-1);
+                                engine.prev_track();
+                            }
                             "like" | "toggle_like" => engine.toggle_like(None),
                             "shuffle" | "toggle_shuffle" => engine.toggle_shuffle(),
                             "repeat" | "cycle_repeat" => engine.cycle_repeat(),
-                            "seek" => {
+                            "seek" | "seek_ms" => {
                                 if let Some(ms) = cmd.position_ms {
                                     engine.seek_to(ms.max(0) as u64);
                                 }
                             }
-                            "play_queue_index" | "play_index" => {
+                            "play_queue_item" | "play_queue_index" | "play_index" => {
                                 if let Some(idx) = cmd.index.filter(|&i| i >= 0) {
                                     engine.play_index(idx as usize);
+                                }
+                            }
+                            "focus_window" | "show" | "restore" | "focus" => {
+                                if let Ok(guard) = engine.app_handle.lock() {
+                                    if let Some(app) = guard.as_ref() {
+                                        crate::show_or_recreate_main_window(app);
+                                        engine.halo.update_window_minimized(false);
+                                    }
                                 }
                             }
                             _ => {}

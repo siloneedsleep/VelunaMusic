@@ -1,6 +1,6 @@
 // ==WindhawkMod==
 // @id              halo-island
-// @name            HaloIsland (English)
+// @name            HaloIsland
 // @description     A GPU Liquid Glass Dynamic Island for Windows 11 with modular dashboards, VelunaMusic companion bridge, and taskbar dock.
 // @version         1.0.0
 // @author          Silo
@@ -30,7 +30,7 @@
 - **Kinetic Motion Physics**: G2 continuous superellipse corners, velocity-coupled elastic spring deformation, a triple-helix **Comet** timeline scrubber, and angular-momentum vinyl artwork (`DiscMotion`).
 - **15+ Modular Dashboards**: SMTC multi-source media switcher, 24-band WASAPI FFT visualizers (`Bars`, `Orb`, `Plasma`, `Led`), synced karaoke lyrics with disk caching and Bluetooth latency profiles, monthly calendar, `wttr.in` weather, hardware monitor (CPU, GPU, RAM, Disk, Network) + compact performance HUD, drag-and-drop File Tray shelf, Quick Lookup, Pomodoro focus timer, toast notifications, clipboard previews, Bluetooth battery alerts, volume/brightness/battery/Caps Lock HUDs, Do Not Disturb, and mic/camera privacy dots.
 - **Native VelunaMusic Companion Bridge**: Connects lazily over `\\.\pipe\veluna_halo_v1` (verified via SQOS, same-session/same-user SID, and `VelunaMusic.exe` server identity) when [VelunaMusic](https://github.com/siloneedsleep/VelunaMusic) is running—unlocking zero-network synced karaoke lyrics, **Like**, **Shuffle**, **Repeat**, and **Up Next** queue controls on the island, album-accent & avatar sync, and **Minimize-to-Island** handoff. Sleeps at 0% CPU and falls back seamlessly to Windows SMTC + LRCLIB when VelunaMusic is closed.
-- **English Edition**: Clean English interface and metadata (switchable via `Modules -> Interface language`).
+- **Bilingual Interface (`English` & `Tiếng Việt`)**: Automatically follows your Windows UI language or switches explicitly via `Modules -> Interface language`.
 
 ## Quick Interactions
 - **Hover / Click**: Expand the active dashboard (media, clock, calendar, weather, hardware monitor, file tray, or lyrics).
@@ -257,13 +257,13 @@ HaloIsland builds upon open-source concepts and MIT-licensed Windhawk mod founda
     - "120": 120 FPS
     - "144": 144 FPS
 - Modules:
-  - Language: en
+  - Language: auto
     $name: Interface language
     $description: Display language for HUD labels and context menus.
     $options:
     - auto: Automatic (follow Windows)
     - en: English
-    - vi: Vietnamese
+    - vi: Vietnamese (Tiếng Việt)
   - VelunaIntegration: true
     $name: VelunaMusic ecosystem bridge
     $description: Connect lazily to VelunaMusic via local Named Pipe for zero-latency synced lyrics, Like/Shuffle/Repeat controls, Up Next queue, custom avatar sync, and Minimize-to-Island handoff. Falls back to SMTC when closed.
@@ -735,11 +735,6 @@ namespace FileTrayLayout {
     constexpr float kClearBtnSize = 24.0f;
     constexpr float kClearBtnTop = 16.0f;
     constexpr float kPasteBtnGap = 4.0f;
-
-    constexpr float kTriggerMarginX = 2.0f;
-    constexpr float kTriggerMarginY = 2.0f;
-    constexpr float kDropZoneMaxWidth = 240.0f;
-    constexpr float kDropZoneMaxHeight = 132.0f;
 
     constexpr int VisibleRowCapacity(float contentHeight) {
         const float span = contentHeight - kListBottomInset - kListTop + kRowGap;
@@ -1456,6 +1451,9 @@ struct VelunaQueueItem {
 
 struct VelunaBridgeSnapshot {
     bool connected = false;
+    std::wstring appName = L"VelunaMusic";
+    std::wstring appBadge = L"VM";
+    ULONGLONG lastActivityTick = 0;
     std::wstring avatarPath;
     PixelsRef avatarIcon;
     std::wstring trackId;
@@ -1558,6 +1556,7 @@ HWND g_hwnd = nullptr;
 HANDLE g_stopEvent = nullptr;
 HANDLE g_settingsChangedEvent = nullptr;
 HANDLE g_velunaSettingsEvent = nullptr;
+HANDLE g_velunaLiteSettingsEvent = nullptr;
 HANDLE g_renderThread = nullptr;
 HANDLE g_mediaThread = nullptr;
 HANDLE g_audioThread = nullptr;
@@ -1566,6 +1565,7 @@ HANDLE g_lyricsThread = nullptr;
 HANDLE g_notificationThread = nullptr;
 HANDLE g_bluetoothThread = nullptr;
 HANDLE g_velunaThread = nullptr;
+HANDLE g_velunaLiteThread = nullptr;
 std::atomic<bool> g_running = false;
 std::atomic<int> g_idleTab = 0;
 std::atomic<bool> g_uiVietnamese{false};
@@ -1624,7 +1624,6 @@ bool g_hotkeyRegistered = false;
 
 std::atomic<bool> g_autoHiddenParked = false;
 std::atomic<bool> g_fullscreenOverrideVisible = false;
-std::atomic<bool> g_fullscreenHoverReveal = false;
 std::atomic<bool> g_isFullscreen = false;
 std::atomic<double> g_hotkeyUnhideUntil = 0.0;
 FILETIME g_prevIdleTime = {};
@@ -1884,7 +1883,108 @@ std::wstring FormatIslandDate(const SYSTEMTIME& local, const std::wstring& custo
 
 const wchar_t* Loc(const wchar_t* key) {
     if (!key) return L"";
-    (void)IsVietnameseUi();
+    if (!IsVietnameseUi()) return key;
+    struct Row { const wchar_t* en; const wchar_t* vi; };
+    static constexpr Row kVi[] = {
+        {L"Media", L"Nhạc"},
+        {L"Calendar", L"Lịch"},
+        {L"Weather", L"Thời tiết"},
+        {L"Hardware Monitor", L"Giám sát phần cứng"},
+        {L"File Tray", L"Khay tệp"},
+        {L"Bluetooth", L"Bluetooth"},
+        {L"Copied", L"Đã sao chép"},
+        {L"Volume", L"Âm lượng"},
+        {L"Brightness", L"Độ sáng"},
+        {L"Muted", L"Đã tắt tiếng"},
+        {L"Low Battery", L"Pin yếu"},
+        {L"Charging", L"Đang sạc"},
+        {L"Connected", L"Đã kết nối"},
+        {L"Disconnected", L"Đã ngắt kết nối"},
+        {L"Do Not Disturb", L"Không làm phiền"},
+        {L"On", L"Bật"},
+        {L"Off", L"Tắt"},
+        {L"Caps Lock", L"Caps Lock"},
+        {L"Num Lock", L"Num Lock"},
+        {L"Clipboard", L"Bộ nhớ tạm"},
+        {L"Lyrics", L"Lời bài hát"},
+        {L"Fetching lyrics...", L"Đang tải lời bài hát..."},
+        {L"No lyrics found", L"Không tìm thấy lời"},
+        {L"No lyrics found for this track.", L"Không tìm thấy lời cho bài hát này."},
+        {L"No synced lyrics", L"Chưa có lời đồng bộ"},
+        {L"Drag files here", L"Kéo thả tệp vào đây"},
+        {L"Feels Like", L"Cảm giác như"},
+        {L"Humidity", L"Độ ẩm"},
+        {L"Wind", L"Gió"},
+        {L"Loading...", L"Đang tải..."},
+        {L"Locating...", L"Đang định vị..."},
+        {L"Auto", L"Tự động"},
+        {L"Media source", L"Nguồn phát"},
+        {L"Unknown", L"Không rõ"},
+        {L"Clear", L"Xóa"},
+        {L"Recent", L"Gần đây"},
+        {L"Look up", L"Tra cứu"},
+        {L"Looking up...", L"Đang tra cứu..."},
+        {L"No result found", L"Không tìm thấy kết quả"},
+        {L"Search a word or phrase", L"Tìm từ hoặc cụm từ"},
+        {L"Type a word or phrase, then press Enter", L"Nhập từ hoặc cụm từ rồi nhấn Enter"},
+        {L"Playing from %s", L"Đang phát từ %s"},
+        {L"Paused on %s", L"Đã tạm dừng tại %s"},
+        {L"Show Island", L"Hiện đảo nổi"},
+        {L"Hide Island", L"Ẩn đảo nổi"},
+        {L"Dismiss", L"Đóng"},
+        {L"Focus Timer", L"Đồng hồ tập trung"},
+        {L"Break Timer", L"Nghỉ giải lao"},
+        {L"Start 25 min Focus", L"Bắt đầu tập trung 25 phút"},
+        {L"Start 50 min Focus", L"Bắt đầu tập trung 50 phút"},
+        {L"Start 5 min Break", L"Bắt đầu nghỉ 5 phút"},
+        {L"Pause Timer", L"Tạm dừng đồng hồ"},
+        {L"Resume Timer", L"Tiếp tục đồng hồ"},
+        {L"Stop Timer", L"Dừng đồng hồ"},
+        {L"Paste from clipboard", L"Dán từ bộ nhớ tạm"},
+        {L"Clear tray", L"Xóa khay tệp"},
+        {L"Pin expanded", L"Ghim mở rộng"},
+        {L"Hide game overlay", L"Ẩn lớp phủ hiệu năng"},
+        {L"Show game overlay", L"Hiện lớp phủ hiệu năng"},
+        {L"G2 Pill", L"Viên thuốc G2"},
+        {L"Windows 11 Flyout", L"Bảng nổi Windows 11"},
+        {L"Top Notch", L"Tai thỏ cạnh trên"},
+        {L"Top Notch (unavailable at bottom)", L"Tai thỏ cạnh trên (không khả dụng ở đáy)"},
+        {L"Shape style", L"Kiểu hình dạng"},
+        {L"Expand on click", L"Mở rộng khi bấm"},
+        {L"Expand on hover", L"Mở rộng khi rê chuột"},
+        {L"Show lyrics on collapsed island", L"Hiện lời bài hát khi thu gọn"},
+        {L"Pin lyrics as first tab", L"Ghim lời bài hát làm thẻ đầu"},
+        {L"Show lyrics in media tab", L"Hiện nút lời trong thẻ nhạc"},
+        {L"Clear lyrics cache", L"Xóa bộ đệm lời bài hát"},
+        {L"Lyrics sync", L"Đồng bộ lời bài hát"},
+        {L"Speakers", L"Loa"},
+        {L"Earlier +10 ms", L"Sớm hơn +10 ms"},
+        {L"Earlier +50 ms", L"Sớm hơn +50 ms"},
+        {L"Earlier +250 ms", L"Sớm hơn +250 ms"},
+        {L"Later -10 ms", L"Trễ hơn -10 ms"},
+        {L"Later -50 ms", L"Trễ hơn -50 ms"},
+        {L"Later -250 ms", L"Trễ hơn -250 ms"},
+        {L"Reset this profile", L"Đặt lại cấu hình này"},
+        {L"100% (opaque)", L"100% (đục hoàn toàn)"},
+        {L"Theme default", L"Mặc định chủ đề"},
+        {L"Transparency", L"Độ trong suốt"},
+        {L"Custom Colors", L"Màu tùy chỉnh"},
+        {L"Theme", L"Giao diện"},
+        {L"Open Windhawk settings", L"Mở cài đặt Windhawk"},
+        {L"Obsidian (default)", L"Đá núi lửa (mặc định)"},
+        {L"Graphite", L"Than chì"},
+        {L"Slate", L"Đá phiến"},
+        {L"Nord", L"Bắc Âu (Nord)"},
+        {L"Evergreen", L"Xanh thường xuân"},
+        {L"Espresso", L"Cà phê espresso"},
+        {L"Plum", L"Mận tím"},
+        {L"Porcelain (light)", L"Sứ (sáng)"},
+        {L"Up Next", L"Tiếp theo"},
+        {L"Queue empty", L"Danh sách phát trống"},
+    };
+    for (const Row& r : kVi) {
+        if (wcscmp(key, r.en) == 0) return r.vi;
+    }
     return key;
 }
 
@@ -2460,8 +2560,6 @@ D2D1_COLOR_F EnsureContrastAgainstBackground(D2D1_COLOR_F candidate, D2D1_COLOR_
 }
 
 
-inline HMONITOR GetAnchorMonitorFor(int targetMonitor);
-
 bool IsForegroundFullscreen(HWND targetHwnd) {
     HWND fg = GetForegroundWindow();
     if (!fg || fg == targetHwnd || fg == GetDesktopWindow() || fg == GetShellWindow()) {
@@ -2473,48 +2571,26 @@ bool IsForegroundFullscreen(HWND targetHwnd) {
     wchar_t className[256] = {};
     GetClassNameW(fg, className, 256);
     if (wcscmp(className, L"WorkerW") == 0 || wcscmp(className, L"Progman") == 0 ||
-        wcscmp(className, L"Shell_TrayWnd") == 0 ||
-        wcscmp(className, L"Shell_SecondaryTrayWnd") == 0 ||
-        wcscmp(className, L"NotifyIconOverflowWindow") == 0) {
-        return false;
-    }
-
-    HMONITOR hMon = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
-    HMONITOR anchorMon = GetAnchorMonitorFor(g_settings.targetMonitor);
-    if (anchorMon && hMon != anchorMon) {
-        return false;
-    }
-
-    MONITORINFO mi = { sizeof(MONITORINFO) };
-    if (!GetMonitorInfoW(hMon, &mi)) {
+        wcscmp(className, L"Shell_TrayWnd") == 0) {
         return false;
     }
 
     RECT clientRect = {};
-    if (GetClientRect(fg, &clientRect)) {
-        POINT pt = {0, 0};
-        ClientToScreen(fg, &pt);
-        clientRect.left += pt.x;
-        clientRect.right += pt.x;
-        clientRect.top += pt.y;
-        clientRect.bottom += pt.y;
+    if (!GetClientRect(fg, &clientRect)) return false;
+    POINT pt = {0, 0};
+    ClientToScreen(fg, &pt);
+    clientRect.left += pt.x;
+    clientRect.right += pt.x;
+    clientRect.top += pt.y;
+    clientRect.bottom += pt.y;
 
-        if (clientRect.left <= mi.rcMonitor.left + 1 &&
-            clientRect.top <= mi.rcMonitor.top + 1 &&
-            clientRect.right >= mi.rcMonitor.right - 1 &&
-            clientRect.bottom >= mi.rcMonitor.bottom - 1) {
-            return true;
-        }
-    }
-
-    const LONG_PTR style = GetWindowLongPtrW(fg, GWL_STYLE);
-    if ((style & WS_CAPTION) == 0) {
-        RECT winRect = {};
-        if (GetWindowRect(fg, &winRect) &&
-            winRect.left <= mi.rcMonitor.left + 1 &&
-            winRect.top <= mi.rcMonitor.top + 1 &&
-            winRect.right >= mi.rcMonitor.right - 1 &&
-            winRect.bottom >= mi.rcMonitor.bottom - 1) {
+    HMONITOR hMon = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi = { sizeof(MONITORINFO) };
+    if (GetMonitorInfoW(hMon, &mi)) {
+        if (clientRect.left <= mi.rcMonitor.left &&
+            clientRect.top <= mi.rcMonitor.top &&
+            clientRect.right >= mi.rcMonitor.right &&
+            clientRect.bottom >= mi.rcMonitor.bottom) {
             return true;
         }
     }
@@ -3221,8 +3297,13 @@ void LoadSettings() {
             next.velunaIntegration != g_settings.velunaIntegration ||
             next.media != g_settings.media;
         g_settings = std::move(next);
-        if (velunaSettingChanged && g_velunaSettingsEvent) {
-            SetEvent(g_velunaSettingsEvent);
+        if (velunaSettingChanged) {
+            if (g_velunaSettingsEvent) {
+                SetEvent(g_velunaSettingsEvent);
+            }
+            if (g_velunaLiteSettingsEvent) {
+                SetEvent(g_velunaLiteSettingsEvent);
+            }
         }
     }
     g_layoutDirty = true;
@@ -3985,8 +4066,8 @@ void EnsureTopmost(HWND hwnd, const RECT* pillScreenRect = nullptr) {
 RECT GetIslandDockRect() {
     RECT work = GetAnchorWorkRect();
     const float scale = g_settings.sizeScale;
-    const int dockWidth = static_cast<int>(std::max(160.0f, 200.0f * scale));
-    const int dockHeight = static_cast<int>(std::max(36.0f, 44.0f * scale));
+    const int dockWidth = static_cast<int>(std::max(280.0f, 340.0f * scale));
+    const int dockHeight = static_cast<int>(std::max(48.0f, 56.0f * scale));
     const bool flushTop = g_settings.notchStyle || g_settings.borderMergedMode;
 
     int x = work.left + (work.right - work.left - dockWidth) / 2;
@@ -4032,54 +4113,6 @@ RECT GetIslandDockRect() {
     } else {
         r.top = std::min(y, static_cast<int>(work.top));
         r.bottom = y + dockHeight;
-    }
-    return r;
-}
-
-namespace FullscreenRevealLayout {
-    constexpr float kMinHalfWidth = 90.0f;
-    constexpr float kMarginX = 24.0f;
-    constexpr int kStripHeight = 12;
-    constexpr int kExpandedHoldMargin = 16;
-    constexpr double kHideGraceSeconds = 0.50;
-}
-
-RECT GetFullscreenRevealRect(float pillWidthPx = 0.0f) {
-    RECT work = GetAnchorWorkRect();
-    HMONITOR mon = GetAnchorMonitorFor(g_settings.targetMonitor);
-    MONITORINFO mi = {sizeof(mi)};
-    const RECT bounds = GetMonitorInfoW(mon, &mi) ? mi.rcMonitor : work;
-
-    const float halfWidth = std::max(pillWidthPx * 0.5f, FullscreenRevealLayout::kMinHalfWidth) +
-                            FullscreenRevealLayout::kMarginX;
-    const int revealWidth = static_cast<int>(std::lround(halfWidth * 2.0f));
-
-    int centerX = (bounds.left + bounds.right) / 2;
-    switch (g_settings.position) {
-        case Position::TopLeft:
-        case Position::BottomLeft:
-            centerX = bounds.left + 16 + static_cast<int>(std::lround(
-                std::max(pillWidthPx * 0.5f, FullscreenRevealLayout::kMinHalfWidth)));
-            break;
-        case Position::TopRight:
-        case Position::BottomRight:
-            centerX = bounds.right - 16 - static_cast<int>(std::lround(
-                std::max(pillWidthPx * 0.5f, FullscreenRevealLayout::kMinHalfWidth)));
-            break;
-        default:
-            break;
-    }
-    centerX += g_settings.offsetX;
-
-    RECT r;
-    r.left = centerX - revealWidth / 2;
-    r.right = r.left + revealWidth;
-    if (IsBottomPosition(g_settings.position)) {
-        r.bottom = bounds.bottom;
-        r.top = bounds.bottom - FullscreenRevealLayout::kStripHeight;
-    } else {
-        r.top = bounds.top;
-        r.bottom = bounds.top + FullscreenRevealLayout::kStripHeight;
     }
     return r;
 }
@@ -5088,6 +5121,7 @@ std::wstring ChooseMediaSourceAumid(MediaSourceTracker& tracker, const std::wstr
 }
 
 namespace HaloVelunaBridge {
+void RefreshActiveSlotLocked(SharedState& state);
 bool IsActiveLocked(const SharedState& state);
 bool IsActiveForControls();
 bool IsBarVisibleLocked(const SharedState& state);
@@ -5376,6 +5410,7 @@ DWORD WINAPI MediaThreadProc(void*) {
                 next.sourceIconGeneration = g_state.media.sourceIconGeneration;
             }
 
+            HaloVelunaBridge::RefreshActiveSlotLocked(g_state);
             const bool velunaOwns = HaloVelunaBridge::IsActiveLocked(g_state);
             if (!velunaOwns) {
                 g_state.media = std::move(next);
@@ -8083,15 +8118,64 @@ DWORD WINAPI LyricsThreadProc(void*) {
 
 namespace HaloVelunaBridge {
 
-constexpr wchar_t kPipeName[] = L"\\\\.\\pipe\\veluna_halo_v1";
+constexpr size_t kSlotCount = 2;
+constexpr wchar_t kPipeNames[kSlotCount][64] = {
+    L"\\\\.\\pipe\\veluna_halo_v1",
+    L"\\\\.\\pipe\\veluna_halo_lite_v1",
+};
 constexpr size_t kMaxLineBytes = 262144;
 
 std::mutex g_pipeMutex;
-HANDLE g_pipeHandle = INVALID_HANDLE_VALUE;
+HANDLE g_pipeHandles[kSlotCount] = {INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE};
+std::atomic<int> g_activeSlot{-1};
+VelunaBridgeSnapshot g_slots[kSlotCount];
 
 bool IsVelunaSourceId(const std::wstring& aumid) {
     const std::wstring low = ToLowerCopy(aumid);
     return low.find(L"veluna") != std::wstring::npos;
+}
+
+bool IsVelunaLiteSourceId(const std::wstring& aumid) {
+    const std::wstring low = ToLowerCopy(aumid);
+    return low.find(L"veluna") != std::wstring::npos && low.find(L"lite") != std::wstring::npos;
+}
+
+int ChooseActiveSlotLocked() {
+    const std::wstring pref = GetPreferredMediaSource();
+    const std::wstring dock = GetDockOverrideMediaSource();
+    const std::wstring& hint = !dock.empty() ? dock : pref;
+    if (!hint.empty() && IsVelunaSourceId(hint)) {
+        const bool wantLite = IsVelunaLiteSourceId(hint);
+        const int target = wantLite ? 1 : 0;
+        if (g_slots[target].connected) {
+            return target;
+        }
+    }
+
+    int best = -1;
+    for (int i = 0; i < static_cast<int>(kSlotCount); ++i) {
+        const VelunaBridgeSnapshot& cand = g_slots[i];
+        if (!cand.connected) continue;
+        if (best < 0) {
+            best = i;
+            continue;
+        }
+        const VelunaBridgeSnapshot& cur = g_slots[best];
+        if (cand.playing != cur.playing) {
+            if (cand.playing) best = i;
+            continue;
+        }
+        const bool candHasTrack = !cand.trackId.empty() || !cand.title.empty();
+        const bool curHasTrack = !cur.trackId.empty() || !cur.title.empty();
+        if (candHasTrack != curHasTrack) {
+            if (candHasTrack) best = i;
+            continue;
+        }
+        if (cand.lastActivityTick > cur.lastActivityTick) {
+            best = i;
+        }
+    }
+    return best;
 }
 
 bool IsSourceBlockedLocked(const SharedState& state) {
@@ -8131,23 +8215,114 @@ bool IsBarVisible() {
     return IsBarVisibleLocked(g_state);
 }
 
-void ClosePipeHandleLocked() {
-    if (g_pipeHandle != INVALID_HANDLE_VALUE) {
-        CancelIoEx(g_pipeHandle, nullptr);
-        CloseHandle(g_pipeHandle);
-        g_pipeHandle = INVALID_HANDLE_VALUE;
+void PublishActiveSlotLocked(SharedState& state, bool* outTrackChanged) {
+    if (outTrackChanged) *outTrackChanged = false;
+    const int best = ChooseActiveSlotLocked();
+    g_activeSlot.store(best, std::memory_order_relaxed);
+    if (best < 0) {
+        state.veluna = VelunaBridgeSnapshot{};
+        return;
+    }
+    const VelunaBridgeSnapshot& src = g_slots[best];
+    state.veluna = src;
+
+    if (src.avatarIcon && IsVelunaSourceId(state.media.sourceAppUserModelId)) {
+        state.media.sourceIcon = src.avatarIcon;
+        state.media.sourceIconGeneration = src.avatarIcon->generation;
+    }
+
+    if (IsActiveLocked(state)) {
+        const bool mediaDiff = (!src.title.empty() && src.playing) &&
+            (src.title != state.media.title || src.artist != state.media.artist ||
+             (!state.media.playing && src.playing));
+        state.media.available = true;
+        state.media.playing = src.playing;
+        state.media.title = src.title;
+        state.media.artist = src.artist;
+        state.media.albumTitle = src.album;
+        state.media.sourceAppUserModelId = src.appName.empty() ? L"VelunaMusic" : src.appName;
+        state.media.sourceName = src.appName.empty() ? L"VelunaMusic" : src.appName;
+        state.media.sourceBadge = src.appBadge.empty() ? L"VM" : src.appBadge;
+        if (src.avatarIcon) {
+            state.media.sourceIcon = src.avatarIcon;
+            state.media.sourceIconGeneration = src.avatarIcon->generation;
+        }
+        if (src.artwork) {
+            if (state.media.artGeneration != src.artwork->generation) {
+                state.media.artChangedAt = NowSeconds();
+            }
+            state.media.art = src.artwork;
+            state.media.lowDetailWash = src.lowDetailWash;
+            state.media.artGeneration = src.artwork->generation;
+        }
+        state.media.positionTicks = src.positionMs * 10000LL;
+        state.media.endTicks = src.durationMs * 10000LL;
+        state.media.lastUpdatedTicks = static_cast<int64_t>(src.positionTick64 ? src.positionTick64 : GetTickCount64());
+        if (mediaDiff) {
+            state.media.titleChangedAt = NowSeconds();
+            if (outTrackChanged) *outTrackChanged = true;
+            g_idleTab = 0;
+        }
+        if (src.hasLyric && !src.lyricCurrent.empty()) {
+            std::vector<LyricsLine> lines;
+            if (src.lyricStartMs > 0) {
+                lines.push_back(LyricsLine{0, L""});
+            }
+            lines.push_back(LyricsLine{src.lyricStartMs, src.lyricCurrent});
+            if (!src.lyricNext.empty()) {
+                const int64_t nextTs = src.lyricEndMs > src.lyricStartMs ? src.lyricEndMs : (src.lyricStartMs + 4000);
+                lines.push_back(LyricsLine{nextTs, src.lyricNext});
+            }
+            LyricsSnapshot snap;
+            snap.hasData = true;
+            snap.synced = src.lyricSynced;
+            snap.notFound = false;
+            snap.fetching = false;
+            snap.matchedTitle = src.title;
+            snap.matchedArtist = src.artist;
+            snap.lines = LyricsLines(std::move(lines));
+            state.lyrics = std::move(snap);
+        }
+    }
+}
+
+void RefreshActiveSlotLocked(SharedState& state) {
+    const int best = ChooseActiveSlotLocked();
+    if (best != g_activeSlot.load(std::memory_order_relaxed)) {
+        PublishActiveSlotLocked(state, nullptr);
+    }
+}
+
+void ClosePipeHandleSlotLocked(size_t slotIdx) {
+    if (slotIdx < kSlotCount && g_pipeHandles[slotIdx] != INVALID_HANDLE_VALUE) {
+        CancelIoEx(g_pipeHandles[slotIdx], nullptr);
+        CloseHandle(g_pipeHandles[slotIdx]);
+        g_pipeHandles[slotIdx] = INVALID_HANDLE_VALUE;
     }
 }
 
 void SignalShutdown() {
     std::lock_guard lock(g_pipeMutex);
-    ClosePipeHandleLocked();
+    for (size_t i = 0; i < kSlotCount; ++i) {
+        ClosePipeHandleSlotLocked(i);
+    }
 }
 
 bool SendCommand(const std::string& jsonLine) {
     HANDLE pipe = INVALID_HANDLE_VALUE;
     std::lock_guard lock(g_pipeMutex);
-    pipe = g_pipeHandle;
+    const int active = g_activeSlot.load(std::memory_order_relaxed);
+    if (active >= 0 && active < static_cast<int>(kSlotCount) &&
+        g_pipeHandles[active] != INVALID_HANDLE_VALUE) {
+        pipe = g_pipeHandles[active];
+    } else {
+        for (size_t i = 0; i < kSlotCount; ++i) {
+            if (g_pipeHandles[i] != INVALID_HANDLE_VALUE) {
+                pipe = g_pipeHandles[i];
+                break;
+            }
+        }
+    }
     if (pipe == INVALID_HANDLE_VALUE) {
         return false;
     }
@@ -8213,7 +8388,25 @@ bool IsAllowedVelunaAssetPath(const std::wstring& path) {
     return false;
 }
 
-bool VerifyPipeServerProcess(HANDLE pipe) {
+bool IsAllowedVelunaExecutableName(const wchar_t* leaf, bool* outIsLite) {
+    if (outIsLite) *outIsLite = false;
+    if (!leaf || !leaf[0]) return false;
+    std::wstring low = ToLowerCopy(leaf);
+    if (low.size() < 15) return false;
+    const std::wstring prefix = L"velunamusic";
+    const std::wstring suffix = L".exe";
+    if (low.compare(0, prefix.size(), prefix) != 0) return false;
+    if (low.compare(low.size() - suffix.size(), suffix.size(), suffix) != 0) return false;
+    const wchar_t nextChar = low[prefix.size()];
+    if (nextChar != L'.' && nextChar != L'-' && nextChar != L'_' && nextChar != L' ') return false;
+    if (outIsLite) {
+        *outIsLite = (low.find(L"lite") != std::wstring::npos);
+    }
+    return true;
+}
+
+bool VerifyPipeServerProcess(HANDLE pipe, bool* outIsLite) {
+    if (outIsLite) *outIsLite = false;
     using GetNamedPipeServerProcessIdFn = BOOL(WINAPI*)(HANDLE, PULONG);
     static auto pGetNamedPipeServerProcessId = reinterpret_cast<GetNamedPipeServerProcessIdFn>(
         GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "GetNamedPipeServerProcessId"));
@@ -8236,7 +8429,7 @@ bool VerifyPipeServerProcess(HANDLE pipe) {
     if (QueryFullProcessImageNameW(hProc, 0, imgBuf, &imgLen) && imgLen > 0) {
         const wchar_t* leaf = wcsrchr(imgBuf, L'\\');
         leaf = leaf ? leaf + 1 : imgBuf;
-        if (_wcsicmp(leaf, L"VelunaMusic.exe") == 0) {
+        if (IsAllowedVelunaExecutableName(leaf, outIsLite)) {
             HANDLE hSelfTok = nullptr, hSrvTok = nullptr;
             if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &hSelfTok) &&
                 OpenProcessToken(hProc, TOKEN_QUERY, &hSrvTok)) {
@@ -8393,19 +8586,23 @@ bool JsonGetArraySlice(const std::string& json, const char* key, std::string* ou
     return false;
 }
 
-void HandleMessage(const std::string& line,
+void HandleMessage(size_t slotIdx,
+                   bool defaultLite,
+                   const std::string& line,
                    std::wstring& cachedAvatarPath,
                    PixelsRef& cachedAvatarIcon,
                    std::wstring& cachedArtPath,
                    PixelsRef& cachedArt,
                    PixelsRef& cachedWash,
                    std::wstring& cachedAccentHex) {
+    if (slotIdx >= kSlotCount) return;
     std::wstring msgType;
     if (!JsonGetString(line, "type", &msgType)) return;
 
     if (msgType == L"hello") {
-        std::wstring avatarPath;
+        std::wstring avatarPath, appName;
         JsonGetString(line, "avatar_path", &avatarPath);
+        JsonGetString(line, "app", &appName);
         if (!avatarPath.empty() && avatarPath != cachedAvatarPath) {
             BitmapPixels px;
             if (DecodeImageFileToPixels(avatarPath, &px)) {
@@ -8416,15 +8613,19 @@ void HandleMessage(const std::string& line,
             cachedAvatarPath.clear();
             cachedAvatarIcon = PixelsRef();
         }
+        const bool isLite = defaultLite || (!appName.empty() && IsVelunaLiteSourceId(appName));
+        const std::wstring resolvedName = !appName.empty() ? appName : (isLite ? L"VelunaMusic Lite" : L"VelunaMusic");
+        const std::wstring resolvedBadge = isLite ? L"VL" : L"VM";
         {
             std::lock_guard lock(g_stateMutex);
-            g_state.veluna.connected = true;
-            g_state.veluna.avatarPath = cachedAvatarPath;
-            g_state.veluna.avatarIcon = cachedAvatarIcon;
-            if (cachedAvatarIcon && IsVelunaSourceId(g_state.media.sourceAppUserModelId)) {
-                g_state.media.sourceIcon = cachedAvatarIcon;
-                g_state.media.sourceIconGeneration = cachedAvatarIcon->generation;
-            }
+            VelunaBridgeSnapshot& slot = g_slots[slotIdx];
+            slot.connected = true;
+            slot.appName = resolvedName;
+            slot.appBadge = resolvedBadge;
+            slot.lastActivityTick = GetTickCount64();
+            slot.avatarPath = cachedAvatarPath;
+            slot.avatarIcon = cachedAvatarIcon;
+            PublishActiveSlotLocked(g_state, nullptr);
         }
         g_layoutDirty = true;
         return;
@@ -8470,66 +8671,46 @@ void HandleMessage(const std::string& line,
         bool trackChanged = false;
         {
             std::lock_guard lock(g_stateMutex);
+            VelunaBridgeSnapshot& slot = g_slots[slotIdx];
             const bool diffTrack = (!title.empty() &&
-                                    (id != g_state.veluna.trackId || title != g_state.veluna.title));
-            g_state.veluna.connected = true;
-            g_state.veluna.trackId = id;
-            g_state.veluna.title = title;
-            g_state.veluna.artist = artist;
-            g_state.veluna.album = album;
-            g_state.veluna.repeatMode = repeatMode;
-            g_state.veluna.accentHex = accentHex;
-            g_state.veluna.artworkPath = artworkPath;
-            g_state.veluna.durationMs = durMs;
-            g_state.veluna.positionMs = posMs;
-            g_state.veluna.positionTick64 = GetTickCount64();
-            g_state.veluna.playing = playing;
-            g_state.veluna.liked = liked;
-            g_state.veluna.shuffle = shuffle;
+                                    (id != slot.trackId || title != slot.title));
+            const bool stateChanged = diffTrack || (playing != slot.playing) ||
+                                      (liked != slot.liked) || (shuffle != slot.shuffle) ||
+                                      (repeatMode != slot.repeatMode);
+            const ULONGLONG nowTick = GetTickCount64();
+            slot.connected = true;
+            if (slot.appName.empty()) {
+                slot.appName = defaultLite ? L"VelunaMusic Lite" : L"VelunaMusic";
+                slot.appBadge = defaultLite ? L"VL" : L"VM";
+            }
+            if (stateChanged || playing || slot.lastActivityTick == 0) {
+                slot.lastActivityTick = nowTick;
+            }
+            slot.trackId = id;
+            slot.title = title;
+            slot.artist = artist;
+            slot.album = album;
+            slot.repeatMode = repeatMode;
+            slot.accentHex = accentHex;
+            slot.artworkPath = artworkPath;
+            slot.durationMs = durMs;
+            slot.positionMs = posMs;
+            slot.positionTick64 = nowTick;
+            slot.playing = playing;
+            slot.liked = liked;
+            slot.shuffle = shuffle;
             if (cachedArt) {
-                g_state.veluna.artwork = cachedArt;
-                g_state.veluna.lowDetailWash = cachedWash;
-                g_state.veluna.artGeneration = cachedArt->generation;
+                slot.artwork = cachedArt;
+                slot.lowDetailWash = cachedWash;
+                slot.artGeneration = cachedArt->generation;
             }
             if (diffTrack) {
-                g_state.veluna.hasLyric = false;
-                g_state.veluna.lyricCurrent.clear();
-                g_state.veluna.lyricNext.clear();
+                slot.hasLyric = false;
+                slot.lyricCurrent.clear();
+                slot.lyricNext.clear();
             }
 
-            if (IsActiveLocked(g_state)) {
-                const bool mediaDiff = (!title.empty() && playing) &&
-                    (title != g_state.media.title || artist != g_state.media.artist ||
-                     (!g_state.media.playing && playing));
-                g_state.media.available = true;
-                g_state.media.playing = playing;
-                g_state.media.title = title;
-                g_state.media.artist = artist;
-                g_state.media.albumTitle = album;
-                g_state.media.sourceAppUserModelId = L"VelunaMusic";
-                g_state.media.sourceName = L"VelunaMusic";
-                g_state.media.sourceBadge = L"VM";
-                if (g_state.veluna.avatarIcon) {
-                    g_state.media.sourceIcon = g_state.veluna.avatarIcon;
-                    g_state.media.sourceIconGeneration = g_state.veluna.avatarIcon->generation;
-                }
-                if (cachedArt) {
-                    if (g_state.media.artGeneration != cachedArt->generation) {
-                        g_state.media.artChangedAt = NowSeconds();
-                    }
-                    g_state.media.art = cachedArt;
-                    g_state.media.lowDetailWash = cachedWash;
-                    g_state.media.artGeneration = cachedArt->generation;
-                }
-                g_state.media.positionTicks = posMs * 10000LL;
-                g_state.media.endTicks = durMs * 10000LL;
-                g_state.media.lastUpdatedTicks = static_cast<int64_t>(GetTickCount64());
-                if (mediaDiff) {
-                    g_state.media.titleChangedAt = NowSeconds();
-                    trackChanged = true;
-                    g_idleTab = 0;
-                }
-            }
+            PublishActiveSlotLocked(g_state, &trackChanged);
         }
         g_layoutDirty = true;
         if (trackChanged && s.mediaAutoExpand) {
@@ -8549,34 +8730,15 @@ void HandleMessage(const std::string& line,
         JsonGetBool(line, "synced", &synced);
 
         std::lock_guard lock(g_stateMutex);
-        g_state.veluna.hasLyric = !current.empty();
-        g_state.veluna.lyricSynced = synced;
-        g_state.veluna.lyricCurrent = current;
-        g_state.veluna.lyricNext = nextLine;
-        g_state.veluna.lyricStartMs = startMs;
-        g_state.veluna.lyricEndMs = endMs;
-
-        if (IsActiveLocked(g_state) && !current.empty()) {
-            std::vector<LyricsLine> lines;
-            if (startMs > 0) {
-                lines.push_back(LyricsLine{0, L""});
-            }
-            lines.push_back(LyricsLine{startMs, current});
-            if (!nextLine.empty()) {
-                const int64_t nextTs = endMs > startMs ? endMs : (startMs + 4000);
-                lines.push_back(LyricsLine{nextTs, nextLine});
-            }
-            LyricsSnapshot snap;
-            snap.hasData = true;
-            snap.synced = synced;
-            snap.notFound = false;
-            snap.fetching = false;
-            snap.matchedTitle = g_state.veluna.title;
-            snap.matchedArtist = g_state.veluna.artist;
-            snap.lines = LyricsLines(std::move(lines));
-            g_state.lyrics = std::move(snap);
-            g_layoutDirty = true;
-        }
+        VelunaBridgeSnapshot& slot = g_slots[slotIdx];
+        slot.hasLyric = !current.empty();
+        slot.lyricSynced = synced;
+        slot.lyricCurrent = current;
+        slot.lyricNext = nextLine;
+        slot.lyricStartMs = startMs;
+        slot.lyricEndMs = endMs;
+        PublishActiveSlotLocked(g_state, nullptr);
+        g_layoutDirty = true;
         return;
     }
 
@@ -8601,7 +8763,8 @@ void HandleMessage(const std::string& line,
         }
         {
             std::lock_guard lock(g_stateMutex);
-            g_state.veluna.upNext = std::move(parsedItems);
+            g_slots[slotIdx].upNext = std::move(parsedItems);
+            PublishActiveSlotLocked(g_state, nullptr);
         }
         g_layoutDirty = true;
         return;
@@ -8613,9 +8776,13 @@ void HandleMessage(const std::string& line,
         bool shouldHandoff = false;
         {
             std::lock_guard lock(g_stateMutex);
-            const bool prevMin = g_state.veluna.minimized;
-            g_state.veluna.minimized = minimized;
-            if (!prevMin && minimized && IsActiveLocked(g_state)) {
+            VelunaBridgeSnapshot& slot = g_slots[slotIdx];
+            const bool prevMin = slot.minimized;
+            slot.minimized = minimized;
+            PublishActiveSlotLocked(g_state, nullptr);
+            if (!prevMin && minimized &&
+                g_activeSlot.load(std::memory_order_relaxed) == static_cast<int>(slotIdx) &&
+                IsActiveLocked(g_state)) {
                 shouldHandoff = true;
             }
         }
@@ -8630,27 +8797,35 @@ void HandleMessage(const std::string& line,
     if (msgType == L"crossfade_trigger") {
         int64_t dir = 1;
         JsonGetInt64(line, "direction", &dir);
-        if (dir < 0) {
-            g_skipTriggerPrev.fetch_add(1);
-        } else {
-            g_skipTriggerNext.fetch_add(1);
+        if (g_activeSlot.load(std::memory_order_relaxed) == static_cast<int>(slotIdx)) {
+            if (dir < 0) {
+                g_skipTriggerPrev.fetch_add(1);
+            } else {
+                g_skipTriggerNext.fetch_add(1);
+            }
+            g_layoutDirty = true;
         }
-        g_layoutDirty = true;
         return;
     }
 }
 
-void ClearDisconnectedState() {
+void ClearSlotDisconnectedState(size_t slotIdx) {
+    if (slotIdx >= kSlotCount) return;
     bool wasConnected = false;
+    bool anyRemaining = false;
     {
         std::lock_guard lock(g_stateMutex);
-        wasConnected = g_state.veluna.connected;
-        g_state.veluna = VelunaBridgeSnapshot{};
+        wasConnected = g_slots[slotIdx].connected;
+        g_slots[slotIdx] = VelunaBridgeSnapshot{};
+        PublishActiveSlotLocked(g_state, nullptr);
+        anyRemaining = g_state.veluna.connected;
     }
-    g_velunaQueueOpen.store(false, std::memory_order_relaxed);
-    g_hoveredVelunaBtn.store(-1, std::memory_order_relaxed);
-    g_pressedVelunaBtn.store(-1, std::memory_order_relaxed);
-    g_hoveredVelunaQueueRow.store(-1, std::memory_order_relaxed);
+    if (!anyRemaining) {
+        g_velunaQueueOpen.store(false, std::memory_order_relaxed);
+        g_hoveredVelunaBtn.store(-1, std::memory_order_relaxed);
+        g_pressedVelunaBtn.store(-1, std::memory_order_relaxed);
+        g_hoveredVelunaQueueRow.store(-1, std::memory_order_relaxed);
+    }
     if (wasConnected) {
         if (g_mediaRefreshEvent) {
             SetEvent(g_mediaRefreshEvent);
@@ -8659,19 +8834,24 @@ void ClearDisconnectedState() {
     }
 }
 
-DWORD WINAPI ThreadProc(void*) {
+DWORD WINAPI ThreadProc(void* param) {
+    const size_t slotIdx = reinterpret_cast<uintptr_t>(param) < kSlotCount
+        ? static_cast<size_t>(reinterpret_cast<uintptr_t>(param))
+        : 0;
+    const wchar_t* pipeName = kPipeNames[slotIdx];
+    HANDLE settingsEv = (slotIdx == 1) ? g_velunaLiteSettingsEvent : g_velunaSettingsEvent;
     HRESULT hrCo = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 
     while (WaitForSingleObject(g_stopEvent, 0) == WAIT_TIMEOUT) {
         const Settings s = GetSettingsCopy();
         if (!s.velunaIntegration || !s.media) {
-            ClearDisconnectedState();
+            ClearSlotDisconnectedState(slotIdx);
             WaitForSingleObject(g_stopEvent, 1500);
             continue;
         }
 
         HANDLE pipe = CreateFileW(
-            kPipeName,
+            pipeName,
             GENERIC_READ | GENERIC_WRITE,
             0,
             nullptr,
@@ -8679,25 +8859,32 @@ DWORD WINAPI ThreadProc(void*) {
             FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION,
             nullptr);
         if (pipe == INVALID_HANDLE_VALUE) {
-            ClearDisconnectedState();
+            ClearSlotDisconnectedState(slotIdx);
             WaitForSingleObject(g_stopEvent, 2000);
             continue;
         }
-        if (!VerifyPipeServerProcess(pipe)) {
+        bool detectedLite = (slotIdx == 1);
+        if (!VerifyPipeServerProcess(pipe, &detectedLite)) {
             CloseHandle(pipe);
-            ClearDisconnectedState();
+            ClearSlotDisconnectedState(slotIdx);
             WaitForSingleObject(g_stopEvent, 2000);
             continue;
         }
+        const bool isLiteSlot = (slotIdx == 1) || detectedLite;
 
         {
             std::lock_guard lock(g_pipeMutex);
-            ClosePipeHandleLocked();
-            g_pipeHandle = pipe;
+            ClosePipeHandleSlotLocked(slotIdx);
+            g_pipeHandles[slotIdx] = pipe;
         }
         {
             std::lock_guard lock(g_stateMutex);
-            g_state.veluna.connected = true;
+            VelunaBridgeSnapshot& slot = g_slots[slotIdx];
+            slot.connected = true;
+            slot.appName = isLiteSlot ? L"VelunaMusic Lite" : L"VelunaMusic";
+            slot.appBadge = isLiteSlot ? L"VL" : L"VM";
+            slot.lastActivityTick = GetTickCount64();
+            PublishActiveSlotLocked(g_state, nullptr);
         }
 
         HANDLE readEv = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -8720,9 +8907,13 @@ DWORD WINAPI ThreadProc(void*) {
             if (!ok) {
                 const DWORD err = GetLastError();
                 if (err == ERROR_IO_PENDING) {
-                    HANDLE waits[3] = {g_stopEvent, g_velunaSettingsEvent, readEv};
-                    const DWORD wr = WaitForMultipleObjects(3, waits, FALSE, INFINITE);
-                    if (wr == WAIT_OBJECT_0 + 1) {
+                    HANDLE waits[3] = {g_stopEvent, settingsEv, readEv};
+                    const DWORD waitCount = settingsEv ? 3 : 2;
+                    if (!settingsEv) {
+                        waits[1] = readEv;
+                    }
+                    const DWORD wr = WaitForMultipleObjects(waitCount, waits, FALSE, INFINITE);
+                    if (settingsEv && wr == WAIT_OBJECT_0 + 1) {
                         const Settings checkS = GetSettingsCopy();
                         if (!checkS.velunaIntegration || !checkS.media) {
                             CancelIoEx(pipe, &ov);
@@ -8734,7 +8925,7 @@ DWORD WINAPI ThreadProc(void*) {
                             CancelIoEx(pipe, &ov);
                             break;
                         }
-                    } else if (wr != WAIT_OBJECT_0 + 2) {
+                    } else if (wr != WAIT_OBJECT_0 + (waitCount - 1)) {
                         CancelIoEx(pipe, &ov);
                         break;
                     }
@@ -8761,7 +8952,7 @@ DWORD WINAPI ThreadProc(void*) {
                     line.pop_back();
                 }
                 if (!line.empty() && line.size() <= kMaxLineBytes) {
-                    HandleMessage(line, cachedAvatarPath, cachedAvatarIcon,
+                    HandleMessage(slotIdx, isLiteSlot, line, cachedAvatarPath, cachedAvatarIcon,
                                   cachedArtPath, cachedArt, cachedWash, cachedAccentHex);
                 }
             }
@@ -8770,9 +8961,9 @@ DWORD WINAPI ThreadProc(void*) {
         if (readEv) CloseHandle(readEv);
         {
             std::lock_guard lock(g_pipeMutex);
-            ClosePipeHandleLocked();
+            ClosePipeHandleSlotLocked(slotIdx);
         }
-        ClearDisconnectedState();
+        ClearSlotDisconnectedState(slotIdx);
         WaitForSingleObject(g_stopEvent, 1000);
     }
 
@@ -22327,23 +22518,18 @@ std::atomic<int64_t> g_lastMouseWakeCheckMs = 0;
 
 LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
     if (nCode == HC_ACTION && wParam == WM_MOUSEMOVE &&
+        g_settings.unhideOnHover &&
         g_autoHiddenParked.load(std::memory_order_relaxed)) {
-        const bool inFs = g_isFullscreen.load(std::memory_order_relaxed);
-        if (inFs || g_settings.unhideOnHover) {
-            const int64_t nowMs = static_cast<int64_t>(GetTickCount64());
-            const int64_t last = g_lastMouseWakeCheckMs.load(std::memory_order_relaxed);
-            if (nowMs - last >= 60) {
-                g_lastMouseWakeCheckMs.store(nowMs, std::memory_order_relaxed);
-                auto* info = reinterpret_cast<MSLLHOOKSTRUCT*>(lParam);
-                HWND hwnd = g_hwnd;
-                const RECT hitRect = inFs ? GetFullscreenRevealRect() : GetIslandDockRect();
-                if (hwnd && PtInRect(&hitRect, info->pt)) {
-                    if (inFs) {
-                        g_fullscreenHoverReveal.store(true, std::memory_order_relaxed);
-                    }
-                    g_autoHiddenParked = false;
-                    PostMessageW(hwnd, WM_APP_MOUSE_WAKE, 0, 0);
-                }
+        const int64_t nowMs = static_cast<int64_t>(GetTickCount64());
+        const int64_t last = g_lastMouseWakeCheckMs.load(std::memory_order_relaxed);
+        if (nowMs - last >= 60) {
+            g_lastMouseWakeCheckMs.store(nowMs, std::memory_order_relaxed);
+            auto* info = reinterpret_cast<MSLLHOOKSTRUCT*>(lParam);
+            HWND hwnd = g_hwnd;
+            RECT dockRect = GetIslandDockRect();
+            if (hwnd && PtInRect(&dockRect, info->pt)) {
+                g_autoHiddenParked = false;
+                PostMessageW(hwnd, WM_APP_MOUSE_WAKE, 0, 0);
             }
         }
     }
@@ -22352,7 +22538,7 @@ LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
 
 
 static bool MouseWakeHookWanted() {
-    return (g_settings.unhideOnHover || g_isFullscreen.load(std::memory_order_relaxed)) &&
+    return g_settings.unhideOnHover &&
            g_autoHiddenParked.load(std::memory_order_relaxed);
 }
 
@@ -22872,41 +23058,6 @@ DWORD PickTrayDropEffect(DWORD allowed) {
 }
 
 
-bool IsPointInFileTrayZone(POINT screenPt) {
-    HWND hwnd = g_hwnd;
-    if (!hwnd || !g_pillClientRect.valid) return false;
-
-    const PillClientRect& r = g_pillClientRect;
-    if (r.right - r.left <= 1.0f || r.bottom - r.top <= 1.0f) return false;
-
-    POINT tl = {static_cast<LONG>(std::lround(r.left)),
-                static_cast<LONG>(std::lround(r.top))};
-    POINT br = {static_cast<LONG>(std::lround(r.right)),
-                static_cast<LONG>(std::lround(r.bottom))};
-    ClientToScreen(hwnd, &tl);
-    ClientToScreen(hwnd, &br);
-
-    RECT exactPill = {tl.x, tl.y, br.x, br.y};
-    InflateRect(&exactPill, 2, 2);
-    if (!PtInRect(&exactPill, screenPt)) return false;
-
-    const float scale = std::max(0.5f, GetSettingsCopy().sizeScale);
-    const float baseW = static_cast<float>(br.x - tl.x);
-    const float baseH = static_cast<float>(br.y - tl.y);
-    const float cx = (tl.x + br.x) * 0.5f;
-    const float cy = (tl.y + br.y) * 0.5f;
-    const float halfW = std::min(baseW * 0.5f + 2.0f, FileTrayLayout::kDropZoneMaxWidth * 0.5f * scale);
-    const float halfH = std::min(baseH * 0.5f + 2.0f, FileTrayLayout::kDropZoneMaxHeight * 0.5f * scale);
-
-    const RECT zone = {
-        static_cast<LONG>(std::lround(cx - halfW)),
-        static_cast<LONG>(std::lround(cy - halfH)),
-        static_cast<LONG>(std::lround(cx + halfW)),
-        static_cast<LONG>(std::lround(cy + halfH))
-    };
-    return PtInRect(&zone, screenPt) != FALSE;
-}
-
 class TrayDropTarget final : public IDropTarget {
    public:
     STDMETHODIMP QueryInterface(REFIID riid, void** ppv) override {
@@ -22926,17 +23077,14 @@ class TrayDropTarget final : public IDropTarget {
         return static_cast<ULONG>(r);
     }
 
-    STDMETHODIMP DragEnter(IDataObject* data, DWORD, POINTL pt, DWORD* effect) override {
+    STDMETHODIMP DragEnter(IDataObject* data, DWORD, POINTL, DWORD* effect) override {
         accept_ = false;
-        overZone_ = false;
         if (!g_trayInternalDrag.load() && TrayModuleEnabled() && data) {
             FORMATETC fmt = {CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
             accept_ = (data->QueryGetData(&fmt) == S_OK);
         }
 
-        const bool inZone = accept_ && IsPointInFileTrayZone(POINT{pt.x, pt.y});
-        if (inZone) {
-            overZone_ = true;
+        if (accept_) {
             tab_ = FileTrayTabIndex(GetSettingsCopy());
             if (tab_ >= 0) {
                 g_idleTab = tab_;
@@ -22947,51 +23095,32 @@ class TrayDropTarget final : public IDropTarget {
             TriggerNudge();
         }
         if (effect) {
-            *effect = inZone ? PickTrayDropEffect(*effect) : DROPEFFECT_NONE;
+            *effect = accept_ ? PickTrayDropEffect(*effect) : DROPEFFECT_NONE;
         }
         return S_OK;
     }
 
-    STDMETHODIMP DragOver(DWORD, POINTL pt, DWORD* effect) override {
-        const bool inZone = accept_ && IsPointInFileTrayZone(POINT{pt.x, pt.y});
-        if (inZone != overZone_) {
-            overZone_ = inZone;
-            if (inZone) {
-                tab_ = FileTrayTabIndex(GetSettingsCopy());
-                if (tab_ >= 0) {
-                    g_idleTab = tab_;
-                }
-                g_trayDragOver = true;
-                g_clickExpanded = true;
-                g_layoutDirty = true;
-                TriggerNudge();
-            } else {
-                g_trayDragOver = false;
-                g_layoutDirty = true;
-            }
-        } else if (inZone && tab_ >= 0) {
+    STDMETHODIMP DragOver(DWORD, POINTL, DWORD* effect) override {
+        if (accept_ && tab_ >= 0) {
             g_idleTab = tab_;
         }
         if (effect) {
-            *effect = inZone ? PickTrayDropEffect(*effect) : DROPEFFECT_NONE;
+            *effect = accept_ ? PickTrayDropEffect(*effect) : DROPEFFECT_NONE;
         }
         return S_OK;
     }
 
     STDMETHODIMP DragLeave() override {
         accept_ = false;
-        overZone_ = false;
         g_trayDragOver = false;
         g_layoutDirty = true;
         return S_OK;
     }
 
-    STDMETHODIMP Drop(IDataObject* data, DWORD, POINTL pt, DWORD* effect) override {
+    STDMETHODIMP Drop(IDataObject* data, DWORD, POINTL, DWORD* effect) override {
         std::vector<std::wstring> paths;
-        const bool inZone = accept_ && IsPointInFileTrayZone(POINT{pt.x, pt.y});
-        const bool ok = inZone && ExtractDropPaths(data, &paths);
+        const bool ok = accept_ && ExtractDropPaths(data, &paths);
         accept_ = false;
-        overZone_ = false;
 
         if (ok) {
             AddPathsToFileTray(paths);
@@ -23013,7 +23142,6 @@ class TrayDropTarget final : public IDropTarget {
    private:
     std::atomic<LONG> refs_{1};
     bool accept_ = false;
-    bool overZone_ = false;
     int tab_ = -1;
 };
 
@@ -23128,12 +23256,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
         case WM_DROPFILES: {
             HDROP drop = reinterpret_cast<HDROP>(wParam);
-            POINT dropPt = {};
-            const bool hasPt = DragQueryPoint(drop, &dropPt) != FALSE;
-            if (hasPt) {
-                ClientToScreen(hwnd, &dropPt);
-            }
-            if (!g_settings.fileTrayModule || (hasPt && !IsPointInFileTrayZone(dropPt))) {
+            if (!g_settings.fileTrayModule) {
                 DragFinish(drop);
                 return 0;
             }
@@ -23301,20 +23424,30 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
 
         case WM_NCHITTEST: {
-            if (!g_pillClientRect.valid) {
-                return HTTRANSPARENT;
-            }
             POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
             ScreenToClient(hwnd, &pt);
 
-            const PillClientRect& r = g_pillClientRect;
-            if (r.right - r.left <= 1.0f || r.bottom - r.top <= 1.0f) {
-                return HTTRANSPARENT;
+
+            if (g_pillClientRect.valid) {
+                const PillClientRect& r = g_pillClientRect;
+                if (pt.x < r.left || pt.x > r.right || pt.y < r.top || pt.y > r.bottom) {
+                    return HTTRANSPARENT;
+                }
+                return HTCLIENT;
             }
-            constexpr float kHitTolerance = 2.0f;
-            if (pt.x < r.left - kHitTolerance || pt.x > r.right + kHitTolerance ||
-                pt.y < r.top - kHitTolerance || pt.y > r.bottom + kHitTolerance) {
-                return HTTRANSPARENT;
+
+            RECT clientRect = {};
+            GetClientRect(hwnd, &clientRect);
+
+            const int minX = static_cast<int>(kRenderPadX);
+            const int maxX = clientRect.right - static_cast<int>(kRenderPadX);
+            const int minY = (g_settings.notchStyle || g_settings.borderMergedMode) ? 0 : static_cast<int>(kRenderPadY);
+            const int maxY = clientRect.bottom - static_cast<int>(kRenderPadY);
+
+            if (maxX > minX && maxY > minY) {
+                if (pt.x < minX || pt.x > maxX || pt.y < minY || pt.y > maxY) {
+                    return HTTRANSPARENT;
+                }
             }
             return HTCLIENT;
         }
@@ -24269,34 +24402,14 @@ DWORD WINAPI RenderThreadProc(void*) {
 
                 setHighResTimer(false);
                 if (parkedForFullscreen) {
-                    static double lastParkedFsCheck = 0.0;
-                    MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, 60, QS_ALLINPUT);
-
-                    POINT pollPt = {};
-                    if (GetCursorPos(&pollPt)) {
-                        const RECT revealRect = GetFullscreenRevealRect();
-                        if (PtInRect(&revealRect, pollPt)) {
-                            g_fullscreenHoverReveal.store(true, std::memory_order_relaxed);
-                            g_autoHiddenParked = false;
-                            nextFrameTarget = std::chrono::steady_clock::now();
-                            continue;
-                        }
-                    }
-
-                    const double pollNow = NowSeconds();
-                    if (pollNow - lastParkedFsCheck >= 0.5) {
-                        lastParkedFsCheck = pollNow;
-                        const bool stillFullscreen =
-                            g_settings.autoHideFullscreen && IsForegroundFullscreen(hwnd);
-                        g_isFullscreen.store(stillFullscreen, std::memory_order_relaxed);
-                        if (!stillFullscreen) {
-                            g_fullscreenOverrideVisible = false;
-                            g_fullscreenHoverReveal = false;
-                            g_autoHiddenParked = false;
-                        }
-                    }
-                    if (g_fullscreenOverrideVisible.load() ||
-                        g_fullscreenHoverReveal.load(std::memory_order_relaxed)) {
+                    MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, 1500, QS_ALLINPUT);
+                    const bool stillFullscreen =
+                        g_settings.autoHideFullscreen && IsForegroundFullscreen(hwnd);
+                    g_isFullscreen.store(stillFullscreen, std::memory_order_relaxed);
+                    if (!stillFullscreen) {
+                        g_fullscreenOverrideVisible = false;
+                        g_autoHiddenParked = false;
+                    } else if (g_fullscreenOverrideVisible.load()) {
                         g_autoHiddenParked = false;
                     }
                 } else {
@@ -24325,8 +24438,6 @@ DWORD WINAPI RenderThreadProc(void*) {
             wasAutoHiddenParked = false;
             justUnhidden = true;
             ShowWindow(hwnd, SW_SHOWNOACTIVATE);
-            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
-                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
             lastInteractionTime = NowSeconds();
             g_layoutDirty = true;
             previousFrame = std::chrono::steady_clock::now();
@@ -24535,59 +24646,21 @@ DWORD WINAPI RenderThreadProc(void*) {
 
         static bool isFullscreen = false;
         static double lastFullscreenCheck = -1.0;
-        static double fullscreenRevealHoldUntil = 0.0;
         if (now - lastFullscreenCheck > 0.5) {
             const bool newFullscreen = g_settings.autoHideFullscreen && IsForegroundFullscreen(hwnd);
             if (isFullscreen && !newFullscreen) {
+
+
                 g_fullscreenOverrideVisible = false;
-                g_fullscreenHoverReveal = false;
-                fullscreenRevealHoldUntil = 0.0;
             }
             isFullscreen = newFullscreen;
             g_isFullscreen.store(isFullscreen, std::memory_order_relaxed);
             lastFullscreenCheck = now;
         }
 
-        bool fullscreenHoverRevealed = false;
-        if (isFullscreen) {
-            const float currentPillW =
-                widthSpring.value > 1.0f ? widthSpring.value : 0.0f;
-            const RECT revealRect = GetFullscreenRevealRect(currentPillW);
-            const bool inRevealStrip = PtInRect(&revealRect, cursor) != FALSE;
-            const bool wakeFromReveal = g_fullscreenHoverReveal.exchange(false, std::memory_order_relaxed);
-            RECT holdPillRect = pillRect;
-            InflateRect(&holdPillRect,
-                        FullscreenRevealLayout::kExpandedHoldMargin,
-                        FullscreenRevealLayout::kExpandedHoldMargin);
-            const bool hoveringRevealedPill =
-                widthSpring.value > 1.0f && heightSpring.value > 1.0f &&
-                (hover || PtInRect(&holdPillRect, cursor) != FALSE);
-            if (inRevealStrip || wakeFromReveal || hoveringRevealedPill) {
-                const bool wasHiddenInFs = (now >= fullscreenRevealHoldUntil);
-                fullscreenRevealHoldUntil = now + FullscreenRevealLayout::kHideGraceSeconds;
-                if (wakeFromReveal || wasHiddenInFs) {
-                    ShowWindow(hwnd, SW_SHOWNOACTIVATE);
-                    SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
-                                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
-                    if (wakeFromReveal) {
-                        justUnhidden = false;
-                        nudgeSpring.value = -10.0f;
-                        nudgeSpring.velocity = 0.0f;
-                        nudgeSpring.target = 0.0f;
-                    }
-                }
-            }
-            fullscreenHoverRevealed = (now < fullscreenRevealHoldUntil);
-        }
-
-        const bool fullscreenSuppressed =
-            isFullscreen &&
-            !g_fullscreenOverrideVisible.load(std::memory_order_relaxed) &&
-            !fullscreenHoverRevealed;
 
         static double lastTopmostCheck = 0.0;
-        if ((!isFullscreen || !fullscreenSuppressed) &&
-            !g_manuallyHidden.load() && !g_autoHiddenParked.load() &&
+        if (!isFullscreen && !g_manuallyHidden.load() && !g_autoHiddenParked.load() &&
             now - lastTopmostCheck > 1.0) {
             EnsureTopmost(hwnd, &pillRect);
             lastTopmostCheck = now;
@@ -24683,6 +24756,8 @@ DWORD WINAPI RenderThreadProc(void*) {
             }
         }
 
+        const bool fullscreenSuppressed =
+            isFullscreen && !g_fullscreenOverrideVisible.load(std::memory_order_relaxed);
         if ((isHidden || fullscreenSuppressed) && !privacyActive && !pinned && !isHoverExpanded && !isTransientAlert) {
             primary.width = 0.0f;
             primary.height = 0.0f;
@@ -24779,18 +24854,14 @@ DWORD WINAPI RenderThreadProc(void*) {
             g_state.system.renderFps = ClampInt(static_cast<int>(1.0f / std::max(dt, 0.001f) + 0.5f), 0, 1000);
         }
 
-        bool cursorInExactPill = false;
-        if (widthSpring.value > 1.0f && heightSpring.value > 1.0f) {
-            RECT exactPillRect = pillRect;
-            InflateRect(&exactPillRect, 2, 2);
-            cursorInExactPill = PtInRect(&exactPillRect, cursor) != FALSE;
-        }
-        const bool cursorOnPill = cursorInExactPill ||
-                                  g_scrubbing.load(std::memory_order_relaxed);
+        const bool cursorOnPill = hover ||
+                                  g_scrubbing.load(std::memory_order_relaxed) ||
+                                  g_trayDragOver.load(std::memory_order_relaxed) ||
+                                  ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0 && PtInRect(&pillRect, cursor));
 
 
         const bool ctrlHeld = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
-        const bool ctrlHoverCT = cursorInExactPill && ctrlHeld && !g_lookupUi.open;
+        const bool ctrlHoverCT = hover && ctrlHeld && !g_lookupUi.open;
 
         SetClickThrough(hwnd, !cursorOnPill || ctrlHoverCT);
 
@@ -25118,8 +25189,9 @@ bool StartThreads() {
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_settingsChangedEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     g_velunaSettingsEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    g_velunaLiteSettingsEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     g_mediaRefreshEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    if (!g_stopEvent || !g_settingsChangedEvent || !g_velunaSettingsEvent) {
+    if (!g_stopEvent || !g_settingsChangedEvent || !g_velunaSettingsEvent || !g_velunaLiteSettingsEvent) {
         return false;
     }
 
@@ -25139,7 +25211,8 @@ bool StartThreads() {
     g_notificationThread = CreateThread(nullptr, 0, NotificationThreadProc, nullptr, 0, nullptr);
 #endif
     g_bluetoothThread = CreateThread(nullptr, 0, BluetoothThreadProc, nullptr, 0, nullptr);
-    g_velunaThread = CreateThread(nullptr, 0, HaloVelunaBridge::ThreadProc, nullptr, 0, nullptr);
+    g_velunaThread = CreateThread(nullptr, 0, HaloVelunaBridge::ThreadProc, reinterpret_cast<void*>(0), 0, nullptr);
+    g_velunaLiteThread = CreateThread(nullptr, 0, HaloVelunaBridge::ThreadProc, reinterpret_cast<void*>(1), 0, nullptr);
     SubscribeDndNotification();
 
     return true;
@@ -25158,7 +25231,7 @@ void StopThreads() {
     }
     HaloVelunaBridge::SignalShutdown();
 
-    HANDLE handles[] = {g_renderThread, g_mediaThread, g_audioThread, g_weatherThread, g_lyricsThread, g_notificationThread, g_keyboardThread, g_mouseThread, g_bluetoothThread, g_velunaThread};
+    HANDLE handles[] = {g_renderThread, g_mediaThread, g_audioThread, g_weatherThread, g_lyricsThread, g_notificationThread, g_keyboardThread, g_mouseThread, g_bluetoothThread, g_velunaThread, g_velunaLiteThread};
     for (HANDLE handle : handles) {
         if (handle) {
             WaitForSingleObject(handle, 3000);
@@ -25178,6 +25251,7 @@ void StopThreads() {
     g_mouseThreadId = 0;
     g_bluetoothThread = nullptr;
     g_velunaThread = nullptr;
+    g_velunaLiteThread = nullptr;
 
     if (g_stopEvent) {
         CloseHandle(g_stopEvent);
@@ -25190,6 +25264,10 @@ void StopThreads() {
     if (g_velunaSettingsEvent) {
         CloseHandle(g_velunaSettingsEvent);
         g_velunaSettingsEvent = nullptr;
+    }
+    if (g_velunaLiteSettingsEvent) {
+        CloseHandle(g_velunaLiteSettingsEvent);
+        g_velunaLiteSettingsEvent = nullptr;
     }
     if (g_mediaRefreshEvent) {
         CloseHandle(g_mediaRefreshEvent);

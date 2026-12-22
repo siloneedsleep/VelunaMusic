@@ -1449,6 +1449,9 @@ struct VelunaQueueItem {
 
 struct VelunaBridgeSnapshot {
     bool connected = false;
+    std::wstring appName = L"VelunaMusic";
+    std::wstring appBadge = L"VM";
+    ULONGLONG lastActivityTick = 0;
     std::wstring avatarPath;
     PixelsRef avatarIcon;
     std::wstring trackId;
@@ -1551,6 +1554,7 @@ HWND g_hwnd = nullptr;
 HANDLE g_stopEvent = nullptr;
 HANDLE g_settingsChangedEvent = nullptr;
 HANDLE g_velunaSettingsEvent = nullptr;
+HANDLE g_velunaLiteSettingsEvent = nullptr;
 HANDLE g_renderThread = nullptr;
 HANDLE g_mediaThread = nullptr;
 HANDLE g_audioThread = nullptr;
@@ -1559,6 +1563,7 @@ HANDLE g_lyricsThread = nullptr;
 HANDLE g_notificationThread = nullptr;
 HANDLE g_bluetoothThread = nullptr;
 HANDLE g_velunaThread = nullptr;
+HANDLE g_velunaLiteThread = nullptr;
 std::atomic<bool> g_running = false;
 std::atomic<int> g_idleTab = 0;
 std::atomic<bool> g_uiVietnamese{false};
@@ -3315,8 +3320,13 @@ void LoadSettings() {
             next.velunaIntegration != g_settings.velunaIntegration ||
             next.media != g_settings.media;
         g_settings = std::move(next);
-        if (velunaSettingChanged && g_velunaSettingsEvent) {
-            SetEvent(g_velunaSettingsEvent);
+        if (velunaSettingChanged) {
+            if (g_velunaSettingsEvent) {
+                SetEvent(g_velunaSettingsEvent);
+            }
+            if (g_velunaLiteSettingsEvent) {
+                SetEvent(g_velunaLiteSettingsEvent);
+            }
         }
     }
     g_layoutDirty = true;
@@ -5182,6 +5192,7 @@ std::wstring ChooseMediaSourceAumid(MediaSourceTracker& tracker, const std::wstr
 }
 
 namespace HaloVelunaBridge {
+void RefreshActiveSlotLocked(SharedState& state);
 bool IsActiveLocked(const SharedState& state);
 bool IsActiveForControls();
 bool IsBarVisibleLocked(const SharedState& state);
@@ -5470,6 +5481,7 @@ DWORD WINAPI MediaThreadProc(void*) {
                 next.sourceIconGeneration = g_state.media.sourceIconGeneration;
             }
 
+            HaloVelunaBridge::RefreshActiveSlotLocked(g_state);
             const bool velunaOwns = HaloVelunaBridge::IsActiveLocked(g_state);
             if (!velunaOwns) {
                 g_state.media = std::move(next);
@@ -8177,15 +8189,64 @@ DWORD WINAPI LyricsThreadProc(void*) {
 
 namespace HaloVelunaBridge {
 
-constexpr wchar_t kPipeName[] = L"\\\\.\\pipe\\veluna_halo_v1";
+constexpr size_t kSlotCount = 2;
+constexpr wchar_t kPipeNames[kSlotCount][64] = {
+    L"\\\\.\\pipe\\veluna_halo_v1",
+    L"\\\\.\\pipe\\veluna_halo_lite_v1",
+};
 constexpr size_t kMaxLineBytes = 262144;
 
 std::mutex g_pipeMutex;
-HANDLE g_pipeHandle = INVALID_HANDLE_VALUE;
+HANDLE g_pipeHandles[kSlotCount] = {INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE};
+std::atomic<int> g_activeSlot{-1};
+VelunaBridgeSnapshot g_slots[kSlotCount];
 
 bool IsVelunaSourceId(const std::wstring& aumid) {
     const std::wstring low = ToLowerCopy(aumid);
     return low.find(L"veluna") != std::wstring::npos;
+}
+
+bool IsVelunaLiteSourceId(const std::wstring& aumid) {
+    const std::wstring low = ToLowerCopy(aumid);
+    return low.find(L"veluna") != std::wstring::npos && low.find(L"lite") != std::wstring::npos;
+}
+
+int ChooseActiveSlotLocked() {
+    const std::wstring pref = GetPreferredMediaSource();
+    const std::wstring dock = GetDockOverrideMediaSource();
+    const std::wstring& hint = !dock.empty() ? dock : pref;
+    if (!hint.empty() && IsVelunaSourceId(hint)) {
+        const bool wantLite = IsVelunaLiteSourceId(hint);
+        const int target = wantLite ? 1 : 0;
+        if (g_slots[target].connected) {
+            return target;
+        }
+    }
+
+    int best = -1;
+    for (int i = 0; i < static_cast<int>(kSlotCount); ++i) {
+        const VelunaBridgeSnapshot& cand = g_slots[i];
+        if (!cand.connected) continue;
+        if (best < 0) {
+            best = i;
+            continue;
+        }
+        const VelunaBridgeSnapshot& cur = g_slots[best];
+        if (cand.playing != cur.playing) {
+            if (cand.playing) best = i;
+            continue;
+        }
+        const bool candHasTrack = !cand.trackId.empty() || !cand.title.empty();
+        const bool curHasTrack = !cur.trackId.empty() || !cur.title.empty();
+        if (candHasTrack != curHasTrack) {
+            if (candHasTrack) best = i;
+            continue;
+        }
+        if (cand.lastActivityTick > cur.lastActivityTick) {
+            best = i;
+        }
+    }
+    return best;
 }
 
 bool IsSourceBlockedLocked(const SharedState& state) {
@@ -8225,23 +8286,114 @@ bool IsBarVisible() {
     return IsBarVisibleLocked(g_state);
 }
 
-void ClosePipeHandleLocked() {
-    if (g_pipeHandle != INVALID_HANDLE_VALUE) {
-        CancelIoEx(g_pipeHandle, nullptr);
-        CloseHandle(g_pipeHandle);
-        g_pipeHandle = INVALID_HANDLE_VALUE;
+void PublishActiveSlotLocked(SharedState& state, bool* outTrackChanged) {
+    if (outTrackChanged) *outTrackChanged = false;
+    const int best = ChooseActiveSlotLocked();
+    g_activeSlot.store(best, std::memory_order_relaxed);
+    if (best < 0) {
+        state.veluna = VelunaBridgeSnapshot{};
+        return;
+    }
+    const VelunaBridgeSnapshot& src = g_slots[best];
+    state.veluna = src;
+
+    if (src.avatarIcon && IsVelunaSourceId(state.media.sourceAppUserModelId)) {
+        state.media.sourceIcon = src.avatarIcon;
+        state.media.sourceIconGeneration = src.avatarIcon->generation;
+    }
+
+    if (IsActiveLocked(state)) {
+        const bool mediaDiff = (!src.title.empty() && src.playing) &&
+            (src.title != state.media.title || src.artist != state.media.artist ||
+             (!state.media.playing && src.playing));
+        state.media.available = true;
+        state.media.playing = src.playing;
+        state.media.title = src.title;
+        state.media.artist = src.artist;
+        state.media.albumTitle = src.album;
+        state.media.sourceAppUserModelId = src.appName.empty() ? L"VelunaMusic" : src.appName;
+        state.media.sourceName = src.appName.empty() ? L"VelunaMusic" : src.appName;
+        state.media.sourceBadge = src.appBadge.empty() ? L"VM" : src.appBadge;
+        if (src.avatarIcon) {
+            state.media.sourceIcon = src.avatarIcon;
+            state.media.sourceIconGeneration = src.avatarIcon->generation;
+        }
+        if (src.artwork) {
+            if (state.media.artGeneration != src.artwork->generation) {
+                state.media.artChangedAt = NowSeconds();
+            }
+            state.media.art = src.artwork;
+            state.media.lowDetailWash = src.lowDetailWash;
+            state.media.artGeneration = src.artwork->generation;
+        }
+        state.media.positionTicks = src.positionMs * 10000LL;
+        state.media.endTicks = src.durationMs * 10000LL;
+        state.media.lastUpdatedTicks = static_cast<int64_t>(src.positionTick64 ? src.positionTick64 : GetTickCount64());
+        if (mediaDiff) {
+            state.media.titleChangedAt = NowSeconds();
+            if (outTrackChanged) *outTrackChanged = true;
+            g_idleTab = 0;
+        }
+        if (src.hasLyric && !src.lyricCurrent.empty()) {
+            std::vector<LyricsLine> lines;
+            if (src.lyricStartMs > 0) {
+                lines.push_back(LyricsLine{0, L""});
+            }
+            lines.push_back(LyricsLine{src.lyricStartMs, src.lyricCurrent});
+            if (!src.lyricNext.empty()) {
+                const int64_t nextTs = src.lyricEndMs > src.lyricStartMs ? src.lyricEndMs : (src.lyricStartMs + 4000);
+                lines.push_back(LyricsLine{nextTs, src.lyricNext});
+            }
+            LyricsSnapshot snap;
+            snap.hasData = true;
+            snap.synced = src.lyricSynced;
+            snap.notFound = false;
+            snap.fetching = false;
+            snap.matchedTitle = src.title;
+            snap.matchedArtist = src.artist;
+            snap.lines = LyricsLines(std::move(lines));
+            state.lyrics = std::move(snap);
+        }
+    }
+}
+
+void RefreshActiveSlotLocked(SharedState& state) {
+    const int best = ChooseActiveSlotLocked();
+    if (best != g_activeSlot.load(std::memory_order_relaxed)) {
+        PublishActiveSlotLocked(state, nullptr);
+    }
+}
+
+void ClosePipeHandleSlotLocked(size_t slotIdx) {
+    if (slotIdx < kSlotCount && g_pipeHandles[slotIdx] != INVALID_HANDLE_VALUE) {
+        CancelIoEx(g_pipeHandles[slotIdx], nullptr);
+        CloseHandle(g_pipeHandles[slotIdx]);
+        g_pipeHandles[slotIdx] = INVALID_HANDLE_VALUE;
     }
 }
 
 void SignalShutdown() {
     std::lock_guard lock(g_pipeMutex);
-    ClosePipeHandleLocked();
+    for (size_t i = 0; i < kSlotCount; ++i) {
+        ClosePipeHandleSlotLocked(i);
+    }
 }
 
 bool SendCommand(const std::string& jsonLine) {
     HANDLE pipe = INVALID_HANDLE_VALUE;
     std::lock_guard lock(g_pipeMutex);
-    pipe = g_pipeHandle;
+    const int active = g_activeSlot.load(std::memory_order_relaxed);
+    if (active >= 0 && active < static_cast<int>(kSlotCount) &&
+        g_pipeHandles[active] != INVALID_HANDLE_VALUE) {
+        pipe = g_pipeHandles[active];
+    } else {
+        for (size_t i = 0; i < kSlotCount; ++i) {
+            if (g_pipeHandles[i] != INVALID_HANDLE_VALUE) {
+                pipe = g_pipeHandles[i];
+                break;
+            }
+        }
+    }
     if (pipe == INVALID_HANDLE_VALUE) {
         return false;
     }
@@ -8307,7 +8459,25 @@ bool IsAllowedVelunaAssetPath(const std::wstring& path) {
     return false;
 }
 
-bool VerifyPipeServerProcess(HANDLE pipe) {
+bool IsAllowedVelunaExecutableName(const wchar_t* leaf, bool* outIsLite) {
+    if (outIsLite) *outIsLite = false;
+    if (!leaf || !leaf[0]) return false;
+    std::wstring low = ToLowerCopy(leaf);
+    if (low.size() < 15) return false;
+    const std::wstring prefix = L"velunamusic";
+    const std::wstring suffix = L".exe";
+    if (low.compare(0, prefix.size(), prefix) != 0) return false;
+    if (low.compare(low.size() - suffix.size(), suffix.size(), suffix) != 0) return false;
+    const wchar_t nextChar = low[prefix.size()];
+    if (nextChar != L'.' && nextChar != L'-' && nextChar != L'_' && nextChar != L' ') return false;
+    if (outIsLite) {
+        *outIsLite = (low.find(L"lite") != std::wstring::npos);
+    }
+    return true;
+}
+
+bool VerifyPipeServerProcess(HANDLE pipe, bool* outIsLite) {
+    if (outIsLite) *outIsLite = false;
     using GetNamedPipeServerProcessIdFn = BOOL(WINAPI*)(HANDLE, PULONG);
     static auto pGetNamedPipeServerProcessId = reinterpret_cast<GetNamedPipeServerProcessIdFn>(
         GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "GetNamedPipeServerProcessId"));
@@ -8330,7 +8500,7 @@ bool VerifyPipeServerProcess(HANDLE pipe) {
     if (QueryFullProcessImageNameW(hProc, 0, imgBuf, &imgLen) && imgLen > 0) {
         const wchar_t* leaf = wcsrchr(imgBuf, L'\\');
         leaf = leaf ? leaf + 1 : imgBuf;
-        if (_wcsicmp(leaf, L"VelunaMusic.exe") == 0) {
+        if (IsAllowedVelunaExecutableName(leaf, outIsLite)) {
             HANDLE hSelfTok = nullptr, hSrvTok = nullptr;
             if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &hSelfTok) &&
                 OpenProcessToken(hProc, TOKEN_QUERY, &hSrvTok)) {
@@ -8487,19 +8657,23 @@ bool JsonGetArraySlice(const std::string& json, const char* key, std::string* ou
     return false;
 }
 
-void HandleMessage(const std::string& line,
+void HandleMessage(size_t slotIdx,
+                   bool defaultLite,
+                   const std::string& line,
                    std::wstring& cachedAvatarPath,
                    PixelsRef& cachedAvatarIcon,
                    std::wstring& cachedArtPath,
                    PixelsRef& cachedArt,
                    PixelsRef& cachedWash,
                    std::wstring& cachedAccentHex) {
+    if (slotIdx >= kSlotCount) return;
     std::wstring msgType;
     if (!JsonGetString(line, "type", &msgType)) return;
 
     if (msgType == L"hello") {
-        std::wstring avatarPath;
+        std::wstring avatarPath, appName;
         JsonGetString(line, "avatar_path", &avatarPath);
+        JsonGetString(line, "app", &appName);
         if (!avatarPath.empty() && avatarPath != cachedAvatarPath) {
             BitmapPixels px;
             if (DecodeImageFileToPixels(avatarPath, &px)) {
@@ -8510,15 +8684,19 @@ void HandleMessage(const std::string& line,
             cachedAvatarPath.clear();
             cachedAvatarIcon = PixelsRef();
         }
+        const bool isLite = defaultLite || (!appName.empty() && IsVelunaLiteSourceId(appName));
+        const std::wstring resolvedName = !appName.empty() ? appName : (isLite ? L"VelunaMusic Lite" : L"VelunaMusic");
+        const std::wstring resolvedBadge = isLite ? L"VL" : L"VM";
         {
             std::lock_guard lock(g_stateMutex);
-            g_state.veluna.connected = true;
-            g_state.veluna.avatarPath = cachedAvatarPath;
-            g_state.veluna.avatarIcon = cachedAvatarIcon;
-            if (cachedAvatarIcon && IsVelunaSourceId(g_state.media.sourceAppUserModelId)) {
-                g_state.media.sourceIcon = cachedAvatarIcon;
-                g_state.media.sourceIconGeneration = cachedAvatarIcon->generation;
-            }
+            VelunaBridgeSnapshot& slot = g_slots[slotIdx];
+            slot.connected = true;
+            slot.appName = resolvedName;
+            slot.appBadge = resolvedBadge;
+            slot.lastActivityTick = GetTickCount64();
+            slot.avatarPath = cachedAvatarPath;
+            slot.avatarIcon = cachedAvatarIcon;
+            PublishActiveSlotLocked(g_state, nullptr);
         }
         g_layoutDirty = true;
         return;
@@ -8564,66 +8742,46 @@ void HandleMessage(const std::string& line,
         bool trackChanged = false;
         {
             std::lock_guard lock(g_stateMutex);
+            VelunaBridgeSnapshot& slot = g_slots[slotIdx];
             const bool diffTrack = (!title.empty() &&
-                                    (id != g_state.veluna.trackId || title != g_state.veluna.title));
-            g_state.veluna.connected = true;
-            g_state.veluna.trackId = id;
-            g_state.veluna.title = title;
-            g_state.veluna.artist = artist;
-            g_state.veluna.album = album;
-            g_state.veluna.repeatMode = repeatMode;
-            g_state.veluna.accentHex = accentHex;
-            g_state.veluna.artworkPath = artworkPath;
-            g_state.veluna.durationMs = durMs;
-            g_state.veluna.positionMs = posMs;
-            g_state.veluna.positionTick64 = GetTickCount64();
-            g_state.veluna.playing = playing;
-            g_state.veluna.liked = liked;
-            g_state.veluna.shuffle = shuffle;
+                                    (id != slot.trackId || title != slot.title));
+            const bool stateChanged = diffTrack || (playing != slot.playing) ||
+                                      (liked != slot.liked) || (shuffle != slot.shuffle) ||
+                                      (repeatMode != slot.repeatMode);
+            const ULONGLONG nowTick = GetTickCount64();
+            slot.connected = true;
+            if (slot.appName.empty()) {
+                slot.appName = defaultLite ? L"VelunaMusic Lite" : L"VelunaMusic";
+                slot.appBadge = defaultLite ? L"VL" : L"VM";
+            }
+            if (stateChanged || playing || slot.lastActivityTick == 0) {
+                slot.lastActivityTick = nowTick;
+            }
+            slot.trackId = id;
+            slot.title = title;
+            slot.artist = artist;
+            slot.album = album;
+            slot.repeatMode = repeatMode;
+            slot.accentHex = accentHex;
+            slot.artworkPath = artworkPath;
+            slot.durationMs = durMs;
+            slot.positionMs = posMs;
+            slot.positionTick64 = nowTick;
+            slot.playing = playing;
+            slot.liked = liked;
+            slot.shuffle = shuffle;
             if (cachedArt) {
-                g_state.veluna.artwork = cachedArt;
-                g_state.veluna.lowDetailWash = cachedWash;
-                g_state.veluna.artGeneration = cachedArt->generation;
+                slot.artwork = cachedArt;
+                slot.lowDetailWash = cachedWash;
+                slot.artGeneration = cachedArt->generation;
             }
             if (diffTrack) {
-                g_state.veluna.hasLyric = false;
-                g_state.veluna.lyricCurrent.clear();
-                g_state.veluna.lyricNext.clear();
+                slot.hasLyric = false;
+                slot.lyricCurrent.clear();
+                slot.lyricNext.clear();
             }
 
-            if (IsActiveLocked(g_state)) {
-                const bool mediaDiff = (!title.empty() && playing) &&
-                    (title != g_state.media.title || artist != g_state.media.artist ||
-                     (!g_state.media.playing && playing));
-                g_state.media.available = true;
-                g_state.media.playing = playing;
-                g_state.media.title = title;
-                g_state.media.artist = artist;
-                g_state.media.albumTitle = album;
-                g_state.media.sourceAppUserModelId = L"VelunaMusic";
-                g_state.media.sourceName = L"VelunaMusic";
-                g_state.media.sourceBadge = L"VM";
-                if (g_state.veluna.avatarIcon) {
-                    g_state.media.sourceIcon = g_state.veluna.avatarIcon;
-                    g_state.media.sourceIconGeneration = g_state.veluna.avatarIcon->generation;
-                }
-                if (cachedArt) {
-                    if (g_state.media.artGeneration != cachedArt->generation) {
-                        g_state.media.artChangedAt = NowSeconds();
-                    }
-                    g_state.media.art = cachedArt;
-                    g_state.media.lowDetailWash = cachedWash;
-                    g_state.media.artGeneration = cachedArt->generation;
-                }
-                g_state.media.positionTicks = posMs * 10000LL;
-                g_state.media.endTicks = durMs * 10000LL;
-                g_state.media.lastUpdatedTicks = static_cast<int64_t>(GetTickCount64());
-                if (mediaDiff) {
-                    g_state.media.titleChangedAt = NowSeconds();
-                    trackChanged = true;
-                    g_idleTab = 0;
-                }
-            }
+            PublishActiveSlotLocked(g_state, &trackChanged);
         }
         g_layoutDirty = true;
         if (trackChanged && s.mediaAutoExpand) {
@@ -8643,34 +8801,15 @@ void HandleMessage(const std::string& line,
         JsonGetBool(line, "synced", &synced);
 
         std::lock_guard lock(g_stateMutex);
-        g_state.veluna.hasLyric = !current.empty();
-        g_state.veluna.lyricSynced = synced;
-        g_state.veluna.lyricCurrent = current;
-        g_state.veluna.lyricNext = nextLine;
-        g_state.veluna.lyricStartMs = startMs;
-        g_state.veluna.lyricEndMs = endMs;
-
-        if (IsActiveLocked(g_state) && !current.empty()) {
-            std::vector<LyricsLine> lines;
-            if (startMs > 0) {
-                lines.push_back(LyricsLine{0, L""});
-            }
-            lines.push_back(LyricsLine{startMs, current});
-            if (!nextLine.empty()) {
-                const int64_t nextTs = endMs > startMs ? endMs : (startMs + 4000);
-                lines.push_back(LyricsLine{nextTs, nextLine});
-            }
-            LyricsSnapshot snap;
-            snap.hasData = true;
-            snap.synced = synced;
-            snap.notFound = false;
-            snap.fetching = false;
-            snap.matchedTitle = g_state.veluna.title;
-            snap.matchedArtist = g_state.veluna.artist;
-            snap.lines = LyricsLines(std::move(lines));
-            g_state.lyrics = std::move(snap);
-            g_layoutDirty = true;
-        }
+        VelunaBridgeSnapshot& slot = g_slots[slotIdx];
+        slot.hasLyric = !current.empty();
+        slot.lyricSynced = synced;
+        slot.lyricCurrent = current;
+        slot.lyricNext = nextLine;
+        slot.lyricStartMs = startMs;
+        slot.lyricEndMs = endMs;
+        PublishActiveSlotLocked(g_state, nullptr);
+        g_layoutDirty = true;
         return;
     }
 
@@ -8695,7 +8834,8 @@ void HandleMessage(const std::string& line,
         }
         {
             std::lock_guard lock(g_stateMutex);
-            g_state.veluna.upNext = std::move(parsedItems);
+            g_slots[slotIdx].upNext = std::move(parsedItems);
+            PublishActiveSlotLocked(g_state, nullptr);
         }
         g_layoutDirty = true;
         return;
@@ -8707,9 +8847,13 @@ void HandleMessage(const std::string& line,
         bool shouldHandoff = false;
         {
             std::lock_guard lock(g_stateMutex);
-            const bool prevMin = g_state.veluna.minimized;
-            g_state.veluna.minimized = minimized;
-            if (!prevMin && minimized && IsActiveLocked(g_state)) {
+            VelunaBridgeSnapshot& slot = g_slots[slotIdx];
+            const bool prevMin = slot.minimized;
+            slot.minimized = minimized;
+            PublishActiveSlotLocked(g_state, nullptr);
+            if (!prevMin && minimized &&
+                g_activeSlot.load(std::memory_order_relaxed) == static_cast<int>(slotIdx) &&
+                IsActiveLocked(g_state)) {
                 shouldHandoff = true;
             }
         }
@@ -8724,27 +8868,35 @@ void HandleMessage(const std::string& line,
     if (msgType == L"crossfade_trigger") {
         int64_t dir = 1;
         JsonGetInt64(line, "direction", &dir);
-        if (dir < 0) {
-            g_skipTriggerPrev.fetch_add(1);
-        } else {
-            g_skipTriggerNext.fetch_add(1);
+        if (g_activeSlot.load(std::memory_order_relaxed) == static_cast<int>(slotIdx)) {
+            if (dir < 0) {
+                g_skipTriggerPrev.fetch_add(1);
+            } else {
+                g_skipTriggerNext.fetch_add(1);
+            }
+            g_layoutDirty = true;
         }
-        g_layoutDirty = true;
         return;
     }
 }
 
-void ClearDisconnectedState() {
+void ClearSlotDisconnectedState(size_t slotIdx) {
+    if (slotIdx >= kSlotCount) return;
     bool wasConnected = false;
+    bool anyRemaining = false;
     {
         std::lock_guard lock(g_stateMutex);
-        wasConnected = g_state.veluna.connected;
-        g_state.veluna = VelunaBridgeSnapshot{};
+        wasConnected = g_slots[slotIdx].connected;
+        g_slots[slotIdx] = VelunaBridgeSnapshot{};
+        PublishActiveSlotLocked(g_state, nullptr);
+        anyRemaining = g_state.veluna.connected;
     }
-    g_velunaQueueOpen.store(false, std::memory_order_relaxed);
-    g_hoveredVelunaBtn.store(-1, std::memory_order_relaxed);
-    g_pressedVelunaBtn.store(-1, std::memory_order_relaxed);
-    g_hoveredVelunaQueueRow.store(-1, std::memory_order_relaxed);
+    if (!anyRemaining) {
+        g_velunaQueueOpen.store(false, std::memory_order_relaxed);
+        g_hoveredVelunaBtn.store(-1, std::memory_order_relaxed);
+        g_pressedVelunaBtn.store(-1, std::memory_order_relaxed);
+        g_hoveredVelunaQueueRow.store(-1, std::memory_order_relaxed);
+    }
     if (wasConnected) {
         if (g_mediaRefreshEvent) {
             SetEvent(g_mediaRefreshEvent);
@@ -8753,19 +8905,24 @@ void ClearDisconnectedState() {
     }
 }
 
-DWORD WINAPI ThreadProc(void*) {
+DWORD WINAPI ThreadProc(void* param) {
+    const size_t slotIdx = reinterpret_cast<uintptr_t>(param) < kSlotCount
+        ? static_cast<size_t>(reinterpret_cast<uintptr_t>(param))
+        : 0;
+    const wchar_t* pipeName = kPipeNames[slotIdx];
+    HANDLE settingsEv = (slotIdx == 1) ? g_velunaLiteSettingsEvent : g_velunaSettingsEvent;
     HRESULT hrCo = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 
     while (WaitForSingleObject(g_stopEvent, 0) == WAIT_TIMEOUT) {
         const Settings s = GetSettingsCopy();
         if (!s.velunaIntegration || !s.media) {
-            ClearDisconnectedState();
+            ClearSlotDisconnectedState(slotIdx);
             WaitForSingleObject(g_stopEvent, 1500);
             continue;
         }
 
         HANDLE pipe = CreateFileW(
-            kPipeName,
+            pipeName,
             GENERIC_READ | GENERIC_WRITE,
             0,
             nullptr,
@@ -8773,25 +8930,32 @@ DWORD WINAPI ThreadProc(void*) {
             FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION,
             nullptr);
         if (pipe == INVALID_HANDLE_VALUE) {
-            ClearDisconnectedState();
+            ClearSlotDisconnectedState(slotIdx);
             WaitForSingleObject(g_stopEvent, 2000);
             continue;
         }
-        if (!VerifyPipeServerProcess(pipe)) {
+        bool detectedLite = (slotIdx == 1);
+        if (!VerifyPipeServerProcess(pipe, &detectedLite)) {
             CloseHandle(pipe);
-            ClearDisconnectedState();
+            ClearSlotDisconnectedState(slotIdx);
             WaitForSingleObject(g_stopEvent, 2000);
             continue;
         }
+        const bool isLiteSlot = (slotIdx == 1) || detectedLite;
 
         {
             std::lock_guard lock(g_pipeMutex);
-            ClosePipeHandleLocked();
-            g_pipeHandle = pipe;
+            ClosePipeHandleSlotLocked(slotIdx);
+            g_pipeHandles[slotIdx] = pipe;
         }
         {
             std::lock_guard lock(g_stateMutex);
-            g_state.veluna.connected = true;
+            VelunaBridgeSnapshot& slot = g_slots[slotIdx];
+            slot.connected = true;
+            slot.appName = isLiteSlot ? L"VelunaMusic Lite" : L"VelunaMusic";
+            slot.appBadge = isLiteSlot ? L"VL" : L"VM";
+            slot.lastActivityTick = GetTickCount64();
+            PublishActiveSlotLocked(g_state, nullptr);
         }
 
         HANDLE readEv = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -8814,9 +8978,13 @@ DWORD WINAPI ThreadProc(void*) {
             if (!ok) {
                 const DWORD err = GetLastError();
                 if (err == ERROR_IO_PENDING) {
-                    HANDLE waits[3] = {g_stopEvent, g_velunaSettingsEvent, readEv};
-                    const DWORD wr = WaitForMultipleObjects(3, waits, FALSE, INFINITE);
-                    if (wr == WAIT_OBJECT_0 + 1) {
+                    HANDLE waits[3] = {g_stopEvent, settingsEv, readEv};
+                    const DWORD waitCount = settingsEv ? 3 : 2;
+                    if (!settingsEv) {
+                        waits[1] = readEv;
+                    }
+                    const DWORD wr = WaitForMultipleObjects(waitCount, waits, FALSE, INFINITE);
+                    if (settingsEv && wr == WAIT_OBJECT_0 + 1) {
                         const Settings checkS = GetSettingsCopy();
                         if (!checkS.velunaIntegration || !checkS.media) {
                             CancelIoEx(pipe, &ov);
@@ -8828,7 +8996,7 @@ DWORD WINAPI ThreadProc(void*) {
                             CancelIoEx(pipe, &ov);
                             break;
                         }
-                    } else if (wr != WAIT_OBJECT_0 + 2) {
+                    } else if (wr != WAIT_OBJECT_0 + (waitCount - 1)) {
                         CancelIoEx(pipe, &ov);
                         break;
                     }
@@ -8855,7 +9023,7 @@ DWORD WINAPI ThreadProc(void*) {
                     line.pop_back();
                 }
                 if (!line.empty() && line.size() <= kMaxLineBytes) {
-                    HandleMessage(line, cachedAvatarPath, cachedAvatarIcon,
+                    HandleMessage(slotIdx, isLiteSlot, line, cachedAvatarPath, cachedAvatarIcon,
                                   cachedArtPath, cachedArt, cachedWash, cachedAccentHex);
                 }
             }
@@ -8864,9 +9032,9 @@ DWORD WINAPI ThreadProc(void*) {
         if (readEv) CloseHandle(readEv);
         {
             std::lock_guard lock(g_pipeMutex);
-            ClosePipeHandleLocked();
+            ClosePipeHandleSlotLocked(slotIdx);
         }
-        ClearDisconnectedState();
+        ClearSlotDisconnectedState(slotIdx);
         WaitForSingleObject(g_stopEvent, 1000);
     }
 
@@ -25212,8 +25380,9 @@ bool StartThreads() {
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_settingsChangedEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     g_velunaSettingsEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    g_velunaLiteSettingsEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     g_mediaRefreshEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    if (!g_stopEvent || !g_settingsChangedEvent || !g_velunaSettingsEvent) {
+    if (!g_stopEvent || !g_settingsChangedEvent || !g_velunaSettingsEvent || !g_velunaLiteSettingsEvent) {
         return false;
     }
 
@@ -25233,7 +25402,8 @@ bool StartThreads() {
     g_notificationThread = CreateThread(nullptr, 0, NotificationThreadProc, nullptr, 0, nullptr);
 #endif
     g_bluetoothThread = CreateThread(nullptr, 0, BluetoothThreadProc, nullptr, 0, nullptr);
-    g_velunaThread = CreateThread(nullptr, 0, HaloVelunaBridge::ThreadProc, nullptr, 0, nullptr);
+    g_velunaThread = CreateThread(nullptr, 0, HaloVelunaBridge::ThreadProc, reinterpret_cast<void*>(0), 0, nullptr);
+    g_velunaLiteThread = CreateThread(nullptr, 0, HaloVelunaBridge::ThreadProc, reinterpret_cast<void*>(1), 0, nullptr);
     SubscribeDndNotification();
 
     return true;
@@ -25252,7 +25422,7 @@ void StopThreads() {
     }
     HaloVelunaBridge::SignalShutdown();
 
-    HANDLE handles[] = {g_renderThread, g_mediaThread, g_audioThread, g_weatherThread, g_lyricsThread, g_notificationThread, g_keyboardThread, g_mouseThread, g_bluetoothThread, g_velunaThread};
+    HANDLE handles[] = {g_renderThread, g_mediaThread, g_audioThread, g_weatherThread, g_lyricsThread, g_notificationThread, g_keyboardThread, g_mouseThread, g_bluetoothThread, g_velunaThread, g_velunaLiteThread};
     for (HANDLE handle : handles) {
         if (handle) {
             WaitForSingleObject(handle, 3000);
@@ -25272,6 +25442,7 @@ void StopThreads() {
     g_mouseThreadId = 0;
     g_bluetoothThread = nullptr;
     g_velunaThread = nullptr;
+    g_velunaLiteThread = nullptr;
 
     if (g_stopEvent) {
         CloseHandle(g_stopEvent);
@@ -25284,6 +25455,10 @@ void StopThreads() {
     if (g_velunaSettingsEvent) {
         CloseHandle(g_velunaSettingsEvent);
         g_velunaSettingsEvent = nullptr;
+    }
+    if (g_velunaLiteSettingsEvent) {
+        CloseHandle(g_velunaLiteSettingsEvent);
+        g_velunaLiteSettingsEvent = nullptr;
     }
     if (g_mediaRefreshEvent) {
         CloseHandle(g_mediaRefreshEvent);

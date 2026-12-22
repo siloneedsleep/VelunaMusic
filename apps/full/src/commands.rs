@@ -48,7 +48,8 @@ pub fn get_full_state(engine: State<'_, SharedEngine>) -> FullStatePayload {
 }
 
 #[tauri::command]
-pub fn window_minimize(app: AppHandle) {
+pub fn window_minimize(app: AppHandle, engine: State<'_, SharedEngine>) {
+    engine.halo.update_window_minimized(true);
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.minimize();
     }
@@ -81,6 +82,7 @@ pub fn window_close(app: AppHandle, engine: State<'_, SharedEngine>) {
     let minimize_to_tray = engine.settings.lock().unwrap().minimize_to_tray;
     if let Some(w) = app.get_webview_window("main") {
         if minimize_to_tray {
+            engine.halo.update_window_minimized(true);
             let _ = w.destroy();
         } else {
             engine.shutdown();
