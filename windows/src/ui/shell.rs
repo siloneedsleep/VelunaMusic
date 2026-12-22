@@ -673,12 +673,33 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
             ui.multiply_opacity(a);
         }
         let (r, _) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::hover());
-        let emblem_accent = app.accent_color();
-        ui.painter().circle_filled(r.center(), 15.5, Color32::from_rgb(12, 13, 18));
-        ui.painter().circle_filled(r.center(), 14.5, theme::with_alpha(emblem_accent, 0.22));
-        ui.painter().circle_stroke(r.center(), 15.0, egui::Stroke::new(1.2, theme::with_alpha(emblem_accent, 0.65)));
-        ui.painter().circle_stroke(r.center(), 9.5, egui::Stroke::new(1.4, theme::with_alpha(Color32::WHITE, 0.88)));
-        widgets::play_triangle(ui, r.center() + vec2(0.6, 0.0), 4.4, Color32::WHITE);
+        let icon_tex = ui.ctx().data_mut(|d| {
+            let id = egui::Id::new("veluna-brand-icon-tex");
+            if let Some(tex) = d.get_temp::<egui::TextureHandle>(id) {
+                return Some(tex);
+            }
+            let bytes = include_bytes!("../../assets/icon/icon.png");
+            let img = image::load_from_memory(bytes).ok()?.to_rgba8();
+            let size = [img.width() as usize, img.height() as usize];
+            let color = egui::ColorImage::from_rgba_unmultiplied(size, img.as_raw());
+            let tex = ui.ctx().load_texture("veluna-brand-icon", color, egui::TextureOptions::LINEAR);
+            d.insert_temp(id, tex.clone());
+            Some(tex)
+        });
+        if let Some(tex) = icon_tex {
+            ui.painter().image(
+                tex.id(),
+                r,
+                Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                Color32::WHITE,
+            );
+            ui.painter().rect_stroke(
+                r,
+                egui::CornerRadius::same(7),
+                egui::Stroke::new(1.0, theme::with_alpha(Color32::WHITE, 0.16)),
+                egui::StrokeKind::Inside,
+            );
+        }
         if cfg!(target_os = "macos") {
             ui.multiply_opacity(a);
         }

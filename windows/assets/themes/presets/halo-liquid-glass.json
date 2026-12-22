@@ -5,7 +5,7 @@
     "HaloIsland"
   ],
   "blurb": "Giao diện Liquid Glass đồng bộ hoàn hảo với HaloIsland: nền Obsidian sâu thẳm (#08080A), viền kính Fresnel sắc nét, góc bo G2 squircle, thanh phát nhạc dạng đảo nổi với hiệu ứng Comet phát sáng và lời bài hát karaoke mờ chuyển tầng.",
-  "source": "HaloMusic",
+  "source": "VelunaMusic",
   "accent": "cover",
   "background": {
     "mode": "kawarp",
@@ -317,7 +317,7 @@
     "search_alpha": 0.08,
     "search_border": 0.12,
     "top_bar": {
-      "logo_text": "Halo Music",
+      "logo_text": "Veluna Music",
       "logo_color": "#ffffff",
       "logo_color2": "accent",
       "logo_in_bar": true,
