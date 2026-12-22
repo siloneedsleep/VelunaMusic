@@ -736,6 +736,11 @@ namespace FileTrayLayout {
     constexpr float kClearBtnTop = 16.0f;
     constexpr float kPasteBtnGap = 4.0f;
 
+    constexpr float kTriggerMarginX = 28.0f;
+    constexpr float kTriggerMarginY = 16.0f;
+    constexpr float kDropZoneMaxWidth = 240.0f;
+    constexpr float kDropZoneMaxHeight = 132.0f;
+
     constexpr int VisibleRowCapacity(float contentHeight) {
         const float span = contentHeight - kListBottomInset - kListTop + kRowGap;
         const int capacity = static_cast<int>(span / (kRowHeight + kRowGap));
@@ -4056,8 +4061,8 @@ void EnsureTopmost(HWND hwnd, const RECT* pillScreenRect = nullptr) {
 RECT GetIslandDockRect() {
     RECT work = GetAnchorWorkRect();
     const float scale = g_settings.sizeScale;
-    const int dockWidth = static_cast<int>(std::max(280.0f, 340.0f * scale));
-    const int dockHeight = static_cast<int>(std::max(48.0f, 56.0f * scale));
+    const int dockWidth = static_cast<int>(std::max(160.0f, 200.0f * scale));
+    const int dockHeight = static_cast<int>(std::max(36.0f, 44.0f * scale));
     const bool flushTop = g_settings.notchStyle || g_settings.borderMergedMode;
 
     int x = work.left + (work.right - work.left - dockWidth) / 2;
@@ -22890,6 +22895,45 @@ DWORD PickTrayDropEffect(DWORD allowed) {
 }
 
 
+bool IsPointInFileTrayZone(POINT screenPt) {
+    HWND hwnd = g_hwnd;
+    if (!hwnd) return false;
+    const float scale = std::max(0.5f, GetSettingsCopy().sizeScale);
+
+    RECT baseRect = {};
+    if (g_pillClientRect.valid) {
+        POINT tl = {static_cast<LONG>(std::lround(g_pillClientRect.left)),
+                    static_cast<LONG>(std::lround(g_pillClientRect.top))};
+        POINT br = {static_cast<LONG>(std::lround(g_pillClientRect.right)),
+                    static_cast<LONG>(std::lround(g_pillClientRect.bottom))};
+        ClientToScreen(hwnd, &tl);
+        ClientToScreen(hwnd, &br);
+        baseRect = {tl.x, tl.y, br.x, br.y};
+    } else {
+        baseRect = GetIslandDockRect();
+    }
+
+    const float baseW = static_cast<float>(baseRect.right - baseRect.left);
+    const float baseH = static_cast<float>(baseRect.bottom - baseRect.top);
+    const float cx = (baseRect.left + baseRect.right) * 0.5f;
+    const float cy = (baseRect.top + baseRect.bottom) * 0.5f;
+
+    const float halfW = std::min(
+        baseW * 0.5f + FileTrayLayout::kTriggerMarginX * scale,
+        FileTrayLayout::kDropZoneMaxWidth * 0.5f * scale);
+    const float halfH = std::min(
+        baseH * 0.5f + FileTrayLayout::kTriggerMarginY * scale,
+        FileTrayLayout::kDropZoneMaxHeight * 0.5f * scale);
+
+    const RECT zone = {
+        static_cast<LONG>(std::lround(cx - halfW)),
+        static_cast<LONG>(std::lround(cy - halfH)),
+        static_cast<LONG>(std::lround(cx + halfW)),
+        static_cast<LONG>(std::lround(cy + halfH))
+    };
+    return PtInRect(&zone, screenPt) != FALSE;
+}
+
 class TrayDropTarget final : public IDropTarget {
    public:
     STDMETHODIMP QueryInterface(REFIID riid, void** ppv) override {
@@ -22909,14 +22953,17 @@ class TrayDropTarget final : public IDropTarget {
         return static_cast<ULONG>(r);
     }
 
-    STDMETHODIMP DragEnter(IDataObject* data, DWORD, POINTL, DWORD* effect) override {
+    STDMETHODIMP DragEnter(IDataObject* data, DWORD, POINTL pt, DWORD* effect) override {
         accept_ = false;
+        overZone_ = false;
         if (!g_trayInternalDrag.load() && TrayModuleEnabled() && data) {
             FORMATETC fmt = {CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
             accept_ = (data->QueryGetData(&fmt) == S_OK);
         }
 
-        if (accept_) {
+        const bool inZone = accept_ && IsPointInFileTrayZone(POINT{pt.x, pt.y});
+        if (inZone) {
+            overZone_ = true;
             tab_ = FileTrayTabIndex(GetSettingsCopy());
             if (tab_ >= 0) {
                 g_idleTab = tab_;
@@ -22927,32 +22974,51 @@ class TrayDropTarget final : public IDropTarget {
             TriggerNudge();
         }
         if (effect) {
-            *effect = accept_ ? PickTrayDropEffect(*effect) : DROPEFFECT_NONE;
+            *effect = inZone ? PickTrayDropEffect(*effect) : DROPEFFECT_NONE;
         }
         return S_OK;
     }
 
-    STDMETHODIMP DragOver(DWORD, POINTL, DWORD* effect) override {
-        if (accept_ && tab_ >= 0) {
+    STDMETHODIMP DragOver(DWORD, POINTL pt, DWORD* effect) override {
+        const bool inZone = accept_ && IsPointInFileTrayZone(POINT{pt.x, pt.y});
+        if (inZone != overZone_) {
+            overZone_ = inZone;
+            if (inZone) {
+                tab_ = FileTrayTabIndex(GetSettingsCopy());
+                if (tab_ >= 0) {
+                    g_idleTab = tab_;
+                }
+                g_trayDragOver = true;
+                g_clickExpanded = true;
+                g_layoutDirty = true;
+                TriggerNudge();
+            } else {
+                g_trayDragOver = false;
+                g_layoutDirty = true;
+            }
+        } else if (inZone && tab_ >= 0) {
             g_idleTab = tab_;
         }
         if (effect) {
-            *effect = accept_ ? PickTrayDropEffect(*effect) : DROPEFFECT_NONE;
+            *effect = inZone ? PickTrayDropEffect(*effect) : DROPEFFECT_NONE;
         }
         return S_OK;
     }
 
     STDMETHODIMP DragLeave() override {
         accept_ = false;
+        overZone_ = false;
         g_trayDragOver = false;
         g_layoutDirty = true;
         return S_OK;
     }
 
-    STDMETHODIMP Drop(IDataObject* data, DWORD, POINTL, DWORD* effect) override {
+    STDMETHODIMP Drop(IDataObject* data, DWORD, POINTL pt, DWORD* effect) override {
         std::vector<std::wstring> paths;
-        const bool ok = accept_ && ExtractDropPaths(data, &paths);
+        const bool inZone = accept_ && IsPointInFileTrayZone(POINT{pt.x, pt.y});
+        const bool ok = inZone && ExtractDropPaths(data, &paths);
         accept_ = false;
+        overZone_ = false;
 
         if (ok) {
             AddPathsToFileTray(paths);
@@ -22974,6 +23040,7 @@ class TrayDropTarget final : public IDropTarget {
    private:
     std::atomic<LONG> refs_{1};
     bool accept_ = false;
+    bool overZone_ = false;
     int tab_ = -1;
 };
 
@@ -23088,7 +23155,12 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
         case WM_DROPFILES: {
             HDROP drop = reinterpret_cast<HDROP>(wParam);
-            if (!g_settings.fileTrayModule) {
+            POINT dropPt = {};
+            const bool hasPt = DragQueryPoint(drop, &dropPt) != FALSE;
+            if (hasPt) {
+                ClientToScreen(hwnd, &dropPt);
+            }
+            if (!g_settings.fileTrayModule || (hasPt && !IsPointInFileTrayZone(dropPt))) {
                 DragFinish(drop);
                 return 0;
             }
