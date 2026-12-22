@@ -1,9 +1,11 @@
+#![allow(dead_code)]
+
 use base64::{engine::general_purpose::STANDARD, Engine};
+use crossbeam_channel::{Receiver, Sender};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use tauri::{AppHandle, Manager};
 use tokio::sync::broadcast;
 
 pub const PIPE_NAME: &str = r"\\.\pipe\veluna_halo_v1";
@@ -108,6 +110,7 @@ pub struct HaloIpcState {
     tx: broadcast::Sender<String>,
     snapshot: Arc<Mutex<HaloSnapshot>>,
     cache_dir: PathBuf,
+    rt: Option<tokio::runtime::Handle>,
 }
 
 impl Default for HaloIpcState {
@@ -124,11 +127,16 @@ impl HaloIpcState {
             tx,
             snapshot: Arc::new(Mutex::new(HaloSnapshot::default())),
             cache_dir,
+            rt: None,
         }
     }
 
-    pub fn start(&self, app: &AppHandle) {
-        let avatar_path = self.prepare_avatar_file(app).unwrap_or_default();
+    pub fn start_background(
+        &mut self,
+        cmd_tx: Sender<HaloInboundCmd>,
+        ctx: egui::Context,
+    ) {
+        let avatar_path = self.prepare_avatar_file().unwrap_or_default();
         if let Some(hello) = format_hello_line(&avatar_path) {
             if let Ok(mut snap) = self.snapshot.lock() {
                 snap.hello_line = Some(hello.clone());
@@ -136,31 +144,44 @@ impl HaloIpcState {
             let _ = self.tx.send(hello);
         }
 
-        #[cfg(target_os = "windows")]
-        {
-            let tx = self.tx.clone();
-            let snapshot = Arc::clone(&self.snapshot);
-            let app_handle = app.clone();
-            tauri::async_runtime::spawn(async move {
-                run_named_pipe_server(PIPE_NAME, tx, snapshot, app_handle).await;
+        let (rt_tx, rt_rx) = crossbeam_channel::bounded(1);
+        let tx = self.tx.clone();
+        let snapshot = Arc::clone(&self.snapshot);
+        let _ = std::thread::Builder::new()
+            .name("veluna-halo-ipc".into())
+            .spawn(move || {
+                let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                else {
+                    let _ = rt_tx.send(None);
+                    return;
+                };
+                let _ = rt_tx.send(Some(rt.handle().clone()));
+                #[cfg(target_os = "windows")]
+                {
+                    rt.block_on(run_named_pipe_server(PIPE_NAME, tx, snapshot, cmd_tx, ctx));
+                }
+                #[cfg(not(target_os = "windows"))]
+                {
+                    let _ = (tx, snapshot, cmd_tx, ctx);
+                }
             });
+        if let Ok(Some(handle)) = rt_rx.recv() {
+            self.rt = Some(handle);
         }
     }
 
-    fn prepare_avatar_file(&self, app: &AppHandle) -> Option<String> {
+    fn prepare_avatar_file(&self) -> Option<String> {
         let dir = &self.cache_dir;
         let _ = std::fs::create_dir_all(dir);
         let dest = dir.join("veluna-avatar.png");
         if dest.is_file() {
             return Some(dest.to_string_lossy().into_owned());
         }
-        if let Ok(resource_dir) = app.path().resource_dir() {
-            for rel in ["ui/icon.png", "icon.png"] {
-                let candidate = resource_dir.join(rel);
-                if candidate.is_file() && std::fs::copy(&candidate, &dest).is_ok() {
-                    return Some(dest.to_string_lossy().into_owned());
-                }
-            }
+        let png = crate::appicon::get(crate::appicon::CLASSIC).badge;
+        if !png.is_empty() && std::fs::write(&dest, png).is_ok() {
+            return Some(dest.to_string_lossy().into_owned());
         }
         None
     }
@@ -214,11 +235,11 @@ impl HaloIpcState {
             let _ = self.tx.send(line);
         }
 
-        if let Some(remote_url) = remote_to_fetch {
+        if let (Some(remote_url), Some(rt)) = (remote_to_fetch, self.rt.clone()) {
             let cache_dir = self.cache_dir.clone();
             let snapshot = Arc::clone(&self.snapshot);
             let tx = self.tx.clone();
-            tauri::async_runtime::spawn(async move {
+            rt.spawn(async move {
                 if let Some(saved_path) = download_and_cache_artwork(&cache_dir, &remote_url).await {
                     let updated_line = snapshot.lock().ok().and_then(|mut snap| {
                         if snap.last_artwork_source.as_deref() != Some(remote_url.as_str()) {
@@ -423,7 +444,7 @@ fn sanitize_hex_color(raw: &str) -> String {
 }
 
 pub fn is_allowed_artwork_url(raw: &str) -> bool {
-    let Ok(url) = tauri::Url::parse(raw.trim()) else {
+    let Ok(url) = url::Url::parse(raw.trim()) else {
         return false;
     };
     if url.scheme() != "https"
@@ -555,9 +576,11 @@ async fn download_and_cache_artwork(cache_dir: &Path, url: &str) -> Option<Strin
     if let Some(existing) = existing_cached_artwork(cache_dir, url) {
         return Some(existing);
     }
-    let client =
-        veluna_core::http::build_client(std::time::Duration::from_secs(8), Some("VelunaMusic"))
-            .ok()?;
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(8))
+        .user_agent("VelunaMusic")
+        .build()
+        .ok()?;
     let mut resp = client.get(url).send().await.ok()?;
     if !resp.status().is_success() {
         return None;
@@ -577,7 +600,8 @@ async fn run_named_pipe_server(
     pipe_name: &str,
     tx: broadcast::Sender<String>,
     snapshot: Arc<Mutex<HaloSnapshot>>,
-    app: AppHandle,
+    cmd_tx: Sender<HaloInboundCmd>,
+    ctx: egui::Context,
 ) {
     use tokio::net::windows::named_pipe::ServerOptions;
     let mut first_instance = true;
@@ -621,10 +645,11 @@ async fn run_named_pipe_server(
                 .collect::<Vec<_>>()
             })
             .unwrap_or_default();
-        let app_clone = app.clone();
+        let cmd_tx_clone = cmd_tx.clone();
+        let ctx_clone = ctx.clone();
 
-        tauri::async_runtime::spawn(async move {
-            handle_pipe_client(server, rx, initial_lines, app_clone).await;
+        tokio::spawn(async move {
+            handle_pipe_client(server, rx, initial_lines, cmd_tx_clone, ctx_clone).await;
         });
     }
 }
@@ -634,7 +659,8 @@ async fn handle_pipe_client(
     pipe: tokio::net::windows::named_pipe::NamedPipeServer,
     mut rx: broadcast::Receiver<String>,
     initial_lines: Vec<String>,
-    app: AppHandle,
+    cmd_tx: Sender<HaloInboundCmd>,
+    ctx: egui::Context,
 ) {
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
@@ -677,7 +703,8 @@ async fn handle_pipe_client(
                 }
                 let raw = String::from_utf8_lossy(&buf);
                 if let Some(cmd) = parse_inbound_command(&raw) {
-                    dispatch_halo_command(&app, cmd);
+                    let _ = cmd_tx.send(cmd);
+                    ctx.request_repaint();
                 }
             }
             Err(_) => break,
@@ -687,62 +714,8 @@ async fn handle_pipe_client(
     writer_task.abort();
 }
 
-#[cfg(target_os = "windows")]
-fn dispatch_halo_command(app: &AppHandle, cmd: HaloInboundCmd) {
-    use tauri::Emitter;
-    if matches!(cmd.cmd.as_str(), "show" | "restore" | "focus") {
-        if let Some(win) = app.get_webview_window("main") {
-            let _ = win.show();
-            let _ = win.unminimize();
-            let _ = win.set_focus();
-        }
-        return;
-    }
-    if let Some(engine) = app.try_state::<std::sync::Arc<crate::audio::AudioEngine>>() {
-        engine.handle_external_command(&cmd.cmd, cmd.position_ms, cmd.index);
-    }
-    let _ = app.emit("veluna-halo-command", &cmd);
-    if let Some(win) = app.get_webview_window("main") {
-        if let Ok(encoded) = serde_json::to_string(&cmd) {
-            let _ = win.eval(format!("window.onVelunaHaloCommand?.({encoded})"));
-        }
-    }
-}
-
-#[tauri::command]
-pub fn halo_sync_track(
-    state: tauri::State<HaloIpcState>,
-    payload: HaloTrackPayload,
-) -> Result<(), String> {
-    state.update_track(payload);
-    Ok(())
-}
-
-#[tauri::command]
-pub fn halo_sync_lyric(
-    state: tauri::State<HaloIpcState>,
-    payload: HaloLyricPayload,
-) -> Result<(), String> {
-    state.update_lyric(&payload);
-    Ok(())
-}
-
-#[tauri::command]
-pub fn halo_sync_queue(
-    state: tauri::State<HaloIpcState>,
-    items: Vec<HaloQueueItem>,
-) -> Result<(), String> {
-    state.update_queue(&items);
-    Ok(())
-}
-
-#[tauri::command]
-pub fn halo_crossfade_trigger(
-    state: tauri::State<HaloIpcState>,
-    direction: i32,
-) -> Result<(), String> {
-    state.trigger_crossfade(direction);
-    Ok(())
+pub fn create_channel() -> (Sender<HaloInboundCmd>, Receiver<HaloInboundCmd>) {
+    crossbeam_channel::unbounded()
 }
 
 #[cfg(test)]

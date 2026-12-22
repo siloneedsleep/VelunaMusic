@@ -1,624 +1,700 @@
+#![allow(non_snake_case)]
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-mod audio;
-mod discord_rpc;
+
+// First: its tr! is used everywhere after.
+#[macro_use]
+mod i18n;
+mod appicon;
+mod autostart;
+mod fullscreen;
 mod halo_ipc;
-mod nearby;
-mod offline;
-mod smtc;
-mod stream_server;
+mod hls;
+mod proxy;
+mod quality;
+mod renderer;
+mod rtss;
+mod airplay;
+mod chromecast;
+mod art;
+mod audio;
+mod awake;
+mod backdrop;
+mod backend;
+mod bidi;
+mod audio_cache;
+mod cache;
+mod canvas;
+mod deeplink;
+mod destination;
+mod discord;
+#[cfg(target_os = "macos")]
+mod dock_icon;
+mod downloads;
+mod hotkeys;
+mod images;
+mod jam;
+mod innertube;
+mod jsc;
+mod heatmap;
+mod hook;
+mod lastfm;
+mod scrobble_store;
+#[cfg(test)]
+mod scrobble_tests;
+mod login;
+mod link;
+mod listenbrainz;
+mod locale;
+mod lyrics;
+mod lyrics_cache;
+#[cfg(target_os = "macos")]
+mod macos;
+mod m4a;
+mod mp3;
+mod media;
+mod model;
+mod node;
+mod notify;
+mod occluded;
+mod open;
+mod opus;
+mod playlist_export;
+mod preset;
+mod recognize;
+mod remote;
+mod shader;
+mod sponsorblock;
+mod stream;
+mod theme;
+mod themes_site;
+mod transfer;
+mod translate;
+mod tray;
+mod trim;
+mod turnstile;
+mod ui;
+mod update;
+mod video;
+mod webmusic;
+mod ytdlp;
+mod ytm;
 mod vault;
-mod ytmusic;
-use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
-use std::path::PathBuf;
-use std::sync::Arc;
-use tauri::Manager;
-use tauri_plugin_deep_link::DeepLinkExt;
+mod ytmapi;
 
-const REPO: &str = "https://github.com/siloneedsleep/VelunaMusic";
-const INSTALLER: &str = "VelunaMusic-Windows-x64.exe";
-#[derive(Serialize, Deserialize)]
-struct Track {
-    id: String,
-    title: String,
-}
+use std::sync::{Arc, OnceLock};
 
-fn library_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    Ok(dir.join("library.json"))
-}
-fn open_track(app: &tauri::AppHandle, path: PathBuf) -> Option<Track> {
-    if !path.is_file() {
-        return None;
-    }
-    let extension = path.extension()?.to_str()?.to_ascii_lowercase();
-    if !["mp3", "flac", "wav", "m4a", "ogg", "aac", "opus"].contains(&extension.as_str()) {
-        return None;
-    }
-    app.asset_protocol_scope().allow_file(&path).ok()?;
-    Some(Track {
-        title: path.file_stem()?.to_string_lossy().into_owned(),
-        id: path.to_string_lossy().into_owned(),
-    })
-}
-#[tauri::command]
-fn library(app: tauri::AppHandle) -> Result<Vec<Track>, String> {
-    let mut tracks: Vec<_> = local_paths(&app)?
-        .into_iter()
-        .filter_map(|p| open_track(&app, p))
-        .collect();
-    tracks.extend(online_tracks(&app)?);
-    Ok(tracks)
-}
-fn local_paths(app: &tauri::AppHandle) -> Result<Vec<PathBuf>, String> {
-    read_index(&library_path(app)?)
-}
+use crossbeam_channel::unbounded;
 
-fn read_index<T: serde::de::DeserializeOwned>(path: &std::path::Path) -> Result<Vec<T>, String> {
-    match std::fs::read(path) {
-        Ok(data) => serde_json::from_slice(&data).map_err(|e| e.to_string()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
-        Err(e) => Err(e.to_string()),
-    }
-}
+/// Window size on first launch, and the smallest it may be (points).
+pub const DEFAULT_SIZE: [f32; 2] = [1200.0, 780.0];
+pub const MIN_SIZE: [f32; 2] = [760.0, 480.0];
 
-fn online_tracks(app: &tauri::AppHandle) -> Result<Vec<Track>, String> {
-    read_index(&library_path(app)?.with_file_name("online-tracks.json"))
-}
-
-fn save_references(app: &tauri::AppHandle, incoming: Vec<Track>) -> Result<(), String> {
-    static WRITER: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = WRITER.lock().map_err(|_| "Could not lock online library")?;
-    let mut saved = online_tracks(app)?;
-    for track in incoming {
-        if !track
-            .id
-            .strip_prefix("ytmusic://")
-            .is_some_and(veluna_core::ytmusic::valid_video_id)
-            || track.title.is_empty()
-            || track.title.chars().count() > 512
-        {
-            return Err("Invalid online track".into());
-        }
-        if let Some(old) = saved.iter_mut().find(|t| t.id == track.id) {
-            *old = track;
-        } else {
-            saved.push(track);
-        }
-    }
-    let path = library_path(app)?.with_file_name("online-tracks.json");
-    let temp = path.with_extension("tmp");
-    std::fs::write(
-        &temp,
-        serde_json::to_vec(&saved).map_err(|e| e.to_string())?,
-    )
-    .and_then(|_| std::fs::rename(temp, path))
-    .map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-async fn save_online_tracks(app: tauri::AppHandle, items: Vec<Track>) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || save_references(&app, items))
-        .await
-        .map_err(|e| e.to_string())?
-}
-
-fn library_file(app: &tauri::AppHandle, id: &str) -> Result<std::fs::File, String> {
-    let path = std::path::Path::new(id);
-    if id.contains('\0')
-        || path
-            .components()
-            .any(|c| matches!(c, std::path::Component::ParentDir))
+fn main() -> eframe::Result {
+    // glibc gives each thread that allocates its own heap (up to 8 per core), and what a
+    // song frees in one isn't reused by the next song's threads: on Linux the app grew a
+    // few MB with every song. Two heaps keep the freed memory in use. And big blocks (a
+    // song's buffer, its pictures) go back to the system as soon as they're freed: glibc
+    // otherwise raises that limit past them after the first one and keeps them in its
+    // heaps. Before any thread starts; MALLOC_ARENA_MAX and MALLOC_MMAP_THRESHOLD_ still
+    // set them.
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
     {
-        return Err("Invalid track path".into());
+        // SAFETY: only changes allocator settings, while the process is single-threaded.
+        if std::env::var_os("MALLOC_ARENA_MAX").is_none() {
+            unsafe { libc::mallopt(libc::M_ARENA_MAX, 2) };
+        }
+        if std::env::var_os("MALLOC_MMAP_THRESHOLD_").is_none() {
+            unsafe { libc::mallopt(libc::M_MMAP_THRESHOLD, 128 * 1024) };
+        }
     }
-    if !local_paths(app)?.iter().any(|p| p == path) {
-        return Err("Track is missing from this library".into());
+    // The updater's helper, run from its copy in the updates folder.
+    if update::apply_main() {
+        return Ok(());
     }
-    std::fs::File::open(path).map_err(|e| e.to_string())
-}
-#[tauri::command]
-async fn media_tags(
-    app: tauri::AppHandle,
-    id: String,
-    artwork: bool,
-) -> Result<veluna_core::media::MediaTags, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        veluna_core::media::read(library_file(&app, &id)?, artwork)
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-#[tauri::command]
-async fn analyze_audio(
-    app: tauri::AppHandle,
-    id: String,
-) -> Result<veluna_core::dj::Analysis, String> {
-    tauri::async_runtime::spawn_blocking(move || veluna_core::dj::analyze(library_file(&app, &id)?))
-        .await
-        .map_err(|e| e.to_string())?
-}
+    // A relaunch: let the copy that started this one finish exiting.
+    update::wait_for_predecessor();
+    // Child-process modes for the webview windows (see login.rs / turnstile.rs).
+    let mut args = std::env::args_os().skip(1);
+    if let (Some(flag), Some(dir)) = (args.next(), args.next()) {
+        if flag == login::FLAG || flag == login::SPOTIFY_FLAG || flag == turnstile::FLAG {
+            // The parent hands its proxy setting down through the environment.
+            proxy::init(std::path::Path::new(""));
+            let language = args.next().and_then(|arg| arg.into_string().ok()).filter(|l| !l.is_empty());
+            i18n::init(language.as_deref().or(Some(i18n::DEFAULT_LOCALE)));
+        }
+        if flag == login::FLAG {
+            login::child_main(login::Site::Google, dir.into());
+            return Ok(());
+        }
+        if flag == login::SPOTIFY_FLAG {
+            login::child_main(login::Site::Spotify, dir.into());
+            return Ok(());
+        }
+        if flag == turnstile::FLAG {
+            turnstile::child_main(dir.into());
+            return Ok(());
+        }
+    }
+    // A link (a jam's, or a song, album, artist or playlist on YouTube Music or YouTube):
+    // hand it to the running instance if there is one, else open it once this one is up.
+    // Before `init_logging`, which would truncate the running instance's log file.
+    if let Some((link, msg)) = deeplink::from_args() {
+        if deeplink::forward_to_running(&msg) {
+            return Ok(());
+        }
+        deeplink::push(link);
+    } else if deeplink::forward_show() {
+        return Ok(());
+    }
+    init_logging();
+    #[cfg(windows)]
+    set_windows_aumid();
+    settle_window_system();
+    trim_heap_periodically();
+    update::clean_portable();
+    stream::init_dev_hooks();
+    proxy::init(&data_dir());
+    rtss::init(&data_dir());
+    // Installed themes, before the saved one is looked up by its id.
+    preset::load_installed(&preset::themes_dir(&data_dir()));
 
-#[tauri::command]
-async fn track_digest(app: tauri::AppHandle, id: String) -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let mut file = library_file(&app, &id)?;
-        let mut digest = Sha256::new();
-        std::io::copy(&mut file, &mut digest).map_err(|e| e.to_string())?;
-        Ok(format!("{:x}", digest.finalize()))
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
-#[tauri::command]
-async fn add_music(app: tauri::AppHandle) -> Result<Vec<Track>, String> {
-    let picked = rfd::AsyncFileDialog::new()
-        .add_filter(
-            "Audio",
-            &["mp3", "flac", "wav", "m4a", "ogg", "aac", "opus"],
-        )
-        .pick_files()
-        .await;
-    let paths = picked.into_iter().flatten().map(|f| f.path().to_owned());
-    import_paths(&app, paths).map(|(library, _)| library)
-}
-
-#[tauri::command]
-async fn pick_album(app: tauri::AppHandle) -> Result<(Vec<Track>, Vec<String>), String> {
-    let Some(folder) = rfd::AsyncFileDialog::new().pick_folder().await else {
-        return Ok((library(app)?, vec![]));
+    // Dev hook: YTM_BACKGROUND opens the window off-screen, unfocused and off the
+    // taskbar, so automated test runs don't pop up over whatever the user is doing.
+    let background = std::env::var_os("YTM_BACKGROUND").is_some();
+    ui::init_titlebar(&data_dir());
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_title("VelunaMusic")
+        .with_app_id("VelunaMusic")
+        .with_inner_size(DEFAULT_SIZE)
+        .with_min_inner_size(MIN_SIZE)
+        // Windows, and Linux where the desktop draws none: the app draws its own title
+        // bar (see `ui::titlebar`).
+        .with_decorations(!ui::custom_titlebar())
+        // macOS: its frame, without its title strip; the traffic lights go on the app's
+        // top row (see `ui::titlebar`).
+        .with_fullsize_content_view(ui::titlebar_inset())
+        .with_titlebar_shown(!ui::titlebar_inset())
+        .with_title_shown(!ui::titlebar_inset())
+        .with_icon(appicon::get(appicon::load(&data_dir())).icon_data().expect("bundled icons decode"));
+    if background {
+        viewport = viewport.with_position([-4000.0, 0.0]).with_inner_size([1920.0, 1057.0]).with_active(false).with_taskbar(false);
+    }
+    // Started at sign-in: open without taking focus from whatever the user opened first,
+    // also for the moment a start minimized or in the tray shows before it goes there.
+    if autostart::launched() {
+        viewport = viewport.with_active(false);
+    }
+    let renderer = renderer::init(&data_dir());
+    // Both, so each settles this run's choice.
+    if backdrop::init(&data_dir(), renderer) | ui::init_pill(&data_dir(), renderer) {
+        viewport = viewport.with_transparent(true);
+    }
+    let options = eframe::NativeOptions {
+        viewport,
+        renderer: match renderer {
+            renderer::Renderer::OpenGl => eframe::Renderer::Glow,
+            renderer::Renderer::Wgpu => eframe::Renderer::Wgpu,
+        },
+        persist_window: !background,
+        // Settings live with the rest of the data: beside the portable exe, or a
+        // YTM_DATA_DIR profile (e.g. a clean signed-out one for screenshots).
+        persistence_path: Some(data_dir().join("app.ron")),
+        // No MSAA/depth/stencil: egui doesn't need them and they cost VRAM.
+        multisampling: 0,
+        depth_buffer: 0,
+        stencil_buffer: 0,
+        // Dev hooks: YTM_FPS paces frames itself (see `ui::pace`), so vsync is off;
+        // YTM_NO_VSYNC turns it off as a driver forcing it off would.
+        glow_options: eframe::egui_glow::GlowConfiguration {
+            vsync: std::env::var_os("YTM_FPS").is_none() && std::env::var_os("YTM_NO_VSYNC").is_none(),
+            ..Default::default()
+        },
+        wgpu_options: renderer::wgpu_options(),
+        ..Default::default()
     };
-    let mut files = std::fs::read_dir(folder.path())
-        .map_err(|e| e.to_string())?
-        .filter_map(Result::ok)
-        .filter(|entry| entry.file_type().is_ok_and(|t| t.is_file()))
-        .map(|entry| entry.path())
-        .collect::<Vec<_>>();
-    files.sort();
-    import_paths(&app, files)
-}
 
-fn import_paths(
-    app: &tauri::AppHandle,
-    paths: impl IntoIterator<Item = PathBuf>,
-) -> Result<(Vec<Track>, Vec<String>), String> {
-    static WRITER: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = WRITER.lock().map_err(|_| "Could not lock library")?;
-    let mut tracks: Vec<_> = local_paths(app)?
-        .into_iter()
-        .filter_map(|p| open_track(app, p))
-        .collect();
-    let mut ids = Vec::new();
-    for path in paths {
-        if let Some(t) = open_track(app, path) {
-            ids.push(t.id.clone());
-            if !tracks.iter().any(|other| other.id == t.id) {
-                tracks.push(t);
+    // Set once the window and GPU context are up: a GL error after that (a failed
+    // `swap_buffers` an hour in) isn't one at start-up and shouldn't switch renderers.
+    let started = std::cell::Cell::new(false);
+    let run = eframe::run_native(
+        "VelunaMusic",
+        options,
+        Box::new(|cc| {
+            started.set(true);
+            // The fallback drew: keep it, as a wgpu failure keeps OpenGL, so later launches
+            // don't fail on OpenGL first and Settings shows what's in use.
+            if renderer::retry() == Some(renderer::Renderer::Wgpu) && cc.wgpu_render_state.is_some() {
+                log::info!("renderer: {} works where OpenGL didn't; keeping it", renderer::api_name());
+                let _ = renderer::save(&data_dir(), renderer::Renderer::Wgpu);
             }
-        }
-    }
-    let index = library_path(app)?;
-    let temp = index.with_extension("tmp");
-    let data = serde_json::to_vec(&tracks.iter().map(|t| &t.id).collect::<Vec<_>>())
-        .map_err(|e| e.to_string())?;
-    std::fs::write(&temp, data)
-        .and_then(|_| std::fs::rename(temp, index))
-        .map_err(|e| e.to_string())?;
-    tracks.extend(online_tracks(app)?);
-    Ok((tracks, ids))
-}
-#[derive(Deserialize)]
-struct Release {
-    tag_name: String,
-    draft: bool,
-    prerelease: bool,
-    assets: Vec<Asset>,
-}
-#[derive(Deserialize)]
-struct Asset {
-    name: String,
-    browser_download_url: String,
-    digest: Option<String>,
-    size: u64,
-}
-async fn update() -> Result<Option<(String, Asset)>, String> {
-    let http = veluna_core::http::build_client(
-        std::time::Duration::from_secs(15),
-        Some("VelunaMusic"),
-    )
-    .map_err(|e| e.to_string())?;
-    let res = http
-        .get("https://api.github.com/repos/siloneedsleep/VelunaMusic/releases/latest")
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
-    if res.status() == reqwest::StatusCode::NOT_FOUND {
-        return Ok(None);
-    }
-    let release: Release = res
-        .error_for_status()
-        .map_err(|e| e.to_string())?
-        .json()
-        .await
-        .map_err(|e| e.to_string())?;
-    if release.draft
-        || release.prerelease
-        || !veluna_core::newer_release(env!("CARGO_PKG_VERSION"), &release.tag_name)
-    {
-        return Ok(None);
-    }
-    let versioned_name = format!("VelunaMusic-{}-windows-x64.exe", release.tag_name);
-    let versioned_url = format!("{REPO}/releases/download/{}/{versioned_name}", release.tag_name);
-    let legacy_url = format!("{REPO}/releases/download/{}/{INSTALLER}", release.tag_name);
-    let asset = release
-        .assets
-        .into_iter()
-        .find(|a| {
-            let valid_pair = (a.name == versioned_name && a.browser_download_url == versioned_url)
-                || (a.name == INSTALLER && a.browser_download_url == legacy_url);
-            valid_pair
-                && a.digest
-                    .as_ref()
-                    .is_some_and(|d| d.starts_with("sha256:") && d.len() == 71)
-                && a.size > 0
-                && a.size <= 256 * 1024 * 1024
-        })
-        .ok_or("Missing verified Windows installer")?;
-    Ok(Some((release.tag_name, asset)))
-}
-#[tauri::command]
-async fn check_update() -> Result<Option<String>, String> {
-    Ok(update().await?.map(|(v, _)| v))
-}
-#[tauri::command]
-async fn install_update(app: tauri::AppHandle, version: String) -> Result<(), String> {
-    let (tag, asset) = update().await?.ok_or("No update available")?;
-    if tag != version {
-        return Err("Release changed. Please check again.".into());
-    }
-    let dir = app
-        .path()
-        .app_cache_dir()
-        .map_err(|e| e.to_string())?
-        .join("updates");
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let file = dir.join(format!("VelunaMusic-{tag}.exe"));
-    let mut res = veluna_core::http::build_client(std::time::Duration::from_secs(180), None)
-        .map_err(|e| e.to_string())?
-        .get(&asset.browser_download_url)
-        .send()
-        .await
-        .map_err(|e| e.to_string())?
-        .error_for_status()
-        .map_err(|e| e.to_string())?;
-    let mut content = Vec::new();
-    while let Some(chunk) = res.chunk().await.map_err(|e| e.to_string())? {
-        if content.len() as u64 + chunk.len() as u64 > asset.size {
-            return Err("Invalid download length".into());
-        }
-        content.extend_from_slice(&chunk);
-    }
-    if content.len() as u64 != asset.size
-        || Some(format!("sha256:{:x}", Sha256::digest(&content))) != asset.digest
-    {
-        return Err("Installer verification failed".into());
-    }
-    std::fs::write(&file, content).map_err(|e| e.to_string())?;
-    std::process::Command::new(file)
-        .spawn()
-        .map_err(|e| e.to_string())?;
-    app.exit(0);
-    Ok(())
-}
-#[tauri::command]
-async fn open_youtube(app: tauri::AppHandle, id: String) -> Result<(), String> {
-    if !veluna_core::ytmusic::valid_video_id(&id) {
-        return Err("Invalid YouTube video".into());
-    }
-    let url: tauri::Url = format!("https://veluna.siloneedsleep.xyz/watch?v={id}")
-        .parse()
-        .map_err(|_| "Invalid player URL")?;
-    if let Some(window) = app.get_webview_window("youtube") {
-        window.navigate(url).map_err(|e| e.to_string())?;
-        return window.set_focus().map_err(|e| e.to_string());
-    }
-    tauri::WebviewWindowBuilder::new(&app, "youtube", tauri::WebviewUrl::External(url))
-        .title("YouTube · VelunaMusic")
-        .inner_size(860.0, 620.0)
-        .min_inner_size(360.0, 300.0)
-        .build()
-        .map(|_| ())
-        .map_err(|e| e.to_string())
-}
-#[tauri::command]
-fn open_spotify(app: tauri::AppHandle, url: String) -> Result<(), String> {
-    let parsed = tauri::Url::parse(&url).map_err(|e| e.to_string())?;
-    if parsed.scheme() != "https"
-        || !parsed.username().is_empty()
-        || parsed.password().is_some()
-        || parsed.port().is_some()
-    {
-        return Err("Invalid Spotify URL".into());
-    }
-    match (parsed.host_str(), parsed.path()) {
-        (Some("accounts.spotify.com"), "/authorize") => {
-            #[cfg(debug_assertions)]
-            app.deep_link().register_all().map_err(|e| e.to_string())?;
-            let _ = app;
-        }
-        (Some("open.spotify.com"), _) | (Some("www.spotify.com"), "/account/apps/") => (),
-        _ => return Err("Unsupported Spotify URL".into()),
-    }
-    open::that_detached(parsed.as_str()).map_err(|e| e.to_string())
-}
-#[tauri::command]
-fn spotify_callback(app: tauri::AppHandle) -> Result<Option<String>, String> {
-    Ok(app
-        .deep_link()
-        .get_current()
-        .map_err(|e| e.to_string())?
-        .unwrap_or_default()
-        .into_iter()
-        .find(|url| {
-            url.scheme() == "velunamusic"
-                && url.host_str() == Some("spotify")
-                && url.path() == "/callback"
-        })
-        .map(String::from))
-}
-#[derive(Default)]
-struct PlayerWindow(std::sync::Mutex<Option<(tauri::PhysicalSize<u32>, bool)>>);
+            let language = match cc.storage.and_then(|storage| storage.get_string("language")).as_deref() {
+                None | Some("") => Some(i18n::DEFAULT_LOCALE.to_owned()),
+                Some("system") => None,
+                Some(saved) => Some(saved.to_owned()),
+            };
+            // Set the locale before any background work can format its first message.
+            i18n::init(language.as_deref());
 
-#[tauri::command]
-fn compact_player(
-    window: tauri::WebviewWindow,
-    state: tauri::State<PlayerWindow>,
-) -> Result<bool, String> {
-    let mut previous = state.0.lock().map_err(|_| "Window state unavailable")?;
-    let error = |e: tauri::Error| e.to_string();
-    if let Some((size, maximized)) = *previous {
-        window.set_size(size).map_err(error)?;
-        window
-            .set_min_size(Some(tauri::LogicalSize::new(540, 500)))
-            .map_err(error)?;
-        if maximized {
-            window.maximize().map_err(error)?;
-        }
-        *previous = None;
-        return Ok(false);
-    }
-    let maximized = window.is_maximized().map_err(error)?;
-    if maximized {
-        window.unmaximize().map_err(error)?;
-    }
-    let size = window.inner_size().map_err(error)?;
-    window
-        .set_min_size(Some(tauri::LogicalSize::new(320, 200)))
-        .map_err(error)?;
-    window
-        .set_size(tauri::LogicalSize::new(420, 275))
-        .map_err(error)?;
-    *previous = Some((size, maximized));
-    Ok(true)
-}
-#[tauri::command]
-fn hide_to_tray(window: tauri::WebviewWindow) -> Result<(), String> {
-    window.hide().map_err(|e| e.to_string())
-}
-#[cfg(target_os = "windows")]
-fn apply_dark_window_chrome(window: &tauri::WebviewWindow) {
-    use windows::Win32::Foundation::HWND;
-    use windows::Win32::Graphics::Dwm::{
-        DwmSetWindowAttribute, DWMWA_CAPTION_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE,
-        DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DWM_WINDOW_CORNER_PREFERENCE,
-    };
-    let Ok(raw) = window.hwnd() else {
-        return;
-    };
-    let hwnd = HWND(raw.0);
-    let dark = windows::core::BOOL::from(true);
-    let round: DWM_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND;
-    let obsidian_caption: u32 = 0x0008_0606;
-    unsafe {
-        let _ = DwmSetWindowAttribute(
-            hwnd,
-            DWMWA_USE_IMMERSIVE_DARK_MODE,
-            &dark as *const _ as *const _,
-            std::mem::size_of_val(&dark) as u32,
-        );
-        let _ = DwmSetWindowAttribute(
-            hwnd,
-            DWMWA_WINDOW_CORNER_PREFERENCE,
-            &round as *const _ as *const _,
-            std::mem::size_of_val(&round) as u32,
-        );
-        let _ = DwmSetWindowAttribute(
-            hwnd,
-            DWMWA_CAPTION_COLOR,
-            &obsidian_caption as *const _ as *const _,
-            std::mem::size_of_val(&obsidian_caption) as u32,
-        );
-    }
-}
+            let ctx = cc.egui_ctx.clone();
+            theme::install_style(&ctx);
+            theme::install_fonts(&ctx, "inter", &[]);
+            theme::warm_fonts(&ctx);
 
-fn main() {
-    let audio_engine = Arc::new(audio::AudioEngine::new());
-    tauri::Builder::default()
-        .manage(Arc::clone(&audio_engine))
-        .manage(nearby::Nearby::default())
-        .manage(PlayerWindow::default())
-        .manage(smtc::SmtcState::default())
-        .manage(discord_rpc::DiscordRpc::default())
-        .manage(halo_ipc::HaloIpcState::default())
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            if let Some(win) = app.get_webview_window("main") {
-                let _ = win.show();
-                let _ = win.set_focus();
+            // Background threads wake the UI through this; set once the context exists.
+            static CTX: OnceLock<egui::Context> = OnceLock::new();
+            let _ = CTX.set(ctx.clone());
+            let wake = || {
+                if let Some(c) = CTX.get() {
+                    c.request_repaint();
+                }
+            };
+
+            // Links from later launches arrive over a pipe (first instance only).
+            deeplink::listen(wake);
+            // Before the first frame, which then draws in the desktop's light or dark style.
+            #[cfg(target_os = "linux")]
+            theme::follow_system_scheme(wake);
+            // Whether song notifications can show here (Windows: a Start menu entry).
+            notify::look_up();
+            // Keep `ytm-rs:` links pointing at this copy; dev builds leave it alone
+            // (even with YTM_UPDATE_FORCE).
+            if update::installed() && !cfg!(debug_assertions) {
+                deeplink::register_protocol();
             }
-        }))
-        .plugin(tauri_plugin_deep_link::init())
-        .setup(|app| {
-            use tauri::menu::{Menu, MenuItem};
-            let open = MenuItem::with_id(app, "show", "Mở VelunaMusic", true, None::<&str>)?;
-            let play = MenuItem::with_id(app, "play", "Phát / tạm dừng", true, None::<&str>)?;
-            let exit = MenuItem::with_id(app, "quit", "Thoát", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &play, &exit])?;
-            let mut tray = tauri::tray::TrayIconBuilder::with_id("veluna-player")
-                .tooltip("VelunaMusic")
-                .menu(&menu);
-            if let Some(icon) = app.default_window_icon() {
-                tray = tray.icon(icon.clone());
-            }
-            tray.on_menu_event(|app, event| {
-                if event.id.as_ref() == "quit" {
-                    app.exit(0);
-                    return;
-                }
-                if let Some(win) = app.get_webview_window("main") {
-                    match event.id.as_ref() {
-                        "show" => {
-                            let _ = win.show();
-                            let _ = win.unminimize();
-                            let _ = win.set_focus();
-                        }
-                        "play" => {
-                            if let Some(eng) = app.try_state::<Arc<audio::AudioEngine>>() {
-                                eng.toggle_play();
-                            }
-                            let _ = win.eval("window.onVelunaSmtcCommand?.('play_pause')");
-                        }
-                        _ => (),
-                    }
-                }
-            })
-            .build(app)?;
-            let handle = app.handle().clone();
-            app.deep_link().on_open_url(move |_| {
-                if let Some(win) = handle.get_webview_window("main") {
-                    let _ = win.eval("window.dispatchEvent(new Event('spotify-return'))");
-                }
+
+            let volume = cc
+                .storage
+                .and_then(|s| s.get_string("volume"))
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(0.8f32);
+            // The slider is logarithmic unless turned off. A volume saved before that
+            // existed was linear: move it to where it sounds the same.
+            let log_setting = cc.storage.and_then(|s| s.get_string("log_volume"));
+            let log_volume = log_setting.as_deref().is_none_or(|v| v == "1");
+            let volume = if log_setting.is_none() { volume.cbrt() } else { volume };
+            // Dev hook: YTM_MUTE starts silent and never persists the volume.
+            let volume = if std::env::var_os("YTM_MUTE").is_some() { 0.0 } else { volume };
+
+            let device = destination::Destination::parse(&cc.storage.and_then(|s| s.get_string("output_device")).unwrap_or_default());
+            // Before the audio engine, which looks for picked network speakers if it may.
+            destination::set_allowed(cc.storage.and_then(|s| s.get_string("local_network")).is_some_and(|v| v == "1"));
+
+            let (audio_tx, audio_rx) = unbounded();
+            let audio = audio::spawn(volume, log_volume, device, audio_tx, wake);
+
+            let data_dir = data_dir();
+            let (resp_tx, resp_rx) = unbounded();
+            let backend = backend::Backend::new(data_dir, resp_tx, audio.clone(), Arc::new(wake))?;
+
+            egui_extras::install_image_loaders(&ctx);
+            ctx.add_bytes_loader(Arc::new(images::HttpImages::new(backend.clone())));
+
+            // Which GL driver this is, for reports of drawing problems (Windows on ARM runs
+            // GL through Mesa's D3D12 layer), and for the title bar's driver workaround, which
+            // has to tell one Intel chip's driver from another's.
+            let gl_vendor = cc.gl.as_ref().map(|gl| {
+                use eframe::glow::HasContext;
+                // SAFETY: plain string queries on the current context.
+                let (vendor, renderer, version) =
+                    unsafe { (gl.get_parameter_string(eframe::glow::VENDOR), gl.get_parameter_string(eframe::glow::RENDERER), gl.get_parameter_string(eframe::glow::VERSION)) };
+                log::info!("gl: {renderer} ({version}, {vendor})");
+                format!("{renderer} ({vendor})")
             });
-            if let Ok(data_dir) = app.path().app_data_dir() {
-                veluna_core::ytmusic::shared_service().set_cache_dir(data_dir);
+
+            let (media_tx, media_rx) = unbounded();
+            if let Some(h) = hwnd(cc) {
+                appicon::set_hwnd(h);
+                fullscreen::set_hwnd(h);
+                // Weak: a strong hold kept the window from closing, and eframe ends its loop
+                // only once it has, so Quit from the tray left the process running (#153).
+                if let Some(window) = cc.winit_window().map(Arc::downgrade) {
+                    fullscreen::set_drag(move || window.upgrade().is_some_and(|w| w.has_focus() && w.drag_window().is_ok()));
+                }
+                ui::set_titlebar_hwnd(h, gl_vendor.as_deref());
+                ui::set_mini_hwnd(h);
+                backdrop::prepare(h);
+                // eframe sets only the small icon; the taskbar button wants the big one.
+                appicon::set_window_icon(appicon::get(appicon::load(backend.data_dir())));
             }
-            if let Ok(saved_cookie) = vault::read_local("ytm-cookie") {
-                if !saved_cookie.trim().is_empty() {
-                    veluna_core::ytmusic::shared_service().set_cookies(&saved_cookie);
+            #[cfg(target_os = "macos")]
+            if let Ok(h) = raw_window_handle::HasWindowHandle::window_handle(cc)
+                && let raw_window_handle::RawWindowHandle::AppKit(h) = h.as_raw()
+            {
+                ui::set_titlebar_view(h.ns_view.as_ptr());
+            }
+            // Settings… (⌘,), Close (⌘W), Quit and the Dock icon (see `macos`).
+            #[cfg(target_os = "macos")]
+            macos::install(wake);
+            let media = Some(media::Media::new(hwnd(cc), media_tx, media::Direct::new(audio.clone()), wake));
+
+            if let Some(rs) = &cc.wgpu_render_state {
+                let info = rs.adapter.get_info();
+                log::info!("wgpu: {} ({:?}, driver {} {})", info.name, info.backend, info.driver, info.driver_info);
+            }
+            // The animated background needs the GPU context; without it the UI falls back
+            // to a flat gradient.
+            let shader = std::env::var_os("YTM_NO_SHADER").is_none();
+            if let Some(gl) = &cc.gl {
+                shader::install_glass(gl);
+            }
+            let bg = match (&cc.gl, &cc.wgpu_render_state) {
+                (Some(gl), _) if shader => shader::Background::new(gl).map_err(|e| log::warn!("background shader unavailable: {e:#}")).ok(),
+                (_, Some(rs)) if shader => Some(shader::Background::new_wgpu(rs)),
+                _ => None,
+            };
+
+            Ok(Box::new(ui::App::new(
+                backend,
+                audio,
+                ui::Channels { resp_rx, audio_rx, media_rx },
+                media,
+                bg,
+                cc.storage,
+                language,
+            )))
+        }),
+    );
+    // Start a fresh process on the other renderer: eframe's event loop and GPU state
+    // cannot be reset after a failed start. Pass on this launch's arguments, such as a
+    // jam link waiting to be joined.
+    let relaunch_on = |on| {
+        let args = renderer::retry_args(std::env::args_os().skip(1), on);
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        std::env::current_exe().is_ok_and(|exe| update::start_after_exit_with_args(&exe, &args))
+    };
+    if let Err(error) = &run {
+        match renderer {
+            renderer::Renderer::Wgpu if renderer::retry().is_some() => {
+                log::error!("renderer: {} fallback failed: {error}", renderer::api_name());
+            }
+            // A wgpu window that won't open (no adapter, say) would fail the same way at
+            // every launch: go back to OpenGL for this one and the next.
+            renderer::Renderer::Wgpu if !started.get() && matches!(error, eframe::Error::Wgpu(_)) => {
+                log::error!("renderer: {} failed to start ({error}); switching back to OpenGL", renderer::api_name());
+                let _ = renderer::save(&data_dir(), renderer::Renderer::OpenGl);
+                if relaunch_on(renderer::Renderer::OpenGl) {
+                    return Ok(());
                 }
             }
-            let engine = app.state::<Arc<audio::AudioEngine>>().inner().clone();
-            engine.attach_app(app.handle().clone());
-            engine.start_progress_loop();
-            if let Some(win) = app.get_webview_window("main") {
-                #[cfg(target_os = "windows")]
-                apply_dark_window_chrome(&win);
-                let smtc_state = app.state::<smtc::SmtcState>();
-                let _ = smtc_state.attach(app.handle(), &win);
+            renderer::Renderer::OpenGl if renderer::retry().is_some() => {
+                log::error!("renderer: OpenGL fallback failed: {error}");
             }
-            app.state::<halo_ipc::HaloIpcState>().start(app.handle());
-            Ok(())
-        })
-        .on_window_event(|window, event| {
-            if window.label() == "main" {
-                if let tauri::WindowEvent::Resized(_) | tauri::WindowEvent::Focused(_) = event {
-                    if let Ok(minimized) = window.is_minimized() {
-                        window
-                            .app_handle()
-                            .state::<halo_ipc::HaloIpcState>()
-                            .update_window_minimized(minimized);
-                    }
+            renderer::Renderer::OpenGl if !started.get()
+                && renderer::retry().is_none()
+                && matches!(error, eframe::Error::Glutin(_) | eframe::Error::NoGlutinConfigs(..) | eframe::Error::OpenGL(_))
+                && renderer::available() =>
+            {
+                log::warn!("renderer: OpenGL failed to start ({error}); trying {}", renderer::api_name());
+                if relaunch_on(renderer::Renderer::Wgpu) {
+                    return Ok(());
                 }
             }
-        })
-        .invoke_handler({
-            let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
-                ytmusic::ytmusic_home,
-                ytmusic::ytm_explore,
-                ytmusic::ytm_mood_category,
-                ytmusic::ytmusic_search,
-                ytmusic::ytm_search,
-                ytmusic::ytm_search_suggestions,
-                ytmusic::ytm_album,
-                ytmusic::ytm_playlist,
-                ytmusic::ytm_artist,
-                ytmusic::ytm_up_next,
-                ytmusic::ytm_lyrics,
-                ytmusic::ytm_stream,
-                ytmusic::ytm_refresh_stream,
-                ytmusic::ytm_set_cookies,
-                ytmusic::ytm_clear_cookies,
-                ytmusic::ytm_account_status,
-                ytmusic::ytm_set_like,
-                audio::audio_play_track,
-                audio::audio_toggle_play,
-                audio::audio_pause,
-                audio::audio_resume,
-                audio::audio_seek,
-                audio::audio_next,
-                audio::audio_prev,
-                audio::audio_set_volume,
-                audio::audio_set_repeat,
-                audio::audio_set_shuffle,
-                audio::audio_set_autoplay,
-                audio::audio_set_liked,
-                audio::audio_set_accent,
-                audio::audio_set_eq,
-                audio::audio_enqueue,
-                audio::audio_remove_queue_item,
-                audio::audio_move_queue_item,
-                audio::audio_play_queue_index,
-                audio::audio_get_state,
-                save_online_tracks,
-                library,
-                add_music,
-                pick_album,
-                track_digest,
-                nearby::nearby_interfaces,
-                nearby::nearby_start,
-                nearby::nearby_status,
-                nearby::nearby_stop,
-                nearby::nearby_decide,
-                nearby::nearby_forget,
-                open_spotify,
-                open_youtube,
-                compact_player,
-                hide_to_tray,
-                spotify_callback,
-                analyze_audio,
-                media_tags,
-                vault::read_secret,
-                vault::write_secret,
-                smtc::smtc_update,
-                discord_rpc::discord_rpc_set_enabled,
-                discord_rpc::discord_rpc_update,
-                halo_ipc::halo_sync_track,
-                halo_ipc::halo_sync_lyric,
-                halo_ipc::halo_sync_queue,
-                halo_ipc::halo_crossfade_trigger,
-                offline::offline_list,
-                offline::offline_download,
-                offline::offline_delete,
-                offline::offline_resolve,
-                check_update,
-                install_update
-            ];
-            move |invoke: tauri::ipc::Invoke<tauri::Wry>| {
-                let view = invoke.message.webview_ref();
-                let local = view.url().is_ok_and(|url| {
-                    matches!(
-                        (url.scheme(), url.host_str()),
-                        ("tauri", Some("localhost")) | ("http" | "https", Some("tauri.localhost"))
-                    )
-                });
-                if view.label() != "main" || !local {
-                    invoke.resolver.reject("Commands require the local player.");
-                    return true;
-                }
-                commands(invoke)
+            _ => log::error!("failed to start: {error}"),
+        }
+        log::logger().flush();
+        // Only when the window never came up: an error later on (a failed `swap_buffers`
+        // an hour in) isn't a start that failed.
+        if !started.get() {
+            show_startup_error(&error.to_string(), background);
+        }
+    }
+    run
+}
+
+fn should_show_startup_dialog(background: bool, display: bool) -> bool {
+    !background && display
+}
+
+fn has_display() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        ["WAYLAND_DISPLAY", "WAYLAND_SOCKET", "DISPLAY", "YTM_WAYLAND_DISPLAY"]
+            .iter()
+            .any(|k| std::env::var_os(k).is_some_and(|v| !v.is_empty()))
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        true
+    }
+}
+
+fn startup_error_description(error: &str, log: Option<&std::path::Path>) -> String {
+    match log {
+        Some(path) => format!("{error}\n\n{}", tr!("window-startup-error-log", path = path.display().to_string())),
+        None => error.to_owned(),
+    }
+}
+
+fn show_startup_error(error: &str, background: bool) {
+    if !should_show_startup_dialog(background, has_display()) {
+        return;
+    }
+    // `run_native` may fail before its creation callback initializes localization.
+    i18n::init(Some(i18n::DEFAULT_LOCALE));
+    let log = log_file_path().filter(|path| path.exists());
+    rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Error)
+        .set_title(tr!("window-startup-error-title"))
+        .set_description(startup_error_description(error, log.as_deref()))
+        .set_buttons(rfd::MessageButtons::Ok)
+        .show();
+}
+
+fn log_file_path() -> Option<std::path::PathBuf> {
+    if let Some(path) = std::env::var_os("YTM_LOG").filter(|p| !p.is_empty()) {
+        return Some(path.into());
+    }
+    if cfg!(debug_assertions) {
+        return None;
+    }
+    Some(data_dir().join("VelunaMusic.log"))
+}
+
+#[cfg(windows)]
+fn set_windows_aumid() {
+    use windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
+    use windows::core::w;
+    // Ensure Windows taskbar, JumpList, Toast notifications, and SMTC identify this process as VelunaMusic.
+    let _ = unsafe { SetCurrentProcessExplicitAppUserModelID(w!("VelunaMusic")) };
+}
+
+#[cfg(windows)]
+fn hwnd(cc: &eframe::CreationContext) -> Option<*mut std::ffi::c_void> {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    match cc.window_handle().ok()?.as_raw() {
+        RawWindowHandle::Win32(h) => Some(h.hwnd.get() as *mut std::ffi::c_void),
+        _ => None,
+    }
+}
+
+#[cfg(not(windows))]
+fn hwnd(_: &eframe::CreationContext) -> Option<*mut std::ffi::c_void> {
+    None
+}
+
+/// Log to stderr in debug builds; release builds have no console, so log to a file
+/// next to the settings (overwritten each launch).
+fn init_logging() {
+    let mut builder = env_logger::Builder::from_env(
+        // A test build can be made more talkative: YTM_DEFAULT_LOG=warn,ytm_rs=debug cargo build.
+        env_logger::Env::default().default_filter_or(option_env!("YTM_DEFAULT_LOG").unwrap_or("warn,VelunaMusic=info,velunamusic=info,ytm_rs=info")),
+    );
+    if let Some(path) = log_file_path() {
+        if let Some(dir) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        // The last run's log too: reopening the app after a problem would otherwise wipe it.
+        if std::env::var_os("YTM_LOG").is_none_or(|v| v.is_empty()) {
+            let _ = std::fs::rename(data_dir().join("VelunaMusic.log"), data_dir().join("VelunaMusic.prev.log"));
+        }
+        if let Ok(file) = std::fs::File::create(&path) {
+            builder.target(env_logger::Target::Pipe(Box::new(file)));
+        }
+    }
+    builder.init();
+    // Panics in the log too: the default hook only writes to stderr, which an app opened
+    // from the menu doesn't have, and some panics end the app.
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        log::error!("thread '{}' {info}", std::thread::current().name().unwrap_or("<unnamed>"));
+        default(info);
+    }));
+    #[cfg(windows)]
+    log_native_crashes();
+}
+
+/// A crash in native code (a graphics or audio driver, a C library) isn't a panic: Windows
+/// ends the app, and only Event Viewer says why (#219). This puts the error and the DLL
+/// it was in into the log first, then lets Windows carry on as before.
+#[cfg(windows)]
+fn log_native_crashes() {
+    use windows::Win32::Foundation::HMODULE;
+    use windows::Win32::System::Diagnostics::Debug::{EXCEPTION_POINTERS, SetUnhandledExceptionFilter};
+    use windows::Win32::System::LibraryLoader::{GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, GetModuleFileNameW, GetModuleHandleExW};
+    unsafe extern "system" fn crashed(info: *const EXCEPTION_POINTERS) -> i32 {
+        // SAFETY: Windows hands over valid pointers (or null); the module lookup only reads.
+        unsafe {
+            if let Some(rec) = info.as_ref().and_then(|i| i.ExceptionRecord.as_ref()) {
+                let at = rec.ExceptionAddress as usize;
+                let mut module = HMODULE::default();
+                let flags = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
+                let (dll, offset) = if GetModuleHandleExW(flags, windows::core::PCWSTR(at as *const u16), &mut module).is_ok() {
+                    let mut name = [0u16; 260];
+                    let n = GetModuleFileNameW(Some(module), &mut name) as usize;
+                    (String::from_utf16_lossy(&name[..n]), at - module.0 as usize)
+                } else {
+                    ("unknown module".to_owned(), at)
+                };
+                log::error!("crash: exception {:#010x} in {dll} at +{offset:#x}", rec.ExceptionCode.0 as u32);
+                log::logger().flush();
             }
+        }
+        // EXCEPTION_CONTINUE_SEARCH: Windows ends the app and records it, as without this.
+        0
+    }
+    // SAFETY: a plain function pointer, set once at startup.
+    unsafe { SetUnhandledExceptionFilter(Some(crashed)) };
+}
+
+/// Settings, caches and the sign-in: `data` beside the portable build's exe, else the
+/// user's app data. Dev hook: YTM_DATA_DIR runs on a separate profile.
+/// Whether the desktop session and this run's window use Wayland. The window can use
+/// XWayland for desktop features that need X11 window controls.
+static WAYLAND: OnceLock<(bool, bool)> = OnceLock::new();
+
+/// The desktop session is Wayland, whatever kind of window the app has: apps can't
+/// watch for keys in the background there.
+pub fn wayland_session() -> bool {
+    WAYLAND.get().is_some_and(|w| w.0)
+}
+
+/// Milliseconds since 1970, by the system clock (0 should it be set before then).
+pub fn unix_ms() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
+}
+
+/// Seconds since 1970, by the system clock.
+pub fn unix_secs() -> u64 {
+    unix_ms() / 1000
+}
+
+/// This run's window is a Wayland one (known before the window exists).
+pub fn wayland_window() -> bool {
+    WAYLAND.get().is_some_and(|w| w.1)
+}
+
+/// Whether to open an X11 window in a Wayland session: with Close to tray or "Keep on top
+/// on Wayland" on. A Wayland window can't hide itself, come back when asked or stay above
+/// others (winit ignores the window level there); an X11 window (through XWayland) can.
+fn use_x11(wayland: bool, x11: bool, wanted: bool, keep_wayland: bool) -> bool {
+    wayland && x11 && wanted && !keep_wayland
+}
+
+/// Whether the switch `key` was last saved on: read from the settings file itself, since
+/// this is decided before the window, and so the settings, exist.
+fn saved_on(app_ron: &str, key: &str) -> bool {
+    app_ron.split_whitespace().collect::<String>().contains(&format!("\"{key}\":\"1\""))
+}
+
+/// Linux: every few minutes, give the system back the memory glibc keeps after it's freed
+/// (#107). Two heaps and the early release of big blocks (`main`) leave the small pieces:
+/// glibc only shrinks a heap from its end, so a freed page between live ones stays with
+/// the app until a trim. A trim is glibc walking its heaps, on its own thread.
+fn trim_heap_periodically() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    std::thread::Builder::new()
+        .name("heap-trim".into())
+        .spawn(|| loop {
+            std::thread::sleep(std::time::Duration::from_secs(180));
+            // SAFETY: takes no pointers; glibc locks each heap while it trims it.
+            unsafe { libc::malloc_trim(0) };
         })
-        .run(tauri::generate_context!())
-        .expect("VelunaMusic startup failed");
+        .ok();
+}
+
+/// Linux: note what the session is, and pick the window system for this run. Called
+/// first thing, before any thread starts. Dev hook: `YTM_WAYLAND` keeps the Wayland window.
+fn settle_window_system() {
+    if !cfg!(target_os = "linux") {
+        return;
+    }
+    // A restart starts the new copy with this run's environment, switch included: undo it
+    // first, so the new run still knows the session is Wayland and decides afresh.
+    if let Some(d) = std::env::var_os("YTM_WAYLAND_DISPLAY") {
+        // SAFETY: as below, nothing else is running yet.
+        unsafe {
+            std::env::set_var("WAYLAND_DISPLAY", d);
+            // What the session was before the last run's switch, when it kept that.
+            match std::env::var_os(open::ORIG_XDG_SESSION_TYPE) {
+                Some(v) => std::env::set_var("XDG_SESSION_TYPE", v),
+                None => std::env::set_var("XDG_SESSION_TYPE", "wayland"),
+            }
+            match std::env::var_os(open::ORIG_GDK_BACKEND) {
+                Some(v) => std::env::set_var("GDK_BACKEND", v),
+                None => std::env::remove_var("GDK_BACKEND"),
+            }
+            std::env::remove_var("YTM_WAYLAND_DISPLAY");
+            std::env::remove_var(open::ORIG_XDG_SESSION_TYPE);
+            std::env::remove_var(open::ORIG_GDK_BACKEND);
+        }
+    }
+    let set = |k: &str| std::env::var_os(k).is_some_and(|v| !v.is_empty());
+    let wayland = set("WAYLAND_DISPLAY") || std::env::var("XDG_SESSION_TYPE").is_ok_and(|v| v == "wayland");
+    let saved = std::fs::read_to_string(data_dir().join("app.ron")).unwrap_or_default();
+    let wanted = saved_on(&saved, "close_to_tray") || saved_on(&saved, "mini_x11");
+    let x11 = use_x11(wayland, set("DISPLAY"), wanted, set("YTM_WAYLAND"));
+    if x11 {
+        log::info!("window: X11 (XWayland), for Close to tray or Keep on top on Wayland");
+        // SAFETY: nothing else is running yet (no thread has been started), so nothing
+        // reads the environment while it changes. winit picks Wayland whenever
+        // WAYLAND_DISPLAY is set; GTK (the tray, the sign-in window) goes by GDK_BACKEND.
+        unsafe {
+            if let Some(d) = std::env::var_os("WAYLAND_DISPLAY") {
+                std::env::set_var("YTM_WAYLAND_DISPLAY", d);
+            }
+            // Kept for what we start to open a link or a file: the opener (a Flatpak browser)
+            // needs the session as it was, not ours. Unset stays unset (nothing kept).
+            for (key, kept) in [("XDG_SESSION_TYPE", open::ORIG_XDG_SESSION_TYPE), ("GDK_BACKEND", open::ORIG_GDK_BACKEND)] {
+                match std::env::var_os(key) {
+                    Some(v) => std::env::set_var(kept, v),
+                    None => std::env::remove_var(kept),
+                }
+            }
+            std::env::remove_var("WAYLAND_DISPLAY");
+            std::env::remove_var("WAYLAND_SOCKET");
+            std::env::set_var("XDG_SESSION_TYPE", "x11");
+            std::env::set_var("GDK_BACKEND", "x11");
+        }
+    }
+    let _ = WAYLAND.set((wayland, wayland && !x11));
+}
+
+pub fn data_dir() -> std::path::PathBuf {
+    if let Some(d) = std::env::var_os("YTM_DATA_DIR") {
+        return d.into();
+    }
+    if let Some(dir) = update::portable_dir() {
+        return dir.join("data");
+    }
+    directories::ProjectDirs::from("", "", "VelunaMusic").expect("no home directory").data_dir().to_path_buf()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{saved_on, should_show_startup_dialog, startup_error_description, use_x11};
+    use std::path::Path;
+
+    #[test]
+    fn an_x11_window_on_wayland_only_when_wanted() {
+        assert!(use_x11(true, true, true, false));
+        // Not without a setting asking for it, without XWayland, off Wayland, or when asked not to.
+        assert!(!use_x11(true, true, false, false));
+        assert!(!use_x11(true, false, true, false));
+        assert!(!use_x11(false, true, true, false));
+        assert!(!use_x11(true, true, true, true));
+    }
+
+    #[test]
+    fn the_saved_settings_are_read_from_the_settings_file() {
+        let ron = "{\n    \"play_songs\": \"1\",\n    \"close_to_tray\": \"1\",\n    \"mini_x11\": \"0\",\n}";
+        assert!(saved_on(ron, "close_to_tray"));
+        assert!(!saved_on(ron, "mini_x11"));
+        assert!(saved_on("{\n    \"mini_x11\": \"1\",\n}", "mini_x11"));
+        assert!(!saved_on("", "close_to_tray"));
+    }
+
+    #[test]
+    fn startup_dialog_skips_background_and_headless_launches() {
+        assert!(should_show_startup_dialog(false, true));
+        assert!(!should_show_startup_dialog(true, true));
+        assert!(!should_show_startup_dialog(false, false));
+    }
+
+    #[test]
+    fn startup_error_description_includes_log_path_only_when_present() {
+        assert_eq!(startup_error_description("OpenGL 2.0 required", None), "OpenGL 2.0 required");
+        let with_log = startup_error_description("OpenGL 2.0 required", Some(Path::new("/tmp/ytm-rs.log")));
+        assert!(with_log.contains("OpenGL 2.0 required"));
+        assert!(with_log.contains("/tmp/ytm-rs.log"));
+    }
 }

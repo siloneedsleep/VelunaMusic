@@ -1,0 +1,33 @@
+### Bình luận bài hát.
+
+comment-more = Xem thêm bình luận
+comment-more-replies = Xem thêm phản hồi
+comment-sort-failed = Không thể sắp xếp bình luận.
+comment-like-failed = Không thể thích bình luận này.
+comment-post-failed = Không thể đăng bình luận. Nội dung nháp vẫn được giữ trong ô nhập.
+comment-reply-failed = Không thể gửi phản hồi. Nội dung nháp vẫn được giữ trong ô nhập.
+comment-posted = Đã đăng bình luận.
+comment-reply-posted = Đã gửi phản hồi.
+comment-loading = Đang tải bình luận…
+comment-loading-replies = Đang tải phản hồi…
+comment-disabled = Bài hát này đã tắt bình luận.
+comment-load-failed = Không thể tải bình luận.
+comment-retry = Tải bình luận thất bại. Nhấn để thử lại
+comment-posting = Đang gửi bình luận…
+comment-posting-reply = Đang gửi phản hồi…
+comment-replies-unavailable = YouTube không cho phép phản hồi bình luận này.
+comment-unavailable = YouTube không hỗ trợ bình luận tại đây.
+comment-sign-in-like = Đăng nhập để thích bình luận.
+comment-like-unavailable = YouTube không cho phép thích bình luận này.
+comment-newest = Mới nhất
+comment-top = Hàng đầu
+comment-empty = Chưa có bình luận nào.
+comment-sign-in = Đăng nhập để bình luận
+comment-new = Viết bình luận…
+comment-compose-disabled = Không thể viết bình luận tại đây
+comment-reply = Phản hồi
+comment-hide-replies = Ẩn phản hồi
+comment-reply-count = Phản hồi ({ $count })
+comment-new-reply = Viết phản hồi…
+comment-sign-in-reply = Đăng nhập để phản hồi
+comment-post = Đăng

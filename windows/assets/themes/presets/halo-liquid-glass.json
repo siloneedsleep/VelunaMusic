@@ -1,0 +1,495 @@
+{
+  "id": "halo-liquid-glass",
+  "name": "Halo Liquid Glass",
+  "creators": [
+    "HaloIsland"
+  ],
+  "blurb": "Giao diện Liquid Glass đồng bộ hoàn hảo với HaloIsland: nền Obsidian sâu thẳm (#08080A), viền kính Fresnel sắc nét, góc bo G2 squircle, thanh phát nhạc dạng đảo nổi với hiệu ứng Comet phát sáng và lời bài hát karaoke mờ chuyển tầng.",
+  "source": "HaloMusic",
+  "accent": "cover",
+  "background": {
+    "mode": "kawarp",
+    "solid": "#08080a",
+    "intensity": 0.85,
+    "saturation": 1.65,
+    "speed": 0.9,
+    "scale": 1.28,
+    "np_dim": 0.62,
+    "page_dim": 0.42,
+    "reactive": 1.15,
+    "audio_speed": 3.5,
+    "beat_threshold": 0.03,
+    "auto_dim": 0.48,
+    "auto_dim_from": 0.45,
+    "scrim_gradient": [
+      0.18,
+      0.56
+    ],
+    "crossfade_secs": 0.9,
+    "blur_passes": 8,
+    "dither": 0.004,
+    "video_backdrop": true,
+    "layer": {
+      "opacity": 0.48,
+      "pulse_secs": 4.8,
+      "pulse": 0.035,
+      "saturate": 1.35
+    }
+  },
+  "lyrics": {
+    "font": "inter",
+    "rem": 10.0,
+    "font_rem": [
+      [
+        0.0,
+        3.4
+      ],
+      [
+        1100.0,
+        4.4
+      ],
+      [
+        1500.0,
+        5.2
+      ]
+    ],
+    "line_height": 1.32,
+    "line_padding_rem": 1.75,
+    "anchor": 0.36,
+    "dim_alpha": 0.22,
+    "sung_color": "#ffffff",
+    "past": [
+      [
+        0.26,
+        2.5
+      ],
+      [
+        0.12,
+        5.0
+      ]
+    ],
+    "upcoming": [
+      [
+        0.85,
+        1.2
+      ],
+      [
+        0.68,
+        2.6
+      ],
+      [
+        0.52,
+        4.2
+      ],
+      [
+        0.38,
+        6.0
+      ],
+      [
+        0.26,
+        8.0
+      ]
+    ],
+    "opacity_transition": {
+      "secs": 0.38
+    },
+    "blur_transition": {
+      "secs": 0.38
+    },
+    "past_opacity_transition": {
+      "secs": 0.65
+    },
+    "past_blur_transition": {
+      "secs": 0.28
+    },
+    "active_opacity_transition": {
+      "secs": 0.24
+    },
+    "active_blur_transition": {
+      "secs": 0.24
+    },
+    "rest_scale": 0.95,
+    "active_scale": 1.0,
+    "scale_secs": 0.32,
+    "scale_ease": [
+      0.22,
+      1.0,
+      0.36,
+      1.0
+    ],
+    "wobble": false,
+    "letter_wave": {
+      "on": false
+    },
+    "word_rise_px": 2.5,
+    "word_rise_secs": 0.22,
+    "word_rise_ratio": 0.85,
+    "glow_color": "white",
+    "glow_alpha": 0.32,
+    "long_glow_alpha": 0.95,
+    "glow_rem": 1.05,
+    "aura": [
+      0.14,
+      24.0
+    ],
+    "hover_reveal": true,
+    "hover_box": [
+      0.06,
+      14.0
+    ],
+    "hover_box_line": 0.12,
+    "instrumental": "dots",
+    "instrumental_breathe": [
+      0.92,
+      1.08,
+      2.4
+    ],
+    "instrumental_chip": 0.08,
+    "edge_fade": [
+      0.1,
+      0.14
+    ],
+    "balance": true,
+    "scroll_secs": 0.46,
+    "scroll_ease": [
+      0.22,
+      1.0,
+      0.36,
+      1.0
+    ],
+    "scroll_offset": 0.55,
+    "early_scroll": 0.62,
+    "resume_look": [
+      18.0,
+      0.1,
+      0.14
+    ]
+  },
+  "cover": {
+    "radius": 22.0,
+    "size_vh": 0.54,
+    "max_px": 500.0,
+    "shadow": 0.48,
+    "shadow_blur": 58.0,
+    "shadow_offset": 24.0,
+    "shadow2": [
+      0.0,
+      28.0,
+      0.22
+    ],
+    "shadow3": [
+      0.0,
+      -2.0,
+      0.06
+    ],
+    "outline": [
+      1.0,
+      0.14
+    ],
+    "open_scale": 0.92,
+    "open_secs": 0.45,
+    "open_slide": 0.18,
+    "open_fade": true,
+    "fullscreen": {
+      "radius": 26.0,
+      "max_px": 600.0
+    }
+  },
+  "now_playing": {
+    "title_align": "left",
+    "title_px": 26.0,
+    "artist_px": 16.0,
+    "artist_alpha": 0.78,
+    "panel_frac": [
+      0.44,
+      0.46
+    ],
+    "video_lyrics": true,
+    "video_panel_frac": [
+      0.6,
+      0.62
+    ],
+    "video_radius": 20.0,
+    "video_pill": true,
+    "cover_controls": true,
+    "switch": {
+      "back": 0.08,
+      "selected": 0.18,
+      "radius": 18.0,
+      "stroke": 0.12
+    },
+    "no_lyrics": {
+      "rem": 1.8,
+      "icon": true,
+      "center_after": 1.2,
+      "stays": true
+    }
+  },
+  "chrome": {
+    "radius": 22.0,
+    "player_bar": "floating",
+    "bar_height": 74.0,
+    "bar_radius": 26.0,
+    "bar_color": "#0c0d12",
+    "bar_margin": [
+      16.0,
+      14.0
+    ],
+    "bar_max_px": 1320.0,
+    "bar_pad": [
+      20.0,
+      6.0
+    ],
+    "bar_border_alpha": 0.12,
+    "bar_shadow": [
+      14.0,
+      44.0,
+      0.62
+    ],
+    "bar_cover_alpha": 0.14,
+    "progress_at": "top",
+    "progress_px": 3.0,
+    "progress_inset": 26.0,
+    "progress_radius": 99.0,
+    "progress_track": 0.14,
+    "progress_gradient": [
+      "accent",
+      "#ffffff"
+    ],
+    "progress_thumb": true,
+    "progress_thumb_px": 6.5,
+    "progress_thumb_color": "#ffffff",
+    "progress_thumb_dot": true,
+    "progress_thumb_dot_color": "accent",
+    "progress_thumb_dot_frac": 0.45,
+    "play_button": "disc",
+    "play_scale": 1.06,
+    "thumb_px": 46.0,
+    "thumb_radius": 12.0,
+    "thumb_glow": [
+      18.0,
+      0.38
+    ],
+    "thumb_glow_color": "accent",
+    "bar_title_px": 14.5,
+    "bar_title_weight": "semibold",
+    "bar_byline_px": 13.0,
+    "bar_byline_alpha": 0.78,
+    "byline_marquee": true,
+    "marquee_fade": 14.0,
+    "tip_fill": "#0c0d12",
+    "tip_text": "#ffffff"
+  },
+  "app": {
+    "font": "inter",
+    "text_color": "#ffffff",
+    "text_dim": "#9b9ba5",
+    "np_solid": "#08080a",
+    "page_bg": "static",
+    "page_dim": 0.38,
+    "page_saturation": 1.35,
+    "page_contrast": 1.08,
+    "page_scale": 1.35,
+    "sidebar": "floating",
+    "sidebar_alpha": 0.46,
+    "sidebar_border": 0.12,
+    "bar_alpha": 0.74,
+    "bar_border": true,
+    "squircle": true,
+    "morph_loader": true,
+    "tabular_digits": true,
+    "scrollbar": [
+      4.0,
+      0.16
+    ],
+    "nav": "pill",
+    "chip": "pill",
+    "chip_radius": 99.0,
+    "card_radius": 16.0,
+    "card_fill": 0.03,
+    "card_stroke": 0.1,
+    "thumb_radius": 10.0,
+    "panel_radius": 22.0,
+    "menu_radius": 18.0,
+    "menu_border": 0.12,
+    "menu_color": "#0c0d12",
+    "search_radius": 22.0,
+    "search_alpha": 0.08,
+    "search_border": 0.12,
+    "top_bar": {
+      "logo_text": "Halo Music",
+      "logo_color": "#ffffff",
+      "logo_color2": "accent",
+      "logo_in_bar": true,
+      "band": [
+        0.45,
+        76.0
+      ],
+      "band_color": "#08080a",
+      "band_on_scroll": true
+    },
+    "glass": {
+      "top_bar": [
+        24.0,
+        1.35,
+        1.05
+      ],
+      "bar": [
+        30.0,
+        1.55,
+        1.08
+      ],
+      "menu": [
+        32.0,
+        1.6,
+        1.08
+      ],
+      "search": [
+        16.0,
+        1.3,
+        1.04
+      ],
+      "search_drop": [
+        32.0,
+        1.6,
+        1.08
+      ],
+      "toast": [
+        24.0,
+        1.4,
+        1.06
+      ],
+      "dialog": [
+        32.0,
+        1.5,
+        1.08
+      ],
+      "card_play": [
+        14.0,
+        1.3,
+        1.05
+      ],
+      "switch": [
+        16.0,
+        1.3,
+        1.05
+      ],
+      "resume": [
+        18.0,
+        1.4,
+        1.05
+      ]
+    },
+    "controls": {
+      "ghost_outline": 0.12,
+      "button_fill": 0.08,
+      "button_hover": 0.08,
+      "hover_border": 0.14,
+      "press_fill": 0.12,
+      "press_scale": 0.93,
+      "hover_scale": 1.02,
+      "play_hover_scale": 1.07,
+      "press_cards": 0.98,
+      "press_chips": 0.95,
+      "press_rows": 0.99,
+      "spring": true
+    },
+    "nav_item": {
+      "radius": 13.0,
+      "height": 42.0,
+      "hover": 0.08,
+      "selected": 0.14,
+      "press": 0.08,
+      "side_margin": 4.0,
+      "cover_tint": [
+        0.22,
+        160.0
+      ]
+    },
+    "chip_look": {
+      "height": 34.0,
+      "fill": 0.07,
+      "hover": 0.07,
+      "border": 0.12,
+      "selected_fill": "white",
+      "selected_text": "#08080a",
+      "selected_weight": "semibold"
+    },
+    "card_look": {
+      "hover_scale": 1.02,
+      "lift_px": 3.0,
+      "shadow": [
+        12.0,
+        30.0,
+        0.45
+      ],
+      "image_zoom": 0.05,
+      "image_dim": 0.24,
+      "image_outline": 0.12,
+      "play_px": 42.0,
+      "play_alpha": 0.68,
+      "play_ring": 0.18,
+      "play_hover_scale": 1.08
+    },
+    "row_look": {
+      "height": 56.0,
+      "thumb_px": 42.0,
+      "thumb_radius": 10.0,
+      "radius": 12.0,
+      "hover": 0.08,
+      "hover_border": 0.12,
+      "current": 0.12,
+      "current_color": "accent",
+      "current_bar": 3.0,
+      "pad": 12.0,
+      "byline_alpha": 0.85,
+      "image_zoom": 0.08,
+      "image_dim": 0.35
+    },
+    "menu_look": {
+      "row_px": 36.0,
+      "hover": 0.12,
+      "alpha": 0.72,
+      "dialog_alpha": 0.82,
+      "icon_right": true,
+      "shadow": [
+        14.0,
+        44.0,
+        0.72
+      ],
+      "pop": [
+        0.95,
+        0.16
+      ],
+      "separator": 0.08
+    },
+    "search_look": {
+      "height": 40.0,
+      "max_px": 560.0,
+      "color": "#0c0d12",
+      "focus_color": "#ffffff",
+      "focus_ring": 1.0,
+      "drop_radius": 18.0,
+      "drop_ring": 0.12,
+      "item_radius": 10.0,
+      "drop_alpha": 0.78,
+      "drop_grow": true
+    },
+    "toast_look": {
+      "color": "#0c0d12",
+      "alpha": 0.78,
+      "border": [
+        0.12,
+        1.0
+      ],
+      "radius": 16.0,
+      "text_color": "#ffffff"
+    },
+    "queue_look": {
+      "thumb_radius": 9.0,
+      "radius": 12.0,
+      "hover_border": 0.12,
+      "side_pad": 10.0
+    }
+  }
+}

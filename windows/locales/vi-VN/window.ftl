@@ -1,0 +1,67 @@
+### Giao diện cửa sổ ứng dụng.
+
+window-update-ready = Bản cập nhật đã sẵn sàng
+
+ui-off = Tắt
+ui-none = Không
+ui-normal = Tiêu chuẩn
+ui-quiet = Êm dịu
+ui-crossfeed-light = Nhẹ
+ui-crossfeed-medium = Vừa
+ui-crossfeed-strong = Đậm
+ui-mode-light = Sáng
+ui-mode-dark = Tối
+ui-system = Theo hệ thống
+ui-theme = Theo giao diện
+ui-from-file = Từ tệp cấu hình
+ui-automatic = Tự động
+window-system-titlebar = Của hệ thống
+window-app-titlebar = Của VelunaMusic
+window-minimize = Thu nhỏ
+window-maximize = Phóng to
+window-mac-settings = Cài đặt…
+window-mac-window = Cửa sổ
+window-mac-close = Đóng
+window-restore = Khôi phục
+window-tray-hide = Ẩn VelunaMusic
+window-tray-show = Hiện VelunaMusic
+window-quit = Thoát
+window-startup-error-title = Không thể mở VelunaMusic
+window-startup-error-log = Chi tiết lỗi đã được ghi tại { $path }.
+window-update-available = Có bản cập nhật mới
+window-release-available = Đã có VelunaMusic { $version }
+window-update-to = Khởi động lại để cập nhật lên VelunaMusic { $version }
+window-release-notes-github = Xem toàn bộ ghi chú phát hành trên GitHub
+window-current-version = Đây là phiên bản bạn đang sử dụng.
+window-loading-notes = Đang tải ghi chú phát hành…
+window-later = Để sau
+window-updated = Đã cập nhật lên { $version }
+window-what-changed = Những điểm mới trong phiên bản này.
+window-more-changes = { $count ->
+   *[other] + { $count } thay đổi khác
+}
+window-dismiss = Đóng
+window-all-notes = Xem toàn bộ ghi chú
+window-got-it = Đã hiểu
+window-installed-when-closed = Phiên bản { $version } đã sẵn sàng và sẽ tự cài đặt khi bạn đóng ứng dụng.
+window-notes-status = Bạn đang dùng phiên bản { $version }. { $step }
+window-package-instructions = Tải gói mới về và cài đặt bằng lệnh sudo pacman -U.
+window-package-download = Tải tệp .deb mới và mở để cài đè lên bản hiện tại.
+window-package-rpm = Tải tệp .rpm mới và cài đè bằng sudo dnf install trên Fedora hoặc sudo zypper install --oldpackage --allow-unsigned-rpm trên openSUSE.
+window-package-appimage = Tải bản AppImage mới và dùng thay cho tệp hiện tại.
+window-package-flatpak = Bản này cập nhật qua Flatpak: chạy flatpak update hoặc kiểm tra kho ứng dụng.
+window-keyboard-volume-up = Tăng âm lượng
+window-keyboard-volume-down = Giảm âm lượng
+widget-pin-playlist = Ghim danh sách phát
+widget-unpin-playlist = Bỏ ghim danh sách phát
+widget-hide-from-sidebar = Ẩn khỏi thanh bên
+widget-show-in-sidebar = Hiện trên thanh bên
+widget-pin-speed-dial = Ghim vào Nghe lại
+widget-unpin-speed-dial = Bỏ ghim khỏi Nghe lại
+widget-show-in-folder = Mở trong thư mục
+widget-delete-download = Xóa khỏi thư mục tải về
+palette-pages = Trang
+palette-actions = Thao tác
+palette-title = Bảng lệnh nhanh
+palette-search = Tìm trang, cài đặt, danh sách phát và thao tác…
+palette-search-for = Tìm kiếm “{ $query }”
