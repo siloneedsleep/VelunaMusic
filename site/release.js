@@ -45,7 +45,7 @@ function renderRelease() {
   const androidHaloMeta = document.getElementById("asset-android-halo-meta");
 
   if (cachedRelease) {
-    const tag = cachedRelease.tag_name || "v1.1.0";
+    const tag = cachedRelease.tag_name || "v2.1.0";
     const pub = formatDate(cachedRelease.published_at, lang);
     const assets = Array.isArray(cachedRelease.assets) ? cachedRelease.assets : [];
     const winAsset =
