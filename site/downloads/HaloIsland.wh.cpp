@@ -4138,48 +4138,49 @@ RECT GetIslandDockRect() {
 }
 
 namespace FullscreenRevealLayout {
-    constexpr float kBaseWidth = 150.0f;
+    constexpr float kMinHalfWidth = 90.0f;
     constexpr float kMarginX = 24.0f;
-    constexpr float kStripHeight = 8.0f;
+    constexpr int kStripHeight = 12;
+    constexpr int kExpandedHoldMargin = 16;
     constexpr double kHideGraceSeconds = 0.50;
 }
 
-RECT GetFullscreenRevealRect() {
+RECT GetFullscreenRevealRect(float pillWidthPx = 0.0f) {
     RECT work = GetAnchorWorkRect();
     HMONITOR mon = GetAnchorMonitorFor(g_settings.targetMonitor);
     MONITORINFO mi = {sizeof(mi)};
     const RECT bounds = GetMonitorInfoW(mon, &mi) ? mi.rcMonitor : work;
 
-    const float scale = std::max(0.5f, g_settings.sizeScale);
-    const int revealWidth = static_cast<int>(std::lround(
-        (FullscreenRevealLayout::kBaseWidth + FullscreenRevealLayout::kMarginX * 2.0f) * scale));
-    const int revealHeight = std::max(6, static_cast<int>(std::lround(
-        FullscreenRevealLayout::kStripHeight * scale)));
+    const float halfWidth = std::max(pillWidthPx * 0.5f, FullscreenRevealLayout::kMinHalfWidth) +
+                            FullscreenRevealLayout::kMarginX;
+    const int revealWidth = static_cast<int>(std::lround(halfWidth * 2.0f));
 
-    int x = bounds.left + (bounds.right - bounds.left - revealWidth) / 2;
+    int centerX = (bounds.left + bounds.right) / 2;
     switch (g_settings.position) {
         case Position::TopLeft:
         case Position::BottomLeft:
-            x = bounds.left + 16;
+            centerX = bounds.left + 16 + static_cast<int>(std::lround(
+                std::max(pillWidthPx * 0.5f, FullscreenRevealLayout::kMinHalfWidth)));
             break;
         case Position::TopRight:
         case Position::BottomRight:
-            x = bounds.right - revealWidth - 16;
+            centerX = bounds.right - 16 - static_cast<int>(std::lround(
+                std::max(pillWidthPx * 0.5f, FullscreenRevealLayout::kMinHalfWidth)));
             break;
         default:
             break;
     }
-    x += g_settings.offsetX;
+    centerX += g_settings.offsetX;
 
     RECT r;
-    r.left = x;
-    r.right = x + revealWidth;
+    r.left = centerX - revealWidth / 2;
+    r.right = r.left + revealWidth;
     if (IsBottomPosition(g_settings.position)) {
         r.bottom = bounds.bottom;
-        r.top = bounds.bottom - revealHeight;
+        r.top = bounds.bottom - FullscreenRevealLayout::kStripHeight;
     } else {
         r.top = bounds.top;
-        r.bottom = bounds.top + revealHeight;
+        r.bottom = bounds.top + FullscreenRevealLayout::kStripHeight;
     }
     return r;
 }
@@ -24383,16 +24384,34 @@ DWORD WINAPI RenderThreadProc(void*) {
 
                 setHighResTimer(false);
                 if (parkedForFullscreen) {
-                    MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, 1500, QS_ALLINPUT);
-                    const bool stillFullscreen =
-                        g_settings.autoHideFullscreen && IsForegroundFullscreen(hwnd);
-                    g_isFullscreen.store(stillFullscreen, std::memory_order_relaxed);
-                    if (!stillFullscreen) {
-                        g_fullscreenOverrideVisible = false;
-                        g_fullscreenHoverReveal = false;
-                        g_autoHiddenParked = false;
-                    } else if (g_fullscreenOverrideVisible.load() ||
-                               g_fullscreenHoverReveal.load(std::memory_order_relaxed)) {
+                    static double lastParkedFsCheck = 0.0;
+                    MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, 60, QS_ALLINPUT);
+
+                    POINT pollPt = {};
+                    if (GetCursorPos(&pollPt)) {
+                        const RECT revealRect = GetFullscreenRevealRect();
+                        if (PtInRect(&revealRect, pollPt)) {
+                            g_fullscreenHoverReveal.store(true, std::memory_order_relaxed);
+                            g_autoHiddenParked = false;
+                            nextFrameTarget = std::chrono::steady_clock::now();
+                            continue;
+                        }
+                    }
+
+                    const double pollNow = NowSeconds();
+                    if (pollNow - lastParkedFsCheck >= 0.5) {
+                        lastParkedFsCheck = pollNow;
+                        const bool stillFullscreen =
+                            g_settings.autoHideFullscreen && IsForegroundFullscreen(hwnd);
+                        g_isFullscreen.store(stillFullscreen, std::memory_order_relaxed);
+                        if (!stillFullscreen) {
+                            g_fullscreenOverrideVisible = false;
+                            g_fullscreenHoverReveal = false;
+                            g_autoHiddenParked = false;
+                        }
+                    }
+                    if (g_fullscreenOverrideVisible.load() ||
+                        g_fullscreenHoverReveal.load(std::memory_order_relaxed)) {
                         g_autoHiddenParked = false;
                     }
                 } else {
@@ -24421,6 +24440,8 @@ DWORD WINAPI RenderThreadProc(void*) {
             wasAutoHiddenParked = false;
             justUnhidden = true;
             ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
             lastInteractionTime = NowSeconds();
             g_layoutDirty = true;
             previousFrame = std::chrono::steady_clock::now();
@@ -24644,18 +24665,31 @@ DWORD WINAPI RenderThreadProc(void*) {
 
         bool fullscreenHoverRevealed = false;
         if (isFullscreen) {
-            const RECT revealRect = GetFullscreenRevealRect();
+            const float currentPillW =
+                widthSpring.value > 1.0f ? widthSpring.value : 0.0f;
+            const RECT revealRect = GetFullscreenRevealRect(currentPillW);
             const bool inRevealStrip = PtInRect(&revealRect, cursor) != FALSE;
-            const bool wakeFromHook = g_fullscreenHoverReveal.exchange(false, std::memory_order_relaxed);
+            const bool wakeFromReveal = g_fullscreenHoverReveal.exchange(false, std::memory_order_relaxed);
+            RECT holdPillRect = pillRect;
+            InflateRect(&holdPillRect,
+                        FullscreenRevealLayout::kExpandedHoldMargin,
+                        FullscreenRevealLayout::kExpandedHoldMargin);
             const bool hoveringRevealedPill =
-                widthSpring.value > 1.0f && heightSpring.value > 1.0f && hover;
-            if (inRevealStrip || wakeFromHook || hoveringRevealedPill) {
+                widthSpring.value > 1.0f && heightSpring.value > 1.0f &&
+                (hover || PtInRect(&holdPillRect, cursor) != FALSE);
+            if (inRevealStrip || wakeFromReveal || hoveringRevealedPill) {
+                const bool wasHiddenInFs = (now >= fullscreenRevealHoldUntil);
                 fullscreenRevealHoldUntil = now + FullscreenRevealLayout::kHideGraceSeconds;
-                if (wakeFromHook) {
-                    justUnhidden = false;
-                    nudgeSpring.value = -10.0f;
-                    nudgeSpring.velocity = 0.0f;
-                    nudgeSpring.target = 0.0f;
+                if (wakeFromReveal || wasHiddenInFs) {
+                    ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+                    SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                    if (wakeFromReveal) {
+                        justUnhidden = false;
+                        nudgeSpring.value = -10.0f;
+                        nudgeSpring.velocity = 0.0f;
+                        nudgeSpring.target = 0.0f;
+                    }
                 }
             }
             fullscreenHoverRevealed = (now < fullscreenRevealHoldUntil);
