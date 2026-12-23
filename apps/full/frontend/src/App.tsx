@@ -30,9 +30,18 @@ import type {
   SpectrumPayload,
   ToastPayload,
   TrackItem,
+  UpdateCheckResult,
+  UpdateProgressPayload,
   YtmAccountStatus,
   YtmLibrarySnapshot,
 } from "./types";
+
+const MemoSidebar = React.memo(Sidebar);
+const MemoHomeView = React.memo(HomeView);
+const MemoExploreView = React.memo(ExploreView);
+const MemoSearchView = React.memo(SearchView);
+const MemoDetailView = React.memo(DetailView);
+const MemoLibraryView = React.memo(LibraryView);
 
 const DEFAULT_SETTINGS: AppSettings = {
   glassPreset: "frost",
@@ -44,6 +53,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   vinylSpin: false,
   minimizeToTray: true,
   autostartEnabled: false,
+  autoUpdateEnabled: true,
   normalize: "normal",
   gapless: true,
   crossfadeSecs: 0,
@@ -96,7 +106,7 @@ const DEFAULT_STATE: FullStatePayload = {
   lyrics: null,
   settings: DEFAULT_SETTINGS,
   offlineIds: [],
-  haloConnected: true,
+  haloConnected: false,
   discordStatus: "waiting",
   sleepTimerMode: null,
   sleepTimerEndsAtMs: null,
@@ -104,6 +114,10 @@ const DEFAULT_STATE: FullStatePayload = {
 
 export function App() {
   const [state, setState] = useState<FullStatePayload>(DEFAULT_STATE);
+  const [progress, setProgress] = useState<{ positionMs: number; durationMs: number }>({
+    positionMs: 0,
+    durationMs: 0,
+  });
   const [history, setHistory] = useState<Route[]>([{ view: "home" }]);
   const [histIdx, setHistIdx] = useState(0);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -118,12 +132,18 @@ export function App() {
   const [ytmLibrary, setYtmLibrary] = useState<YtmLibrarySnapshot | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [downloadProgress, setDownloadProgress] = useState<DownloadProgressPayload | null>(null);
+  const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
+  const [updateProgress, setUpdateProgress] = useState<UpdateProgressPayload | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [ambientColors, setAmbientColors] = useState<[RGB, RGB, RGB, RGB, RGB]>(
     () => defaultPaletteForAccent("#38bdf8").colors
   );
 
   const spectrumRef = useRef<SpectrumPayload>({ bands: [], bassEnergy: 0, level: 0 });
+  const progressRef = useRef<{ positionMs: number; durationMs: number }>({
+    positionMs: 0,
+    durationMs: 0,
+  });
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const mainScrollRef = useRef<HTMLDivElement | null>(null);
   const lenisRef = useRef<Lenis | null>(null);
@@ -146,9 +166,17 @@ export function App() {
       .catch(() => {});
   }, []);
 
-  // Hydrate backend state & subscribe to real-time events (including 60Hz FFT spectrum & auth-changed)
+  // Hydrate backend state & subscribe to real-time events
   useEffect(() => {
-    api.getFullState().then(setState).catch(() => {});
+    api
+      .getFullState()
+      .then((s) => {
+        setState(s);
+        const nextProg = { positionMs: s.positionMs, durationMs: s.durationMs };
+        progressRef.current = nextProg;
+        setProgress(nextProg);
+      })
+      .catch(() => {});
     api
       .ytmAccountStatus()
       .then((acc) => {
@@ -159,15 +187,31 @@ export function App() {
 
     let cleanup: (() => void) | undefined;
     subscribeEngineEvents({
-      onState: (s) => setState(s),
-      onProgress: (p) =>
-        setState((prev) => ({
-          ...prev,
+      onState: (s) => {
+        setState(s);
+        const nextProg = { positionMs: s.positionMs, durationMs: s.durationMs };
+        progressRef.current = nextProg;
+        setProgress(nextProg);
+      },
+      onProgress: (p) => {
+        const nextProg = {
           positionMs: p.positionMs,
-          durationMs: p.durationMs > 0 ? p.durationMs : prev.durationMs,
-          playing: p.playing,
-          loading: p.loading,
-        })),
+          durationMs: p.durationMs > 0 ? p.durationMs : progressRef.current.durationMs,
+        };
+        progressRef.current = nextProg;
+        setProgress(nextProg);
+        setState((prev) =>
+          prev.playing === p.playing && prev.loading === p.loading
+            ? prev
+            : { ...prev, playing: p.playing, loading: p.loading }
+        );
+      },
+      onVolumeChanged: (v) =>
+        setState((prev) =>
+          prev.volume === v.volume && prev.muted === v.muted
+            ? prev
+            : { ...prev, volume: v.volume, muted: v.muted }
+        ),
       onLyrics: (l) => setState((prev) => ({ ...prev, lyrics: l })),
       onToast: pushToast,
       onSpectrum: (sp) => {
@@ -188,6 +232,18 @@ export function App() {
           window.setTimeout(() => setDownloadProgress(null), 1600);
         }
       },
+      onUpdateAvailable: (info) => {
+        setUpdateInfo(info);
+        if (info.hasUpdate) {
+          pushToast({
+            kind: "info",
+            message: `Có bản cập nhật mới (${info.latestVersion}). Mở Cài đặt -> Ngoại tuyến để cài.`,
+          });
+        }
+      },
+      onUpdateProgress: (up) => {
+        setUpdateProgress(up);
+      },
     }).then((fn) => {
       cleanup = fn;
     });
@@ -195,10 +251,10 @@ export function App() {
     return () => cleanup?.();
   }, [pushToast, refreshYtmLibrary]);
 
-  // Lenis silky inertia scroll on the main content pane
+  // Lenis silky inertia scroll on the main content pane (Ultra mode only; pauses when hidden)
   useEffect(() => {
     const wrapper = mainScrollRef.current;
-    if (!wrapper || motionLevel === "reduced") {
+    if (!wrapper || motionLevel !== "ultra") {
       lenisRef.current?.destroy();
       lenisRef.current = null;
       return;
@@ -206,7 +262,7 @@ export function App() {
     const lenis = new Lenis({
       wrapper,
       content: wrapper.firstElementChild as HTMLElement | undefined,
-      lerp: motionLevel === "ultra" ? 0.12 : 0.18,
+      lerp: 0.14,
       smoothWheel: true,
       wheelMultiplier: 1.0,
     });
@@ -214,7 +270,9 @@ export function App() {
 
     let raf = 0;
     const loop = (time: number) => {
-      lenis.raf(time);
+      if (!document.hidden) {
+        lenis.raf(time);
+      }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -311,15 +369,15 @@ export function App() {
         api.toggleMute();
       } else if (e.key === "ArrowRight") {
         e.preventDefault();
-        api.seekTo(state.positionMs + 5000);
+        api.seekTo(progressRef.current.positionMs + 5000);
       } else if (e.key === "ArrowLeft") {
         e.preventDefault();
-        api.seekTo(Math.max(0, state.positionMs - 5000));
+        api.seekTo(Math.max(0, progressRef.current.positionMs - 5000));
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [contextMenu, spotlightOpen, eqOpen, settingsOpen, queueOpen, nowPlayingOpen, state.positionMs]);
+  }, [contextMenu, spotlightOpen, eqOpen, settingsOpen, queueOpen, nowPlayingOpen]);
 
   const navigate = useCallback(
     (next: Route) => {
@@ -353,35 +411,120 @@ export function App() {
       ? state.settings.customAvatarDataUrl
       : "/icon.png";
 
-  const handleSaveSettings = (next: AppSettings) => {
+  const handleSaveSettings = useCallback((next: AppSettings) => {
     setState((prev) => ({ ...prev, settings: next }));
     api.updateSettings(next).catch(() => {});
-  };
+  }, []);
 
-  const handleDownloadOffline = (track: TrackItem) => {
-    pushToast({
-      kind: "info",
-      message:
-        state.settings.language === "en"
-          ? `Downloading "${track.title}"...`
-          : `Đang tải ngoại tuyến "${track.title}"...`,
-    });
-    api.downloadTrackOffline(track).catch((err) => {
-      pushToast({ kind: "error", message: String(err) });
-    });
-  };
+  const handleDownloadOffline = useCallback(
+    (track: TrackItem) => {
+      pushToast({
+        kind: "info",
+        message:
+          state.settings.language === "en"
+            ? `Downloading "${track.title}"...`
+            : `Đang tải ngoại tuyến "${track.title}"...`,
+      });
+      api.downloadTrackOffline(track).catch((err) => {
+        pushToast({ kind: "error", message: String(err) });
+      });
+    },
+    [pushToast, state.settings.language]
+  );
 
-  const handleDownloadBatch = (tracks: TrackItem[]) => {
-    if (!tracks.length) return;
-    api.downloadTracksOffline(tracks).catch((err) => {
-      pushToast({ kind: "error", message: String(err) });
-    });
-  };
+  const handleDownloadBatch = useCallback(
+    (tracks: TrackItem[]) => {
+      if (!tracks.length) return;
+      api.downloadTracksOffline(tracks).catch((err) => {
+        pushToast({ kind: "error", message: String(err) });
+      });
+    },
+    [pushToast]
+  );
 
   const openContextTarget = useCallback((e: React.MouseEvent, target: ContextMenuTarget) => {
     e.preventDefault();
     setContextMenu({ x: e.clientX, y: e.clientY, target });
   }, []);
+
+  const handleBack = useCallback(() => setHistIdx((i) => Math.max(0, i - 1)), []);
+  const handleForward = useCallback(
+    () => setHistIdx((i) => Math.min(history.length - 1, i + 1)),
+    [history.length]
+  );
+  const handleRefresh = useCallback(() => {
+    setRefreshKey((k) => k + 1);
+    if (account?.signed_in) refreshYtmLibrary();
+  }, [account?.signed_in, refreshYtmLibrary]);
+  const handleSearch = useCallback((q: string) => navigate({ view: "search", query: q }), [navigate]);
+  const handleOpenSpotlight = useCallback(() => setSpotlightOpen(true), []);
+  const handleOpenEq = useCallback(() => setEqOpen(true), []);
+  const handleOpenSettings = useCallback((t?: string) => {
+    setSettingsTab(t || "appearance");
+    setSettingsOpen(true);
+  }, []);
+  const handleToggleMini = useCallback(() => {
+    api.toggleMiniPlayer();
+  }, []);
+  const handleSetSleepTimer = useCallback((m: string) => {
+    api.setSleepTimer(m);
+  }, []);
+  const handleSelectDevice = useCallback((id: string | null) => {
+    api.setAudioDevice(id);
+  }, []);
+  const handleToggleCollapse = useCallback(() => setSidebarCollapsed((v) => !v), []);
+  const handleUnpin = useCallback((p: AppSettings["pinnedPlaylists"][number]) => {
+    api.togglePinPlaylist(p);
+  }, []);
+  const handlePlayTracks = useCallback((tracks: TrackItem[], idx: number) => {
+    api.playTracks(tracks, idx);
+  }, []);
+  const handleToggleLike = useCallback((t: TrackItem) => {
+    api.toggleLike(t);
+  }, []);
+  const handleEnqueue = useCallback((t: TrackItem, next: boolean) => {
+    api.enqueueTrack(t, next);
+  }, []);
+  const handleStartRadio = useCallback((t: TrackItem) => {
+    api.startRadio(t.id, t);
+  }, []);
+  const handleRemoveOffline = useCallback((vid: string) => {
+    api.removeOfflineTrack(vid);
+  }, []);
+  const handleTogglePlay = useCallback(() => {
+    api.togglePlay();
+  }, []);
+  const handlePrev = useCallback(() => {
+    api.prevTrack();
+  }, []);
+  const handleNext = useCallback(() => {
+    api.nextTrack();
+  }, []);
+  const handleSeek = useCallback((ms: number) => {
+    api.seekTo(ms);
+  }, []);
+  const handleVolume = useCallback((v: number) => {
+    api.setVolume(v);
+  }, []);
+  const handleToggleMute = useCallback(() => {
+    api.toggleMute();
+  }, []);
+  const handleToggleShuffle = useCallback(() => {
+    api.toggleShuffle();
+  }, []);
+  const handleCycleRepeat = useCallback(() => {
+    api.cycleRepeat();
+  }, []);
+  const handleToggleCurrentLike = useCallback(() => {
+    api.toggleLike(null);
+  }, []);
+  const handleToggleNowPlaying = useCallback(() => setNowPlayingOpen((v) => !v), []);
+  const handleToggleQueue = useCallback(() => setQueueOpen((v) => !v), []);
+  const handleOpenArtist = useCallback((id: string) => navigate({ view: "artist", id }), [navigate]);
+  const handleContextTrack = useCallback(
+    (e: React.MouseEvent, track: TrackItem) => openContextTarget(e, { kind: "track", track }),
+    [openContextTarget]
+  );
 
   const handleCopyLink = (url: string) => {
     navigator.clipboard?.writeText(url).catch(() => {});
@@ -405,41 +548,36 @@ export function App() {
         <Titlebar
           canBack={histIdx > 0}
           canForward={histIdx < history.length - 1}
-          onBack={() => setHistIdx((i) => Math.max(0, i - 1))}
-          onForward={() => setHistIdx((i) => Math.min(history.length - 1, i + 1))}
-          onRefresh={() => {
-            setRefreshKey((k) => k + 1);
-            if (account?.signed_in) refreshYtmLibrary();
-          }}
-          onSearch={(q) => navigate({ view: "search", query: q })}
-          onOpenSpotlight={() => setSpotlightOpen(true)}
+          onBack={handleBack}
+          onForward={handleForward}
+          onRefresh={handleRefresh}
+          onSearch={handleSearch}
+          onOpenSpotlight={handleOpenSpotlight}
           searchInputRef={searchInputRef}
-          onOpenEq={() => setEqOpen(true)}
-          onOpenSettings={(t) => {
-            setSettingsTab(t || "appearance");
-            setSettingsOpen(true);
-          }}
-          onToggleMini={() => api.toggleMiniPlayer()}
+          onOpenEq={handleOpenEq}
+          onOpenSettings={handleOpenSettings}
+          onToggleMini={handleToggleMini}
           sleepTimerMode={state.sleepTimerMode}
           sleepTimerEndsAtMs={state.sleepTimerEndsAtMs}
-          onSetSleepTimer={(m) => api.setSleepTimer(m)}
+          onSetSleepTimer={handleSetSleepTimer}
           discordStatus={state.discordStatus}
           eqActive={state.settings.eqEnabled}
           account={account}
           avatarSrc={avatarSrc}
           outputDevice={state.settings.outputDevice}
-          onSelectDevice={(id) => api.setAudioDevice(id)}
+          onSelectDevice={handleSelectDevice}
+          hasUpdate={Boolean(updateInfo?.hasUpdate)}
           lang={state.settings.language}
         />
 
         <div className="flex min-h-0 flex-1 overflow-hidden">
-          <Sidebar
+          <MemoSidebar
             route={route}
             onNavigate={navigate}
             collapsed={sidebarCollapsed}
-            onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
+            onToggleCollapse={handleToggleCollapse}
             pinnedPlaylists={state.settings.pinnedPlaylists}
-            onUnpin={(p) => api.togglePinPlaylist(p)}
+            onUnpin={handleUnpin}
             likedCount={likedIds.size}
             offlineCount={state.offlineIds.length}
             lang={state.settings.language}
@@ -448,15 +586,15 @@ export function App() {
           <main ref={mainScrollRef} className="min-w-0 flex-1 overflow-y-auto">
             <div>
               {route.view === "home" && (
-                <HomeView
+                <MemoHomeView
                   refreshKey={refreshKey}
                   currentTrackId={state.currentTrack?.id}
                   likedIds={likedIds}
                   offlineIds={offlineIds}
                   motionLevel={motionLevel}
-                  onPlayTracks={(tracks, idx) => api.playTracks(tracks, idx)}
-                  onToggleLike={(t) => api.toggleLike(t)}
-                  onEnqueue={(t, next) => api.enqueueTrack(t, next)}
+                  onPlayTracks={handlePlayTracks}
+                  onToggleLike={handleToggleLike}
+                  onEnqueue={handleEnqueue}
                   onNavigate={navigate}
                   onContextTarget={openContextTarget}
                   lang={state.settings.language}
@@ -464,17 +602,17 @@ export function App() {
               )}
 
               {route.view === "explore" && (
-                <ExploreView
+                <MemoExploreView
                   refreshKey={refreshKey}
                   currentTrackId={state.currentTrack?.id}
                   playing={state.playing}
                   likedIds={likedIds}
                   offlineIds={offlineIds}
                   motionLevel={motionLevel}
-                  onPlayTracks={(tracks, idx) => api.playTracks(tracks, idx)}
-                  onToggleLike={(t) => api.toggleLike(t)}
-                  onEnqueue={(t, next) => api.enqueueTrack(t, next)}
-                  onStartRadio={(t) => api.startRadio(t.id, t)}
+                  onPlayTracks={handlePlayTracks}
+                  onToggleLike={handleToggleLike}
+                  onEnqueue={handleEnqueue}
+                  onStartRadio={handleStartRadio}
                   onDownloadOffline={handleDownloadOffline}
                   onNavigate={navigate}
                   onContextTarget={openContextTarget}
@@ -483,17 +621,17 @@ export function App() {
               )}
 
               {route.view === "search" && (
-                <SearchView
+                <MemoSearchView
                   query={route.query}
                   currentTrackId={state.currentTrack?.id}
                   playing={state.playing}
                   likedIds={likedIds}
                   offlineIds={offlineIds}
                   motionLevel={motionLevel}
-                  onPlayTracks={(tracks, idx) => api.playTracks(tracks, idx)}
-                  onToggleLike={(t) => api.toggleLike(t)}
-                  onEnqueue={(t, next) => api.enqueueTrack(t, next)}
-                  onStartRadio={(t) => api.startRadio(t.id, t)}
+                  onPlayTracks={handlePlayTracks}
+                  onToggleLike={handleToggleLike}
+                  onEnqueue={handleEnqueue}
+                  onStartRadio={handleStartRadio}
                   onDownloadOffline={handleDownloadOffline}
                   onNavigate={navigate}
                   onContextTarget={openContextTarget}
@@ -502,7 +640,7 @@ export function App() {
               )}
 
               {(route.view === "album" || route.view === "playlist" || route.view === "artist") && (
-                <DetailView
+                <MemoDetailView
                   kind={route.view}
                   id={route.id}
                   currentTrackId={state.currentTrack?.id}
@@ -512,13 +650,13 @@ export function App() {
                   pinnedIds={pinnedIds}
                   signedIn={Boolean(account?.signed_in)}
                   motionLevel={motionLevel}
-                  onPlayTracks={(tracks, idx) => api.playTracks(tracks, idx)}
-                  onToggleLike={(t) => api.toggleLike(t)}
-                  onEnqueue={(t, next) => api.enqueueTrack(t, next)}
-                  onStartRadio={(t) => api.startRadio(t.id, t)}
+                  onPlayTracks={handlePlayTracks}
+                  onToggleLike={handleToggleLike}
+                  onEnqueue={handleEnqueue}
+                  onStartRadio={handleStartRadio}
                   onDownloadOffline={handleDownloadOffline}
                   onDownloadBatch={handleDownloadBatch}
-                  onTogglePin={(p) => api.togglePinPlaylist(p)}
+                  onTogglePin={handleUnpin}
                   onNavigate={navigate}
                   onContextTarget={openContextTarget}
                   lang={state.settings.language}
@@ -526,7 +664,7 @@ export function App() {
               )}
 
               {route.view === "library" && (
-                <LibraryView
+                <MemoLibraryView
                   tab={route.tab}
                   likedTracks={state.settings.likedTracks}
                   historyTracks={state.settings.historyTracks}
@@ -539,13 +677,13 @@ export function App() {
                   likedIds={likedIds}
                   offlineIds={offlineIds}
                   motionLevel={motionLevel}
-                  onPlayTracks={(tracks, idx) => api.playTracks(tracks, idx)}
-                  onToggleLike={(t) => api.toggleLike(t)}
-                  onEnqueue={(t, next) => api.enqueueTrack(t, next)}
-                  onStartRadio={(t) => api.startRadio(t.id, t)}
+                  onPlayTracks={handlePlayTracks}
+                  onToggleLike={handleToggleLike}
+                  onEnqueue={handleEnqueue}
+                  onStartRadio={handleStartRadio}
                   onDownloadOffline={handleDownloadOffline}
                   onDownloadBatch={handleDownloadBatch}
-                  onRemoveOffline={(vid) => api.removeOfflineTrack(vid)}
+                  onRemoveOffline={handleRemoveOffline}
                   onNavigate={navigate}
                   onContextTarget={openContextTarget}
                   lang={state.settings.language}
@@ -559,8 +697,8 @@ export function App() {
           track={state.currentTrack}
           playing={state.playing}
           loading={state.loading}
-          positionMs={state.positionMs}
-          durationMs={state.durationMs}
+          positionMs={progress.positionMs}
+          durationMs={progress.durationMs}
           volume={state.volume}
           muted={state.muted}
           shuffle={state.shuffle}
@@ -575,21 +713,21 @@ export function App() {
           visualizerStyle={state.settings.visualizerStyle}
           motionLevel={motionLevel}
           spectrumRef={spectrumRef}
-          onTogglePlay={() => api.togglePlay()}
-          onPrev={() => api.prevTrack()}
-          onNext={() => api.nextTrack()}
-          onSeek={(ms) => api.seekTo(ms)}
-          onVolume={(v) => api.setVolume(v)}
-          onToggleMute={() => api.toggleMute()}
-          onToggleShuffle={() => api.toggleShuffle()}
-          onCycleRepeat={() => api.cycleRepeat()}
-          onToggleLike={() => api.toggleLike(null)}
-          onOpenNowPlaying={() => setNowPlayingOpen((v) => !v)}
-          onToggleQueue={() => setQueueOpen((v) => !v)}
-          onOpenEq={() => setEqOpen(true)}
-          onToggleMini={() => api.toggleMiniPlayer()}
-          onOpenArtist={(id) => navigate({ view: "artist", id })}
-          onContextTrack={(e, track) => openContextTarget(e, { kind: "track", track })}
+          onTogglePlay={handleTogglePlay}
+          onPrev={handlePrev}
+          onNext={handleNext}
+          onSeek={handleSeek}
+          onVolume={handleVolume}
+          onToggleMute={handleToggleMute}
+          onToggleShuffle={handleToggleShuffle}
+          onCycleRepeat={handleCycleRepeat}
+          onToggleLike={handleToggleCurrentLike}
+          onOpenNowPlaying={handleToggleNowPlaying}
+          onToggleQueue={handleToggleQueue}
+          onOpenEq={handleOpenEq}
+          onToggleMini={handleToggleMini}
+          onOpenArtist={handleOpenArtist}
+          onContextTrack={handleContextTrack}
           lang={state.settings.language}
         />
 
@@ -599,8 +737,8 @@ export function App() {
           track={state.currentTrack}
           playing={state.playing}
           loading={state.loading}
-          positionMs={state.positionMs}
-          durationMs={state.durationMs}
+          positionMs={progress.positionMs}
+          durationMs={progress.durationMs}
           shuffle={state.shuffle}
           repeat={state.repeat}
           liked={state.liked}
@@ -705,6 +843,10 @@ export function App() {
             else setYtmLibrary(null);
           }}
           discordStatus={state.discordStatus}
+          haloConnected={state.haloConnected}
+          updateInfo={updateInfo}
+          updateProgress={updateProgress}
+          onUpdateInfo={setUpdateInfo}
         />
 
         <SpotlightSearch

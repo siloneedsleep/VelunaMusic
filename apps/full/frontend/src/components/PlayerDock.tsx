@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ListMusic,
@@ -61,7 +61,7 @@ interface Props {
   lang: string;
 }
 
-export const PlayerDock: React.FC<Props> = ({
+export const PlayerDock: React.FC<Props> = React.memo(({
   track,
   playing,
   loading,
@@ -102,8 +102,38 @@ export const PlayerDock: React.FC<Props> = ({
   const barRef = useRef<HTMLDivElement>(null);
   const [hoverPct, setHoverPct] = useState<number | null>(null);
   const [draggingMs, setDraggingMs] = useState<number | null>(null);
+  const [interpMs, setInterpMs] = useState<number>(positionMs);
+  const anchorPosRef = useRef(positionMs);
+  const anchorTimeRef = useRef(performance.now());
 
-  const effectivePos = draggingMs ?? positionMs;
+  useEffect(() => {
+    anchorPosRef.current = positionMs;
+    anchorTimeRef.current = performance.now();
+    setInterpMs(positionMs);
+  }, [positionMs, track?.id]);
+
+  useEffect(() => {
+    if (!playing || loading || draggingMs !== null || durationMs <= 0 || motionLevel === "reduced") {
+      return;
+    }
+    let raf = 0;
+    let lastPaint = 0;
+    const step = (now: number) => {
+      if (!document.hidden && now - lastPaint >= 32) {
+        lastPaint = now;
+        const next = Math.min(
+          durationMs,
+          anchorPosRef.current + (now - anchorTimeRef.current) * playbackSpeed
+        );
+        setInterpMs(next);
+      }
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [playing, loading, draggingMs, durationMs, playbackSpeed, motionLevel]);
+
+  const effectivePos = draggingMs ?? interpMs;
   const pct = durationMs > 0 ? Math.min(100, Math.max(0, (effectivePos / durationMs) * 100)) : 0;
 
   const pctFromEvent = (clientX: number) => {
@@ -493,4 +523,4 @@ export const PlayerDock: React.FC<Props> = ({
       </div>
     </footer>
   );
-};
+});

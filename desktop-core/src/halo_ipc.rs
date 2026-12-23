@@ -5,6 +5,7 @@ use crossbeam_channel::{Receiver, Sender};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::sync::broadcast;
 
@@ -110,6 +111,7 @@ struct HaloSnapshot {
 pub struct HaloIpcState {
     tx: broadcast::Sender<String>,
     snapshot: Arc<Mutex<HaloSnapshot>>,
+    connected_clients: Arc<AtomicUsize>,
     cache_dir: PathBuf,
     pipe_name: &'static str,
     app_name: &'static str,
@@ -137,10 +139,50 @@ impl HaloIpcState {
         Self {
             tx,
             snapshot: Arc::new(Mutex::new(HaloSnapshot::default())),
+            connected_clients: Arc::new(AtomicUsize::new(0)),
             cache_dir,
             pipe_name,
             app_name,
             rt: None,
+        }
+    }
+
+    pub fn is_connected(&self) -> bool {
+        self.connected_clients.load(Ordering::Relaxed) > 0
+    }
+
+    pub fn clear_playback(&self) {
+        if let Ok(mut snap) = self.snapshot.lock() {
+            snap.track_line = None;
+            snap.lyric_line = None;
+            snap.last_track_payload = None;
+        }
+        let empty = HaloTrackPayload {
+            id: String::new(),
+            title: String::new(),
+            artist: String::new(),
+            album: String::new(),
+            repeat: "off".to_string(),
+            accent_hex: String::new(),
+            artwork: None,
+            duration_ms: 0,
+            position_ms: 0,
+            playing: false,
+            liked: false,
+            shuffle: false,
+        };
+        if let Some(line) = format_track_state_line(&empty, "") {
+            let _ = self.tx.send(line);
+        }
+        let empty_lyr = HaloLyricPayload {
+            current: String::new(),
+            next: String::new(),
+            line_start_ms: 0,
+            line_end_ms: 0,
+            synced: false,
+        };
+        if let Some(line) = format_lyric_line(&empty_lyr) {
+            let _ = self.tx.send(line);
         }
     }
 
@@ -161,6 +203,7 @@ impl HaloIpcState {
         let (rt_tx, rt_rx) = crossbeam_channel::bounded(1);
         let tx = self.tx.clone();
         let snapshot = Arc::clone(&self.snapshot);
+        let connected = Arc::clone(&self.connected_clients);
         let pipe_name = self.pipe_name;
         let _ = std::thread::Builder::new()
             .name("veluna-halo-ipc".into())
@@ -175,11 +218,13 @@ impl HaloIpcState {
                 let _ = rt_tx.send(Some(rt.handle().clone()));
                 #[cfg(target_os = "windows")]
                 {
-                    rt.block_on(run_named_pipe_server(pipe_name, tx, snapshot, cmd_tx, wake));
+                    rt.block_on(run_named_pipe_server(
+                        pipe_name, tx, snapshot, connected, cmd_tx, wake,
+                    ));
                 }
                 #[cfg(not(target_os = "windows"))]
                 {
-                    let _ = (pipe_name, tx, snapshot, cmd_tx, wake);
+                    let _ = (pipe_name, tx, snapshot, connected, cmd_tx, wake);
                 }
             });
         if let Ok(Some(handle)) = rt_rx.recv() {
@@ -621,10 +666,21 @@ async fn download_and_cache_artwork(cache_dir: &Path, url: &str) -> Option<Strin
 }
 
 #[cfg(target_os = "windows")]
+struct ClientGuard(Arc<AtomicUsize>);
+
+#[cfg(target_os = "windows")]
+impl Drop for ClientGuard {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
+#[cfg(target_os = "windows")]
 async fn run_named_pipe_server(
     pipe_name: &str,
     tx: broadcast::Sender<String>,
     snapshot: Arc<Mutex<HaloSnapshot>>,
+    connected: Arc<AtomicUsize>,
     cmd_tx: Sender<HaloInboundCmd>,
     wake: Arc<dyn Fn() + Send + Sync + 'static>,
 ) {
@@ -672,8 +728,11 @@ async fn run_named_pipe_server(
             .unwrap_or_default();
         let cmd_tx_clone = cmd_tx.clone();
         let wake_clone = Arc::clone(&wake);
+        let conn_clone = Arc::clone(&connected);
 
         tokio::spawn(async move {
+            conn_clone.fetch_add(1, Ordering::Relaxed);
+            let _guard = ClientGuard(conn_clone);
             handle_pipe_client(server, rx, initial_lines, cmd_tx_clone, wake_clone).await;
         });
     }

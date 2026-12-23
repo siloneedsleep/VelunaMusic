@@ -22,7 +22,8 @@ export function springFor(level: MotionLevel, kind: "snappy" | "silky" | "bouncy
 }
 
 /**
- * 3D Tilt + Pointer-Tracking Specular Glass Border Glow Card (<= 4 deg GPU tilt).
+ * Zero-rerender 3D Tilt + Pointer-Tracking Specular Glass Border Glow Card (<= 3.5 deg GPU tilt).
+ * Mutates DOM transform & sheen overlay directly via refs — zero React state updates on mousemove.
  */
 export const TiltGlassCard: React.FC<{
   children: React.ReactNode;
@@ -40,8 +41,7 @@ export const TiltGlassCard: React.FC<{
   staggerIndex = 0,
 }) => {
   const ref = useRef<HTMLDivElement>(null);
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0, mx: 50, my: 50, active: false });
-
+  const sheenRef = useRef<HTMLSpanElement>(null);
   const allowTilt = motionLevel === "ultra";
 
   const onMove = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -49,17 +49,23 @@ export const TiltGlassCard: React.FC<{
     const rect = ref.current.getBoundingClientRect();
     const px = (e.clientX - rect.left) / rect.width;
     const py = (e.clientY - rect.top) / rect.height;
-    setTilt({
-      rx: (0.5 - py) * 7, // max ~3.5deg
-      ry: (px - 0.5) * 7,
-      mx: px * 100,
-      my: py * 100,
-      active: true,
-    });
+    const rx = ((0.5 - py) * 7).toFixed(2);
+    const ry = ((px - 0.5) * 7).toFixed(2);
+    ref.current.style.transition = "transform 80ms ease-out";
+    ref.current.style.transform = `perspective(720px) rotateX(${rx}deg) rotateY(${ry}deg) translateY(-2px)`;
+    if (sheenRef.current) {
+      sheenRef.current.style.opacity = "1";
+      sheenRef.current.style.background = `radial-gradient(240px circle at ${(px * 100).toFixed(1)}% ${(py * 100).toFixed(1)}%, rgba(var(--accent-rgb), 0.16), transparent 65%)`;
+    }
   };
 
   const onLeave = () => {
-    if (tilt.active) setTilt({ rx: 0, ry: 0, mx: 50, my: 50, active: false });
+    if (!allowTilt || !ref.current) return;
+    ref.current.style.transition = "transform 340ms cubic-bezier(0.22, 1, 0.36, 1)";
+    ref.current.style.transform = "perspective(720px) rotateX(0deg) rotateY(0deg) translateY(0px)";
+    if (sheenRef.current) {
+      sheenRef.current.style.opacity = "0";
+    }
   };
 
   return (
@@ -77,37 +83,22 @@ export const TiltGlassCard: React.FC<{
       onContextMenu={onContextMenu}
       onMouseMove={onMove}
       onMouseLeave={onLeave}
-      initial={motionLevel === "reduced" ? false : { opacity: 0, y: 12 }}
+      initial={motionLevel === "reduced" ? false : { opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={
         motionLevel === "reduced"
           ? SPRINGS.instant
-          : { ...SPRINGS.silky, delay: Math.min(staggerIndex, 12) * 0.02 }
+          : { ...SPRINGS.silky, delay: Math.min(staggerIndex, 10) * 0.018 }
       }
       whileTap={motionLevel === "reduced" ? undefined : { scale: 0.97 }}
-      style={
-        allowTilt
-          ? {
-              transform: tilt.active
-                ? `perspective(720px) rotateX(${tilt.rx.toFixed(2)}deg) rotateY(${tilt.ry.toFixed(2)}deg) translateY(-2px)`
-                : "perspective(720px) rotateX(0deg) rotateY(0deg) translateY(0px)",
-              transition: tilt.active
-                ? "transform 90ms ease-out"
-                : "transform 340ms cubic-bezier(0.22, 1, 0.36, 1)",
-              willChange: "transform",
-            }
-          : undefined
-      }
+      style={allowTilt ? { willChange: "transform" } : undefined}
       className={`glass-card group relative cursor-pointer overflow-hidden ${className}`}
     >
       {allowTilt && (
         <span
+          ref={sheenRef}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-[inherit] transition-opacity duration-300"
-          style={{
-            opacity: tilt.active ? 1 : 0,
-            background: `radial-gradient(240px circle at ${tilt.mx}% ${tilt.my}%, rgba(var(--accent-rgb), 0.16), transparent 65%)`,
-          }}
+          className="pointer-events-none absolute inset-0 rounded-[inherit] opacity-0 transition-opacity duration-300"
         />
       )}
       {children}

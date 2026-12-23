@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
+  ArrowUpCircle,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -41,10 +42,11 @@ interface Props {
   avatarSrc: string;
   outputDevice: string | null | undefined;
   onSelectDevice: (id: string | null) => void;
+  hasUpdate?: boolean;
   lang: string;
 }
 
-export const Titlebar: React.FC<Props> = ({
+export const Titlebar: React.FC<Props> = React.memo(({
   canBack,
   canForward,
   onBack,
@@ -65,6 +67,7 @@ export const Titlebar: React.FC<Props> = ({
   avatarSrc,
   outputDevice,
   onSelectDevice,
+  hasUpdate,
   lang,
 }) => {
   const isEn = lang === "en";
@@ -82,7 +85,20 @@ export const Titlebar: React.FC<Props> = ({
   const sleepRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    api.windowIsMaximized().then(setMaximized).catch(() => {});
+    const syncMax = () => {
+      api.windowIsMaximized().then(setMaximized).catch(() => {});
+    };
+    syncMax();
+    let timer = 0;
+    const onResize = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(syncMax, 140);
+    };
+    window.addEventListener("resize", onResize, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("resize", onResize);
+    };
   }, []);
 
   useEffect(() => {
@@ -301,8 +317,20 @@ export const Titlebar: React.FC<Props> = ({
         </AnimatePresence>
       </div>
 
-      {/* Right: Sleep Timer / PiP / Device / EQ / Settings / Account / Win11 Caption */}
+      {/* Right: Update / Sleep Timer / PiP / Device / EQ / Settings / Account / Win11 Caption */}
       <div className="flex items-center gap-1">
+        {hasUpdate && (
+          <button
+            type="button"
+            onClick={() => onOpenSettings("offline")}
+            title={isEn ? "New update available" : "Có bản cập nhật mới"}
+            className="flex h-7 items-center gap-1 rounded-full border border-[var(--accent)]/40 bg-[rgba(var(--accent-rgb),0.16)] px-2 text-[11px] font-medium text-[var(--accent)] transition hover:bg-[rgba(var(--accent-rgb),0.26)]"
+          >
+            <ArrowUpCircle className="h-3.5 w-3.5" />
+            <span className="hidden xl:inline">{isEn ? "Update" : "Cập nhật"}</span>
+          </button>
+        )}
+
         {/* Sleep Timer Popover */}
         <div ref={sleepRef} className="relative">
           <button
@@ -541,4 +569,4 @@ export const Titlebar: React.FC<Props> = ({
       </div>
     </header>
   );
-};
+});

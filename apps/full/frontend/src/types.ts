@@ -88,6 +88,10 @@ export interface AppSettings {
   vinylSpin: boolean;
   minimizeToTray: boolean;
   autostartEnabled: boolean;
+  autoUpdateEnabled: boolean;
+  installedReleaseTag?: string | null;
+  installedAssetUpdatedAt?: string | null;
+  knownCommitSha?: string | null;
   normalize: "normal" | "quiet" | "off" | string;
   gapless: boolean;
   crossfadeSecs: number;
@@ -151,6 +155,18 @@ export interface ProgressPayload {
   durationMs: number;
   playing: boolean;
   loading: boolean;
+}
+
+export interface VolumePayload {
+  volume: number;
+  muted: boolean;
+}
+
+export interface UpdateProgressPayload {
+  status: "checking" | "downloading" | "verifying" | "installing" | "ready" | "error" | string;
+  percent: number;
+  version: string;
+  message: string;
 }
 
 export interface ToastPayload {
@@ -346,7 +362,15 @@ export interface UpdateCheckResult {
   latestVersion: string;
   hasUpdate: boolean;
   releaseUrl: string;
+  downloadUrl?: string | null;
+  sha256Url?: string | null;
+  assetName?: string | null;
+  assetSize?: number;
+  assetUpdatedAt?: string | null;
   notes: string;
+  latestCommitSha?: string | null;
+  latestCommitMsg?: string | null;
+  hasNewerCommit?: boolean;
 }
 
 export type ContextMenuTarget =

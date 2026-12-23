@@ -24,6 +24,7 @@ import type {
   MotionLevel,
   StorageStats,
   UpdateCheckResult,
+  UpdateProgressPayload,
   VisualizerStyle,
   YtmAccountStatus,
 } from "../types";
@@ -47,6 +48,10 @@ interface Props {
   account: YtmAccountStatus | null;
   onAccountChanged: (status: YtmAccountStatus) => void;
   discordStatus: DiscordStatus;
+  haloConnected: boolean;
+  updateInfo: UpdateCheckResult | null;
+  updateProgress: UpdateProgressPayload | null;
+  onUpdateInfo: (info: UpdateCheckResult) => void;
 }
 
 export const SettingsModal: React.FC<Props> = ({
@@ -58,6 +63,10 @@ export const SettingsModal: React.FC<Props> = ({
   account,
   onAccountChanged,
   discordStatus,
+  haloConnected,
+  updateInfo,
+  updateProgress,
+  onUpdateInfo,
 }) => {
   const isEn = settings.language === "en";
   const [tab, setTab] = useState(initialTab || "appearance");
@@ -69,16 +78,34 @@ export const SettingsModal: React.FC<Props> = ({
   const [cookieBusy, setCookieBusy] = useState(false);
   const [showManualCookie, setShowManualCookie] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
-  const [updateRes, setUpdateRes] = useState<UpdateCheckResult | null>(null);
+  const [updateRes, setUpdateRes] = useState<UpdateCheckResult | null>(updateInfo);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [installingUpdate, setInstallingUpdate] = useState(false);
+  const [updateErr, setUpdateErr] = useState<string | null>(null);
+
+  // Local text input state to prevent disk/IPC spam on every keystroke
+  const [discordAppIdDraft, setDiscordAppIdDraft] = useState(settings.discordAppId);
+  const [lbTokenDraft, setLbTokenDraft] = useState(settings.listenbrainzToken);
+  const [lfmKeyDraft, setLfmKeyDraft] = useState(settings.lastfmApiKey);
+  const [lfmSecDraft, setLfmSecDraft] = useState(settings.lastfmApiSecret);
+  const [lfmSkDraft, setLfmSkDraft] = useState(settings.lastfmSessionKey);
 
   useEffect(() => {
     setLiveDiscord(discordStatus);
   }, [discordStatus]);
 
   useEffect(() => {
+    if (updateInfo) setUpdateRes(updateInfo);
+  }, [updateInfo]);
+
+  useEffect(() => {
     if (open) {
       setTab(initialTab || "appearance");
+      setDiscordAppIdDraft(settings.discordAppId);
+      setLbTokenDraft(settings.listenbrainzToken);
+      setLfmKeyDraft(settings.lastfmApiKey);
+      setLfmSecDraft(settings.lastfmApiSecret);
+      setLfmSkDraft(settings.lastfmSessionKey);
       api.listAudioDevices().then(setDevices).catch(() => {});
       api.getStorageStats().then(setStorage).catch(() => {});
       api.getDiscordStatus().then(setLiveDiscord).catch(() => {});
@@ -144,13 +171,26 @@ export const SettingsModal: React.FC<Props> = ({
 
   const handleCheckUpdate = async () => {
     setCheckingUpdate(true);
+    setUpdateErr(null);
     try {
       const res = await api.checkForUpdates();
       setUpdateRes(res);
-    } catch {
-      // ignore
+      onUpdateInfo(res);
+    } catch (err) {
+      setUpdateErr(String(err));
     } finally {
       setCheckingUpdate(false);
+    }
+  };
+
+  const handleInstallUpdate = async () => {
+    setInstallingUpdate(true);
+    setUpdateErr(null);
+    try {
+      await api.downloadAndApplyUpdate();
+    } catch (err) {
+      setUpdateErr(String(err));
+      setInstallingUpdate(false);
     }
   };
 
@@ -675,8 +715,13 @@ export const SettingsModal: React.FC<Props> = ({
                         </div>
                         <input
                           type="text"
-                          value={settings.discordAppId}
-                          onChange={(e) => patch({ discordAppId: e.target.value })}
+                          value={discordAppIdDraft}
+                          onChange={(e) => setDiscordAppIdDraft(e.target.value)}
+                          onBlur={() => {
+                            if (discordAppIdDraft !== settings.discordAppId) {
+                              patch({ discordAppId: discordAppIdDraft.trim() });
+                            }
+                          }}
                           placeholder="1521756469433991299"
                           className="font-mono-num w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-[12px] text-white placeholder-zinc-600 outline-none focus:border-[var(--accent)]"
                         />
@@ -688,6 +733,13 @@ export const SettingsModal: React.FC<Props> = ({
                       <ToggleRow
                         label={isEn ? "HaloIsland Liquid Glass Sync" : "Đồng bộ HaloIsland Dynamic Island"}
                         desc="Named Pipe \\.\pipe\veluna_halo_v1 · lyrics, artwork & controls"
+                        badge={
+                          settings.haloIpcEnabled
+                            ? haloConnected
+                              ? { text: isEn ? "Connected" : "Đã kết nối", ok: true }
+                              : { text: isEn ? "Waiting" : "Chờ HaloIsland", ok: false }
+                            : undefined
+                        }
                         checked={settings.haloIpcEnabled}
                         onChange={(v) => patch({ haloIpcEnabled: v })}
                       />
@@ -720,8 +772,13 @@ export const SettingsModal: React.FC<Props> = ({
                         <div className="mb-1 text-[11.5px] text-zinc-400">ListenBrainz User Token</div>
                         <input
                           type="password"
-                          value={settings.listenbrainzToken}
-                          onChange={(e) => patch({ listenbrainzToken: e.target.value })}
+                          value={lbTokenDraft}
+                          onChange={(e) => setLbTokenDraft(e.target.value)}
+                          onBlur={() => {
+                            if (lbTokenDraft !== settings.listenbrainzToken) {
+                              patch({ listenbrainzToken: lbTokenDraft.trim() });
+                            }
+                          }}
                           placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
                           className="font-mono-num w-full rounded-xl border border-white/10 bg-black/40 px-3 py-1.5 text-[12px] text-white outline-none focus:border-[var(--accent)]"
                         />
@@ -729,22 +786,37 @@ export const SettingsModal: React.FC<Props> = ({
                       <div className="grid grid-cols-3 gap-2">
                         <input
                           type="text"
-                          value={settings.lastfmApiKey}
-                          onChange={(e) => patch({ lastfmApiKey: e.target.value })}
+                          value={lfmKeyDraft}
+                          onChange={(e) => setLfmKeyDraft(e.target.value)}
+                          onBlur={() => {
+                            if (lfmKeyDraft !== settings.lastfmApiKey) {
+                              patch({ lastfmApiKey: lfmKeyDraft.trim() });
+                            }
+                          }}
                           placeholder="Last.fm API Key"
                           className="font-mono-num rounded-xl border border-white/10 bg-black/40 px-2.5 py-1.5 text-[11.5px] text-white outline-none focus:border-[var(--accent)]"
                         />
                         <input
                           type="password"
-                          value={settings.lastfmApiSecret}
-                          onChange={(e) => patch({ lastfmApiSecret: e.target.value })}
+                          value={lfmSecDraft}
+                          onChange={(e) => setLfmSecDraft(e.target.value)}
+                          onBlur={() => {
+                            if (lfmSecDraft !== settings.lastfmApiSecret) {
+                              patch({ lastfmApiSecret: lfmSecDraft.trim() });
+                            }
+                          }}
                           placeholder="API Secret"
                           className="font-mono-num rounded-xl border border-white/10 bg-black/40 px-2.5 py-1.5 text-[11.5px] text-white outline-none focus:border-[var(--accent)]"
                         />
                         <input
                           type="password"
-                          value={settings.lastfmSessionKey}
-                          onChange={(e) => patch({ lastfmSessionKey: e.target.value })}
+                          value={lfmSkDraft}
+                          onChange={(e) => setLfmSkDraft(e.target.value)}
+                          onBlur={() => {
+                            if (lfmSkDraft !== settings.lastfmSessionKey) {
+                              patch({ lastfmSessionKey: lfmSkDraft.trim() });
+                            }
+                          }}
                           placeholder="Session Key"
                           className="font-mono-num rounded-xl border border-white/10 bg-black/40 px-2.5 py-1.5 text-[11.5px] text-white outline-none focus:border-[var(--accent)]"
                         />
@@ -794,7 +866,14 @@ export const SettingsModal: React.FC<Props> = ({
                       <span>{isEn ? "Clear Audio Cache" : "Dọn dẹp bộ nhớ đệm âm thanh"}</span>
                     </button>
 
-                    <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4">
+                    <ToggleRow
+                      label={isEn ? "Auto-Check GitHub Updates" : "Tự động kiểm tra cập nhật từ GitHub"}
+                      desc={isEn ? "Checks releases & main branch commits on startup and every 4 hours" : "Tự kiểm tra bản phát hành & code mới trên nhánh main khi mở app và mỗi 4 giờ"}
+                      checked={settings.autoUpdateEnabled}
+                      onChange={(v) => patch({ autoUpdateEnabled: v })}
+                    />
+
+                    <div className="space-y-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4">
                       <div className="flex items-center justify-between">
                         <div>
                           <div className="text-[14px] font-semibold text-white">
@@ -806,7 +885,7 @@ export const SettingsModal: React.FC<Props> = ({
                         </div>
                         <button
                           type="button"
-                          disabled={checkingUpdate}
+                          disabled={checkingUpdate || installingUpdate}
                           onClick={handleCheckUpdate}
                           className="flex items-center gap-2 rounded-full bg-[var(--accent)] px-4 py-1.5 text-[12.5px] font-semibold text-zinc-950 disabled:opacity-50"
                         >
@@ -814,33 +893,80 @@ export const SettingsModal: React.FC<Props> = ({
                           <span>{isEn ? "Check now" : "Kiểm tra ngay"}</span>
                         </button>
                       </div>
-                      {updateRes && (
-                        <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/30 p-3 text-[12.5px] text-zinc-200">
-                          <div>
-                            {updateRes.hasUpdate ? (
-                              <span className="font-semibold text-[var(--accent)]">
-                                {isEn
-                                  ? `New version available: ${updateRes.latestVersion}`
-                                  : `Có phiên bản mới: ${updateRes.latestVersion}`}
-                              </span>
-                            ) : (
-                              <span>
-                                {isEn
-                                  ? `You're up to date (${updateRes.currentVersion})`
-                                  : `Bạn đang dùng phiên bản mới nhất (${updateRes.currentVersion})`}
-                              </span>
-                            )}
+
+                      {updateErr && (
+                        <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-[12px] text-red-300">
+                          {updateErr}
+                        </div>
+                      )}
+
+                      {updateProgress && installingUpdate && (
+                        <div className="space-y-1.5 rounded-xl border border-[var(--accent)]/30 bg-black/35 p-3">
+                          <div className="flex items-center justify-between text-[12px] text-zinc-200">
+                            <span>{updateProgress.message}</span>
+                            <span className="font-mono-num text-[var(--accent)]">{updateProgress.percent}%</span>
                           </div>
-                          {updateRes.hasUpdate && (
-                            <button
-                              type="button"
-                              onClick={() => api.openExternalUrl(updateRes.releaseUrl)}
-                              className="flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1 text-[11.5px] font-semibold text-white hover:bg-white/20"
-                            >
-                              <ExternalLink className="h-3 w-3" />
-                              <span>{isEn ? "Download" : "Tải về"}</span>
-                            </button>
-                          )}
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                            <div
+                              className="h-full rounded-full bg-[var(--accent)] transition-all duration-300"
+                              style={{ width: `${updateProgress.percent}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      {updateRes && (
+                        <div className="space-y-2.5 rounded-xl border border-white/10 bg-black/30 p-3 text-[12.5px] text-zinc-200">
+                          <div className="flex items-center justify-between gap-3">
+                            <div>
+                              {updateRes.hasUpdate ? (
+                                <span className="font-semibold text-[var(--accent)]">
+                                  {isEn
+                                    ? `New release ready: ${updateRes.latestVersion}`
+                                    : `Có bản phát hành mới: ${updateRes.latestVersion}`}
+                                </span>
+                              ) : (
+                                <span>
+                                  {isEn
+                                    ? `Release up to date (${updateRes.latestVersion})`
+                                    : `Bản phát hành mới nhất (${updateRes.latestVersion})`}
+                                </span>
+                              )}
+                              {updateRes.latestCommitSha && (
+                                <div className="font-mono-num mt-0.5 text-[11px] text-zinc-400">
+                                  main@{updateRes.latestCommitSha}
+                                  {updateRes.latestCommitMsg ? ` · ${updateRes.latestCommitMsg}` : ""}
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              {updateRes.downloadUrl && (
+                                <button
+                                  type="button"
+                                  disabled={installingUpdate}
+                                  onClick={handleInstallUpdate}
+                                  className="rounded-lg bg-[var(--accent)] px-3 py-1.5 text-[11.5px] font-bold text-zinc-950 transition hover:brightness-110 disabled:opacity-50"
+                                >
+                                  {installingUpdate
+                                    ? isEn
+                                      ? "Updating..."
+                                      : "Đang cập nhật..."
+                                    : isEn
+                                    ? "Update & Restart"
+                                    : "Cập nhật & Khởi động lại"}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => api.openExternalUrl(updateRes.releaseUrl)}
+                                className="flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1.5 text-[11.5px] font-semibold text-white hover:bg-white/20"
+                              >
+                                <ExternalLink className="h-3 w-3" />
+                                <span>GitHub</span>
+                              </button>
+                            </div>
+                          </div>
                         </div>
                       )}
                     </div>
@@ -865,28 +991,52 @@ const SettingGroup: React.FC<{ title: string; children: React.ReactNode }> = ({ 
 const ToggleRow: React.FC<{
   label: string;
   desc: string;
+  badge?: { text: string; ok: boolean };
   checked: boolean;
   onChange: (v: boolean) => void;
-}> = ({ label, desc, checked, onChange }) => (
-  <label className="flex cursor-pointer items-center justify-between gap-4 rounded-2xl border border-white/[0.07] bg-white/[0.03] px-4 py-3 transition hover:bg-white/[0.05]">
-    <div>
-      <div className="text-[13px] font-medium text-white">{label}</div>
-      <div className="text-[11.5px] text-zinc-400">{desc}</div>
+}> = ({ label, desc, badge, checked, onChange }) => (
+  <div
+    role="switch"
+    tabIndex={0}
+    aria-checked={checked}
+    onClick={() => onChange(!checked)}
+    onKeyDown={(e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        onChange(!checked);
+      }
+    }}
+    className="flex cursor-pointer items-center justify-between gap-4 rounded-2xl border border-white/[0.07] bg-white/[0.03] px-4 py-3 transition hover:bg-white/[0.05]"
+  >
+    <div className="min-w-0 flex-1">
+      <div className="flex items-center gap-2">
+        <span className="text-[13px] font-medium text-white">{label}</span>
+        {badge && (
+          <span
+            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+              badge.ok
+                ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-300"
+                : "border-white/10 bg-white/[0.05] text-zinc-400"
+            }`}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${badge.ok ? "bg-emerald-400" : "bg-zinc-500"}`} />
+            {badge.text}
+          </span>
+        )}
+      </div>
+      <div className="mt-0.5 text-[11.5px] text-zinc-400">{desc}</div>
     </div>
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-        checked ? "bg-[var(--accent)]" : "bg-white/15"
+    <span
+      aria-hidden="true"
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 ${
+        checked ? "bg-[var(--accent)]" : "bg-white/16"
       }`}
     >
       <span
-        className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
-          checked ? "translate-x-5" : "translate-x-0.5"
+        className={`pointer-events-none absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-md transition-transform duration-200 [transition-timing-function:var(--ease-spring)] ${
+          checked ? "translate-x-5" : "translate-x-0"
         }`}
       />
-    </button>
-  </label>
+    </span>
+  </div>
 );
