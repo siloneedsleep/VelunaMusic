@@ -21,6 +21,8 @@ import type {
   ToastPayload,
   TrackItem,
   UpdateCheckResult,
+  UpdateProgressPayload,
+  VolumePayload,
   YtmAccountStatus,
   YtmLibrarySnapshot,
   YtmTrack,
@@ -187,6 +189,7 @@ export const api = {
   clearAudioCache: () => invoke<StorageStats>("clear_audio_cache"),
   openExternalUrl: (url: string) => invoke<void>("open_external_url", { url }),
   checkForUpdates: () => invoke<UpdateCheckResult>("check_for_updates"),
+  downloadAndApplyUpdate: () => invoke<void>("download_and_apply_update"),
 };
 
 export async function subscribeEngineEvents(handlers: {
@@ -194,9 +197,12 @@ export async function subscribeEngineEvents(handlers: {
   onProgress: (p: ProgressPayload) => void;
   onLyrics: (l: LyricsResult) => void;
   onToast: (t: ToastPayload) => void;
+  onVolumeChanged?: (v: VolumePayload) => void;
   onSpectrum?: (s: SpectrumPayload) => void;
   onAuthChanged?: (a: YtmAccountStatus) => void;
   onDownloadProgress?: (d: DownloadProgressPayload) => void;
+  onUpdateAvailable?: (u: UpdateCheckResult) => void;
+  onUpdateProgress?: (p: UpdateProgressPayload) => void;
 }): Promise<() => void> {
   if (!isTauriEnv()) return () => {};
   const tasks: Promise<UnlistenFn>[] = [
@@ -205,6 +211,10 @@ export async function subscribeEngineEvents(handlers: {
     listen<LyricsResult>("lyrics-updated", (e) => handlers.onLyrics(e.payload)),
     listen<ToastPayload>("toast", (e) => handlers.onToast(e.payload)),
   ];
+  if (handlers.onVolumeChanged) {
+    const fn = handlers.onVolumeChanged;
+    tasks.push(listen<VolumePayload>("volume-changed", (e) => fn(e.payload)));
+  }
   if (handlers.onSpectrum) {
     const fn = handlers.onSpectrum;
     tasks.push(listen<SpectrumPayload>("audio-spectrum", (e) => fn(e.payload)));
@@ -216,6 +226,14 @@ export async function subscribeEngineEvents(handlers: {
   if (handlers.onDownloadProgress) {
     const fn = handlers.onDownloadProgress;
     tasks.push(listen<DownloadProgressPayload>("download-progress", (e) => fn(e.payload)));
+  }
+  if (handlers.onUpdateAvailable) {
+    const fn = handlers.onUpdateAvailable;
+    tasks.push(listen<UpdateCheckResult>("update-available", (e) => fn(e.payload)));
+  }
+  if (handlers.onUpdateProgress) {
+    const fn = handlers.onUpdateProgress;
+    tasks.push(listen<UpdateProgressPayload>("update-progress", (e) => fn(e.payload)));
   }
   const unlisteners = await Promise.all(tasks);
   return () => {

@@ -77,6 +77,13 @@ pub struct ProgressPayload {
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct VolumePayload {
+    pub volume: f32,
+    pub muted: bool,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SpectrumPayload {
     pub bands: Vec<f32>,
     pub bass_energy: f32,
@@ -210,6 +217,8 @@ struct RuntimeState {
     sleep_timer_ends_at_ms: Option<u64>,
     scrobbled_gen: u64,
     track_started_unix_sec: u64,
+    cached_offline_ids: Vec<String>,
+    last_vol_save_ms: u64,
 }
 
 pub struct EngineState {
@@ -278,10 +287,9 @@ impl EngineState {
 
         let (halo_cmd_tx, halo_cmd_rx) = crossbeam_channel::unbounded::<HaloInboundCmd>();
         let mut halo_inner = HaloIpcState::new();
-        if settings.halo_ipc_enabled {
-            halo_inner.start_background(halo_cmd_tx, Arc::new(|| {}), Some(AVATAR_PNG));
-        }
+        halo_inner.start_background(halo_cmd_tx, Arc::new(|| {}), Some(AVATAR_PNG));
         let halo = Arc::new(halo_inner);
+        let initial_offline = scan_offline_ids(&downloads_dir);
         let custom_discord = (!settings.discord_app_id.trim().is_empty())
             .then(|| settings.discord_app_id.trim().to_string());
         let discord = Discord::spawn_with_config(custom_discord, settings.discord_rpc_enabled);
@@ -313,6 +321,8 @@ impl EngineState {
                 sleep_timer_ends_at_ms: None,
                 scrobbled_gen: 0,
                 track_started_unix_sec: 0,
+                cached_offline_ids: initial_offline,
+                last_vol_save_ms: 0,
             })),
             app_handle: Arc::new(Mutex::new(None)),
             generation: Arc::new(AtomicU64::new(0)),
@@ -375,22 +385,15 @@ impl EngineState {
     }
 
     pub fn offline_ids(&self) -> Vec<String> {
-        let mut out = HashSet::new();
-        if let Ok(entries) = std::fs::read_dir(&self.downloads_dir) {
-            for entry in entries.flatten() {
-                let path = entry.path();
-                if path.is_file() {
-                    if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
-                        if stem.len() == 11 {
-                            out.insert(stem.to_string());
-                        }
-                    }
-                }
-            }
+        self.runtime.lock().unwrap().cached_offline_ids.clone()
+    }
+
+    pub fn refresh_offline_ids(&self) -> Vec<String> {
+        let fresh = scan_offline_ids(&self.downloads_dir);
+        if let Ok(mut rt) = self.runtime.lock() {
+            rt.cached_offline_ids = fresh.clone();
         }
-        let mut list: Vec<String> = out.into_iter().collect();
-        list.sort();
-        list
+        fresh
     }
 
     pub fn find_offline_file(&self, video_id: &str) -> Option<PathBuf> {
@@ -445,8 +448,8 @@ impl EngineState {
             stream_badge: rt.stream_badge.clone(),
             lyrics: rt.lyrics.clone(),
             settings,
-            offline_ids: self.offline_ids(),
-            halo_connected: true,
+            offline_ids: rt.cached_offline_ids.clone(),
+            halo_connected: self.halo.is_connected(),
             discord_status,
             sleep_timer_mode: sleep_mode,
             sleep_timer_ends_at_ms: sleep_ends,
@@ -528,6 +531,13 @@ impl EngineState {
             secs: (track.duration_ms > 0).then(|| (track.duration_ms / 1000) as u32),
         });
         self.smtc.send(SmtcMsg::SetDirect(true));
+        self.halo.update_lyric(&HaloLyricPayload {
+            current: String::new(),
+            next: String::new(),
+            line_start_ms: 0,
+            line_end_ms: 0,
+            synced: false,
+        });
         self.push_halo_track(&track, 0, track.duration_ms, true);
         self.sync_halo_queue();
         self.sync_discord_now(Some(&track), 0, track.duration_ms, true, true);
@@ -569,6 +579,9 @@ impl EngineState {
                     if let Ok(mut rt) = engine_play.runtime.lock() {
                         rt.loading = false;
                     }
+                    engine_play.playback.set_playing(false);
+                    engine_play.sync_halo_now_with_playing(Some(false));
+                    engine_play.sync_discord_now(Some(&track_play), 0, track_play.duration_ms, false, true);
                     engine_play.emit_toast("error", format!("Không thể phát \"{}\": {err}", track_play.title));
                     engine_play.emit_full_state();
                 }
@@ -1013,17 +1026,29 @@ impl EngineState {
 
     pub fn set_volume(&self, volume: f32) {
         let v = volume.clamp(0.0, 1.0);
+        let now = veluna_desktop_core::unix_ms();
+        let should_save = {
+            let mut rt = self.runtime.lock().unwrap();
+            if now.saturating_sub(rt.last_vol_save_ms) >= 400 {
+                rt.last_vol_save_ms = now;
+                true
+            } else {
+                false
+            }
+        };
         {
             let mut s = self.settings.lock().unwrap();
             s.volume = v;
             if v > 0.0 && s.muted {
                 s.muted = false;
             }
-            save_settings(&self.config_dir, &s);
+            if should_save {
+                save_settings(&self.config_dir, &s);
+            }
         }
         self.audio.set_volume(v);
         self.playback.set_volume(v, false);
-        self.emit_full_state();
+        self.emit_event("volume-changed", VolumePayload { volume: v, muted: false });
     }
 
     pub fn toggle_mute(&self) {
@@ -1182,50 +1207,94 @@ impl EngineState {
     }
 
     pub fn apply_settings_update(&self, next: AppSettings) {
-        let prev_autostart = self.settings.lock().unwrap().autostart_enabled;
-        apply_audio_settings(&self.audio, &next);
-        self.smtc.send(SmtcMsg::SetEnabled(next.smtc_enabled));
+        let prev = self.settings.lock().unwrap().clone();
 
-        if let Some(d) = &self.discord {
-            let custom_id = (!next.discord_app_id.trim().is_empty())
-                .then(|| next.discord_app_id.trim().to_string());
-            d.set_app_id(custom_id);
-            d.set_enabled(next.discord_rpc_enabled);
+        let audio_changed = prev.normalize != next.normalize
+            || prev.crossfade_secs != next.crossfade_secs
+            || prev.crossfade_style != next.crossfade_style
+            || prev.gapless != next.gapless
+            || (prev.playback_speed - next.playback_speed).abs() > 0.001
+            || prev.keep_pitch != next.keep_pitch
+            || prev.pitch_semitones != next.pitch_semitones
+            || prev.eq_enabled != next.eq_enabled
+            || prev.eq_gains != next.eq_gains
+            || (prev.eq_preamp - next.eq_preamp).abs() > 0.01
+            || prev.eq_no_clip != next.eq_no_clip;
+
+        if audio_changed {
+            apply_audio_settings(&self.audio, &next);
         }
 
-        if prev_autostart != next.autostart_enabled && autostart::supported() {
+        if prev.smtc_enabled != next.smtc_enabled {
+            self.smtc.send(SmtcMsg::SetEnabled(next.smtc_enabled));
+        }
+
+        let discord_changed = prev.discord_rpc_enabled != next.discord_rpc_enabled
+            || prev.discord_app_id != next.discord_app_id
+            || prev.discord_show_buttons != next.discord_show_buttons
+            || prev.discord_hide_when_paused != next.discord_hide_when_paused;
+
+        if discord_changed {
+            if let Some(d) = &self.discord {
+                let custom_id = (!next.discord_app_id.trim().is_empty())
+                    .then(|| next.discord_app_id.trim().to_string());
+                d.set_app_id(custom_id);
+                d.set_enabled(next.discord_rpc_enabled);
+            }
+        }
+
+        if prev.autostart_enabled != next.autostart_enabled && autostart::supported() {
             if let Err(e) = autostart::set_enabled(next.autostart_enabled, AUTOSTART_REG_NAME) {
                 self.emit_toast("error", format!("Không thể cập nhật khởi động cùng Windows: {e}"));
             }
         }
 
-        let dest = next
-            .output_device
-            .as_deref()
-            .map(Destination::parse)
-            .unwrap_or_default();
-        self.audio.send(AudioCmd::SetDestination(dest));
+        if prev.output_device != next.output_device {
+            let dest = next
+                .output_device
+                .as_deref()
+                .map(Destination::parse)
+                .unwrap_or_default();
+            self.audio.send(AudioCmd::SetDestination(dest));
+        }
+
+        let halo_changed = prev.halo_ipc_enabled != next.halo_ipc_enabled
+            || prev.accent_color != next.accent_color;
+
         {
             let mut guard = self.settings.lock().unwrap();
             *guard = next.clone();
             save_settings(&self.config_dir, &guard);
         }
 
-        let (track, pos_ms, dur_ms) = self.current_track_timing();
-        let playing = self.audio.status.playing.load(Ordering::Relaxed);
-        self.sync_discord_now(track.as_ref(), pos_ms, dur_ms, playing, true);
+        if halo_changed {
+            if !next.halo_ipc_enabled {
+                self.halo.clear_playback();
+            } else {
+                self.sync_halo_now_with_playing(None);
+                self.sync_halo_queue();
+            }
+        }
 
-        self.emit_event(
-            "eq-updated",
-            EqPayload {
-                enabled: next.eq_enabled,
-                preset: next.eq_preset,
-                gains: next.eq_gains,
-                preamp: next.eq_preamp,
-                no_clip: next.eq_no_clip,
-                normalize: next.normalize,
-            },
-        );
+        if discord_changed {
+            let (track, pos_ms, dur_ms) = self.current_track_timing();
+            let playing = self.audio.status.playing.load(Ordering::Relaxed);
+            self.sync_discord_now(track.as_ref(), pos_ms, dur_ms, playing, true);
+        }
+
+        if audio_changed {
+            self.emit_event(
+                "eq-updated",
+                EqPayload {
+                    enabled: next.eq_enabled,
+                    preset: next.eq_preset,
+                    gains: next.eq_gains,
+                    preamp: next.eq_preamp,
+                    no_clip: next.eq_no_clip,
+                    normalize: next.normalize,
+                },
+            );
+        }
         self.emit_full_state();
     }
 
@@ -1445,19 +1514,28 @@ impl EngineState {
     }
 
     fn push_halo_track(&self, track: &TrackItem, pos_ms: u64, dur_ms: u64, playing: bool) {
-        let settings = self.settings.lock().unwrap().clone();
-        if !settings.halo_ipc_enabled {
+        let (enabled, accent_color, liked) = {
+            let s = self.settings.lock().unwrap();
+            if !s.halo_ipc_enabled {
+                return;
+            }
+            (
+                true,
+                s.accent_color.clone(),
+                s.liked_tracks.iter().any(|t| t.id == track.id),
+            )
+        };
+        if !enabled {
             return;
         }
         let snap = self.playback.snapshot();
-        let liked = settings.liked_tracks.iter().any(|t| t.id == track.id);
         self.halo.update_track(HaloTrackPayload {
             id: track.id.clone(),
             title: track.title.clone(),
             artist: track.artist.clone(),
             album: track.album.clone(),
             repeat: snap.repeat.as_str().to_string(),
-            accent_hex: settings.accent_color,
+            accent_hex: accent_color,
             artwork: track.artwork_url.clone(),
             duration_ms: dur_ms as i64,
             position_ms: pos_ms as i64,
@@ -1528,9 +1606,9 @@ impl EngineState {
                                 level,
                             },
                         );
-                        std::thread::sleep(Duration::from_millis(16));
+                        std::thread::sleep(Duration::from_millis(28));
                     } else {
-                        std::thread::sleep(Duration::from_millis(180));
+                        std::thread::sleep(Duration::from_millis(220));
                     }
                 }
             });
@@ -1547,6 +1625,7 @@ impl EngineState {
             .name("veluna-coordinator".into())
             .spawn(move || {
                 let mut last_tick = Instant::now();
+                let mut last_halo_heartbeat = Instant::now();
                 let mut was_playing = false;
                 loop {
                     if engine.quitting.load(Ordering::Relaxed) {
@@ -1711,7 +1790,12 @@ impl EngineState {
                             );
 
                             if let Some(ref track) = track_opt {
-                                engine.push_halo_track(track, pos_ms, dur_ms, playing);
+                                if engine.halo.is_connected()
+                                    && last_halo_heartbeat.elapsed() >= Duration::from_millis(1500)
+                                {
+                                    last_halo_heartbeat = Instant::now();
+                                    engine.push_halo_track(track, pos_ms, dur_ms, playing);
+                                }
                                 engine.sync_discord_now(Some(track), pos_ms, dur_ms, playing, false);
                                 if playing {
                                     engine.maybe_scrobble_complete(track, pos_ms, dur_ms);
@@ -1807,4 +1891,23 @@ pub fn ytm_track_to_item(t: veluna_core::ytmusic::models::YtmTrack) -> TrackItem
 
 pub fn storage_dir_bytes(dir: &Path) -> u64 {
     veluna_desktop_core::fs_cache::dir_size(dir)
+}
+
+fn scan_offline_ids(downloads_dir: &Path) -> Vec<String> {
+    let mut out = HashSet::new();
+    if let Ok(entries) = std::fs::read_dir(downloads_dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_file() {
+                if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
+                    if stem.len() == 11 {
+                        out.insert(stem.to_string());
+                    }
+                }
+            }
+        }
+    }
+    let mut list: Vec<String> = out.into_iter().collect();
+    list.sort();
+    list
 }

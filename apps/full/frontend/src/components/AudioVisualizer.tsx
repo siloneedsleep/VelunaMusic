@@ -191,7 +191,8 @@ export const AudioVisualizer: React.FC<VisualizerProps> = ({
         ctx.shadowBlur = 0;
       }
 
-      if (!document.hidden) {
+      const energySum = smoothed.reduce((a, b) => a + b, 0);
+      if (!document.hidden && (playing || energySum > 0.015)) {
         raf = requestAnimationFrame(draw);
       }
     };
@@ -279,7 +280,9 @@ export const DockEdgeWave: React.FC<{
         ctx.globalAlpha = 1;
       }
 
-      if (!document.hidden) raf = requestAnimationFrame(draw);
+      if (!document.hidden && (playing || sum > 0.015)) {
+        raf = requestAnimationFrame(draw);
+      }
     };
 
     raf = requestAnimationFrame(draw);

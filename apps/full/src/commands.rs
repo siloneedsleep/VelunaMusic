@@ -19,6 +19,7 @@ use crate::engine::{
     storage_dir_bytes, ytm_track_to_item,
 };
 use crate::settings::{AppSettings, PinnedPlaylist, TrackItem, save_settings};
+use crate::updater::{self, UpdateCheckResult};
 
 pub type SharedEngine = Arc<EngineState>;
 
@@ -31,16 +32,6 @@ pub struct AudioDeviceItem {
     pub id: String,
     pub name: String,
     pub is_default: bool,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct UpdateCheckResult {
-    pub current_version: String,
-    pub latest_version: String,
-    pub has_update: bool,
-    pub release_url: String,
-    pub notes: String,
 }
 
 #[derive(Serialize)]
@@ -92,6 +83,7 @@ pub fn window_close(app: AppHandle, engine: State<'_, SharedEngine>) {
     let minimize_to_tray = engine.settings.lock().unwrap().minimize_to_tray;
     if let Some(w) = app.get_webview_window("main") {
         if minimize_to_tray {
+            engine.audio.set_spectrum(false);
             engine.halo.update_window_minimized(true);
             let _ = w.destroy();
         } else {
@@ -758,6 +750,7 @@ pub async fn download_track_offline(
     let path = download_one_track(&engine, &track)
         .await
         .map_err(|e| e.to_string())?;
+    engine.refresh_offline_ids();
     engine.emit_toast("success", format!("Đã tải ngoại tuyến \"{}\"", track.title));
     engine.emit_full_state();
     Ok(path)
@@ -808,6 +801,7 @@ pub async fn download_tracks_offline(
                 done: true,
             },
         );
+        eng.refresh_offline_ids();
         eng.emit_toast(
             if failed == 0 { "success" } else { "warning" },
             format!("Đã tải ngoại tuyến {completed}/{total} bài hát"),
@@ -841,6 +835,7 @@ pub fn remove_offline_track(engine: State<'_, SharedEngine>, video_id: String) {
     for ext in ["webm", "opus", "m4a", "mp3", "json"] {
         let _ = std::fs::remove_file(engine.downloads_dir.join(format!("{video_id}.{ext}")));
     }
+    engine.refresh_offline_ids();
     engine.emit_full_state();
 }
 
@@ -880,41 +875,73 @@ pub fn open_external_url(url: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn check_for_updates() -> Result<UpdateCheckResult, String> {
-    let current = env!("CARGO_PKG_VERSION").to_string();
-    let client = reqwest::Client::builder()
-        .user_agent("VelunaMusic/2.0.0")
-        .build()
-        .map_err(|e| e.to_string())?;
-    let resp: serde_json::Value = client
-        .get("https://api.github.com/repos/siloneedsleep/VelunaMusic/releases/latest")
-        .send()
-        .await
-        .map_err(|e| e.to_string())?
-        .json()
-        .await
-        .map_err(|e| e.to_string())?;
-    let tag = resp
-        .get("tag_name")
-        .and_then(|v| v.as_str())
-        .unwrap_or("v2.0.0")
-        .to_string();
-    let url = resp
-        .get("html_url")
-        .and_then(|v| v.as_str())
-        .unwrap_or("https://github.com/siloneedsleep/VelunaMusic/releases/latest")
-        .to_string();
-    let notes = resp
-        .get("body")
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string();
-    let has_update = veluna_core::newer_release(&current, &tag);
-    Ok(UpdateCheckResult {
-        current_version: current,
-        latest_version: tag,
-        has_update,
-        release_url: url,
-        notes,
+pub async fn check_for_updates(
+    engine: State<'_, SharedEngine>,
+) -> Result<UpdateCheckResult, String> {
+    let (tag, updated_at, commit_sha) = {
+        let s = engine.settings.lock().unwrap();
+        (
+            s.installed_release_tag.clone(),
+            s.installed_asset_updated_at.clone(),
+            s.known_commit_sha.clone(),
+        )
+    };
+    let res = updater::check_github_updates(
+        tag.as_deref(),
+        updated_at.as_deref(),
+        commit_sha.as_deref(),
+    )
+    .await?;
+
+    // Baseline initial commit SHA if first run so subsequent pushes on main trigger notifications
+    if commit_sha.is_none() {
+        if let Some(ref sha) = res.latest_commit_sha {
+            let mut s = engine.settings.lock().unwrap();
+            s.known_commit_sha = Some(sha.clone());
+            save_settings(&engine.config_dir, &s);
+        }
+    }
+    Ok(res)
+}
+
+#[tauri::command]
+pub async fn download_and_apply_update(
+    app: AppHandle,
+    engine: State<'_, SharedEngine>,
+) -> Result<(), String> {
+    let (tag, updated_at, commit_sha) = {
+        let s = engine.settings.lock().unwrap();
+        (
+            s.installed_release_tag.clone(),
+            s.installed_asset_updated_at.clone(),
+            s.known_commit_sha.clone(),
+        )
+    };
+    let info = updater::check_github_updates(
+        tag.as_deref(),
+        updated_at.as_deref(),
+        commit_sha.as_deref(),
+    )
+    .await?;
+
+    let eng_prog = Arc::clone(&engine);
+    let staged = updater::download_update_binary(&engine.data_dir, &info, move |prog| {
+        eng_prog.emit_event("update-progress", prog);
     })
+    .await?;
+
+    {
+        let mut s = engine.settings.lock().unwrap();
+        s.installed_release_tag = Some(info.latest_version.clone());
+        s.installed_asset_updated_at = info.asset_updated_at.clone();
+        if let Some(ref sha) = info.latest_commit_sha {
+            s.known_commit_sha = Some(sha.clone());
+        }
+        save_settings(&engine.config_dir, &s);
+    }
+
+    updater::spawn_self_replace_and_relaunch(&staged)?;
+    engine.shutdown();
+    app.exit(0);
+    Ok(())
 }

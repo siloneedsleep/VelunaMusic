@@ -3,6 +3,7 @@
 mod commands;
 mod engine;
 mod settings;
+mod updater;
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -172,20 +173,73 @@ fn main() {
                 }
             }
             setup_tray(app.handle(), Arc::clone(&engine_setup))?;
+
+            // Automatic background update check (5s after startup + every 4 hours)
+            let eng_upd = Arc::clone(&engine_setup);
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                loop {
+                    if eng_upd.quitting.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    let (enabled, tag, updated_at, commit_sha) = {
+                        let s = eng_upd.settings.lock().unwrap();
+                        (
+                            s.auto_update_enabled,
+                            s.installed_release_tag.clone(),
+                            s.installed_asset_updated_at.clone(),
+                            s.known_commit_sha.clone(),
+                        )
+                    };
+                    if enabled {
+                        if let Ok(res) = updater::check_github_updates(
+                            tag.as_deref(),
+                            updated_at.as_deref(),
+                            commit_sha.as_deref(),
+                        )
+                        .await
+                        {
+                            if commit_sha.is_none() {
+                                if let Some(ref sha) = res.latest_commit_sha {
+                                    let mut s = eng_upd.settings.lock().unwrap();
+                                    s.known_commit_sha = Some(sha.clone());
+                                    settings::save_settings(&eng_upd.config_dir, &s);
+                                }
+                            }
+                            if res.has_update || res.has_newer_commit {
+                                eng_upd.emit_event("update-available", res);
+                            }
+                        }
+                    }
+                    tokio::time::sleep(std::time::Duration::from_secs(4 * 3600)).await;
+                }
+            });
+
             Ok(())
         })
         .on_window_event(move |window, event| {
             if window.label() != "main" {
                 return;
             }
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                let to_tray = engine_win.settings.lock().unwrap().minimize_to_tray;
-                if to_tray && !engine_win.quitting.load(Ordering::Relaxed) {
-                    engine_win.halo.update_window_minimized(true);
-                    let _ = api;
-                } else {
-                    engine_win.shutdown();
+            match event {
+                WindowEvent::CloseRequested { api, .. } => {
+                    let to_tray = engine_win.settings.lock().unwrap().minimize_to_tray;
+                    if to_tray && !engine_win.quitting.load(Ordering::Relaxed) {
+                        engine_win.audio.set_spectrum(false);
+                        engine_win.halo.update_window_minimized(true);
+                        let _ = api;
+                    } else {
+                        engine_win.shutdown();
+                    }
                 }
+                WindowEvent::Resized(_) => {
+                    let minimized = window.is_minimized().unwrap_or(false);
+                    engine_win.halo.update_window_minimized(minimized);
+                }
+                WindowEvent::Focused(true) => {
+                    engine_win.halo.update_window_minimized(false);
+                }
+                _ => {}
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -252,6 +306,7 @@ fn main() {
             commands::clear_audio_cache,
             commands::open_external_url,
             commands::check_for_updates,
+            commands::download_and_apply_update,
         ])
         .build(tauri::generate_context!())
         .expect("failed to build VelunaMusic Tauri application");

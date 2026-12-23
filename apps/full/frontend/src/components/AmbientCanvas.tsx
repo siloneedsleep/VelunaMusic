@@ -97,7 +97,7 @@ function compileShader(gl: WebGLRenderingContext, type: number, src: string): We
   return s;
 }
 
-export const AmbientCanvas: React.FC<Props> = ({
+export const AmbientCanvas: React.FC<Props> = React.memo(({
   enabled,
   motionLevel,
   playing,
@@ -111,17 +111,38 @@ export const AmbientCanvas: React.FC<Props> = ({
   );
   const targetColorsRef = useRef<number[]>(palette.flat().map((v) => v / 255));
   const currentColorsRef = useRef<number[]>(palette.flat().map((v) => v / 255));
+  const playingRef = useRef(playing);
+  const motionRef = useRef(motionLevel);
+  const hiddenRef = useRef(hidden);
+  const wakeRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     targetColorsRef.current = palette.flat().map((v) => v / 255);
+    wakeRef.current?.();
   }, [palette]);
 
   useEffect(() => {
-    const onVis = () => setHidden(document.hidden);
+    playingRef.current = playing;
+    wakeRef.current?.();
+  }, [playing]);
+
+  useEffect(() => {
+    motionRef.current = motionLevel;
+    wakeRef.current?.();
+  }, [motionLevel]);
+
+  useEffect(() => {
+    const onVis = () => {
+      const h = document.hidden;
+      hiddenRef.current = h;
+      setHidden(h);
+      if (!h) wakeRef.current?.();
+    };
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
   }, []);
 
+  // Compile WebGL shader ONCE per mount — never destroy/recreate on track or play/pause changes!
   useEffect(() => {
     if (!enabled || !webglOk) return;
     const canvas = canvasRef.current;
@@ -176,9 +197,8 @@ export const AmbientCanvas: React.FC<Props> = ({
     const uCols = [0, 1, 2, 3, 4].map((i) => gl.getUniformLocation(prog, `u_c${i}`));
 
     const resize = () => {
-      // Half-res fluid mesh looks silky & uses minimal GPU bandwidth
-      const w = Math.max(160, Math.floor(window.innerWidth * 0.45));
-      const h = Math.max(120, Math.floor(window.innerHeight * 0.45));
+      const w = Math.max(128, Math.floor(window.innerWidth * 0.35));
+      const h = Math.max(96, Math.floor(window.innerHeight * 0.35));
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
@@ -189,15 +209,39 @@ export const AmbientCanvas: React.FC<Props> = ({
     window.addEventListener("resize", resize);
 
     let raf = 0;
+    let disposed = false;
     let lastTs = performance.now();
+    let lastDrawTs = 0;
     let simTime = 0;
     let smoothEnergy = 0;
 
+    const schedule = () => {
+      if (!disposed && !raf && !hiddenRef.current) {
+        lastTs = performance.now();
+        raf = requestAnimationFrame(renderFrame);
+      }
+    };
+    wakeRef.current = schedule;
+
     const renderFrame = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      raf = 0;
+      if (disposed || hiddenRef.current) return;
+
+      const isPlaying = playingRef.current;
+      const mLevel = motionRef.current;
+      // Adaptive frame pacing: 60fps playing (ultra), 30fps (balanced), 12fps paused
+      const minInterval =
+        mLevel === "reduced" ? 33 : !isPlaying ? 80 : mLevel === "balanced" ? 33 : 16;
+
+      if (now - lastDrawTs < minInterval) {
+        raf = requestAnimationFrame(renderFrame);
+        return;
+      }
+      lastDrawTs = now;
+
+      const dt = Math.min(0.08, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
 
-      // Smooth 1.4s color uniform interpolation
       const cur = currentColorsRef.current;
       const tgt = targetColorsRef.current;
       const lerpFactor = 1 - Math.exp(-dt / 0.55);
@@ -208,47 +252,49 @@ export const AmbientCanvas: React.FC<Props> = ({
         colorDelta += Math.abs(diff);
       }
 
-      const rawEnergy = playing ? spectrumRef.current.bassEnergy || 0 : 0;
+      const rawEnergy = isPlaying ? spectrumRef.current.bassEnergy || 0 : 0;
       smoothEnergy += (rawEnergy - smoothEnergy) * Math.min(1, dt * 8);
 
       const speedMult =
-        motionLevel === "reduced"
+        mLevel === "reduced"
           ? 0
-          : motionLevel === "balanced"
-          ? playing
+          : mLevel === "balanced"
+          ? isPlaying
             ? 0.55 + smoothEnergy * 0.45
-            : 0.15
-          : playing
-          ? 1.0 + smoothEnergy * 0.85
-          : 0.22;
+            : 0.1
+          : isPlaying
+          ? 1.0 + smoothEnergy * 0.8
+          : 0.15;
 
       simTime += dt * speedMult;
 
       gl.uniform1f(uTime, simTime);
-      gl.uniform1f(uEnergy, motionLevel === "reduced" ? 0 : smoothEnergy);
+      gl.uniform1f(uEnergy, mLevel === "reduced" ? 0 : smoothEnergy);
       gl.uniform2f(uRes, canvas.width, canvas.height);
       for (let i = 0; i < 5; i++) {
         gl.uniform3f(uCols[i], cur[i * 3], cur[i * 3 + 1], cur[i * 3 + 2]);
       }
       gl.drawArrays(gl.TRIANGLES, 0, 6);
 
-      // Pause loop completely when hidden, or stop once settled in reduced mode
-      if (!hidden && (motionLevel !== "reduced" || colorDelta > 0.008)) {
+      // Stop completely when paused & settled in reduced mode
+      if (mLevel !== "reduced" || colorDelta > 0.006 || smoothEnergy > 0.005) {
         raf = requestAnimationFrame(renderFrame);
       }
     };
 
-    raf = requestAnimationFrame(renderFrame);
+    schedule();
 
     return () => {
-      cancelAnimationFrame(raf);
+      disposed = true;
+      wakeRef.current = null;
+      if (raf) cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
       gl.deleteBuffer(buf);
       gl.deleteProgram(prog);
       gl.deleteShader(vs);
       gl.deleteShader(fs);
     };
-  }, [enabled, webglOk, hidden, motionLevel, playing, palette, spectrumRef]);
+  }, [enabled, webglOk, spectrumRef]);
 
   if (!enabled) return null;
 
@@ -284,4 +330,4 @@ export const AmbientCanvas: React.FC<Props> = ({
       />
     </div>
   );
-};
+});
